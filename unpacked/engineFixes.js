@@ -774,28 +774,43 @@
       const a1 = verts[u1], a2 = verts[v1];
       const minX1 = Math.min(a1.x, a2.x) - snapTol, maxX1 = Math.max(a1.x, a2.x) + snapTol;
       const minY1 = Math.min(a1.y, a2.y) - snapTol, maxY1 = Math.max(a1.y, a2.y) + snapTol;
+      const len1 = Math.hypot(a2.x - a1.x, a2.y - a1.y);
+      if (len1 <= snapTol * 2) continue;
       for (let j = i + 1; j < segs.length; j++) {
         const [u2, v2] = segs[j];
         if (u1 === u2 || u1 === v2 || v1 === u2 || v1 === v2) continue;
         const b1 = verts[u2], b2 = verts[v2];
         if (Math.max(b1.x, b2.x) < minX1 || Math.min(b1.x, b2.x) > maxX1 ||
             Math.max(b1.y, b2.y) < minY1 || Math.min(b1.y, b2.y) > maxY1) continue;
+        const len2 = Math.hypot(b2.x - b1.x, b2.y - b1.y);
+        if (len2 <= snapTol * 2) continue;
         const hit = segsProperlyCross2D(a1, a2, b1, b2, 1e-4);
-        if (hit && hit.t > 0.005 && hit.t < 0.995 && hit.u > 0.005 && hit.u < 0.995) {
-          const w = getVert(hit.x, hit.y);
-          splits[i].push({ idx: w, t: hit.t });
-          splits[j].push({ idx: w, t: hit.u });
+        if (hit) {
+          const d1 = hit.t * len1;
+          const d2 = hit.u * len2;
+          if (d1 > snapTol && len1 - d1 > snapTol && d2 > snapTol && len2 - d2 > snapTol) {
+            const w = getVert(hit.x, hit.y);
+            splits[i].push({ idx: w, t: hit.t });
+            splits[j].push({ idx: w, t: hit.u });
+          }
         }
       }
     }
 
     // Add T-junction splits where any existing vertex lies within snapTol of a segment interior
+    // Use physical distance from endpoints (snapTol), never a length ratio, so short steps split
+    // identically on 37.5 mm and 600 mm edges.
     for (let i = 0; i < segs.length; i++) {
       const [u, v] = segs[i];
       const a = verts[u], b = verts[v];
       const dx = b.x - a.x, dy = b.y - a.y;
       const l2 = dx * dx + dy * dy;
       if (l2 < 1e-6) continue;
+      const edgeLen = Math.sqrt(l2);
+      if (edgeLen <= snapTol * 2) {
+        link(u, v);
+        continue;
+      }
       const minX = Math.min(a.x, b.x) - snapTol, maxX = Math.max(a.x, b.x) + snapTol;
       const minY = Math.min(a.y, b.y) - snapTol, maxY = Math.max(a.y, b.y) + snapTol;
       const mid = splits[i];
@@ -804,7 +819,8 @@
         const p = verts[w];
         if (p.x < minX || p.x > maxX || p.y < minY || p.y > maxY) continue;
         const t = ((p.x - a.x) * dx + (p.y - a.y) * dy) / l2;
-        if (t <= 0.005 || t >= 0.995) continue;
+        const distFromStart = t * edgeLen;
+        if (distFromStart <= snapTol || edgeLen - distFromStart <= snapTol) continue;
         const px = a.x + t * dx, py = a.y + t * dy;
         if ((p.x - px) * (p.x - px) + (p.y - py) * (p.y - py) <= tol2) {
           mid.push({ idx: w, t });

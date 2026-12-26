@@ -619,6 +619,43 @@ test('Section 5: Frame selection — strict -> loose -> board-grid (k*d within 0
   );
 });
 
+test('Review #1: Distance-based T-junction split treats a 2 mm step identically on 37.5 mm, 299.5 mm, and 600 mm edges', () => {
+  const mkEdge = (id, x1, y1, x2, y2) => ({
+    id, pathIndex: 0, type: 'cut',
+    p1: { x: x1, y: y1 }, p2: { x: x2, y: y2 },
+    isArc: false,
+    minX: Math.min(x1, x2), maxX: Math.max(x1, x2),
+    minY: Math.min(y1, y2), maxY: Math.max(y1, y2),
+    len: Math.hypot(x2 - x1, y2 - y1),
+  });
+
+  for (const edgeLen of [37.5, 299.5, 600.0]) {
+    // Closed loop where a 2 mm step drops from (2, 0) to (2, -10) along a bottom edge of length edgeLen
+    // running straight from (0, 0) to (edgeLen, 0): the T-junction at (2, 0) MUST split the bottom edge
+    // regardless of whether edgeLen is 37.5 mm, 299.5 mm, or 600 mm.
+    const edges = [
+      mkEdge(0, 0, 0, edgeLen, 0),          // long bottom edge running past x = 2
+      mkEdge(1, edgeLen, 0, edgeLen, 100),  // right
+      mkEdge(2, edgeLen, 100, 0, 100),      // top
+      mkEdge(3, 0, 100, 0, 0),              // left
+      mkEdge(4, 2, 0, 2, -10),              // 2 mm step vertical down from (2,0)
+      mkEdge(5, 2, -10, 22, -10),           // step bottom
+      mkEdge(6, 22, -10, 22, 0),            // step vertical back up to (22,0)
+    ];
+    const verts = fixes.buildCutGraphWithCrossings(edges, 0.35);
+    const vAt2 = verts.find((v) => Math.hypot(v.x - 2, v.y - 0) <= 0.35);
+    assert.ok(vAt2, `Expected vertex at (2, 0) on edgeLen=${edgeLen}`);
+    assert.equal(
+      vAt2.adj.length,
+      3,
+      `Expected T-junction degree 3 at (2, 0) on edgeLen=${edgeLen} mm (got degree ${vAt2.adj.length})`
+    );
+    const freeEnds = verts.filter((v) => v.adj.length === 1);
+    assert.equal(freeEnds.length, 0, `Expected 0 free ends on edgeLen=${edgeLen} mm`);
+  }
+});
+
 console.log(`\nSummary: ${passed} tests passed.`);
 if (process.exitCode) process.exit(process.exitCode);
+
 
