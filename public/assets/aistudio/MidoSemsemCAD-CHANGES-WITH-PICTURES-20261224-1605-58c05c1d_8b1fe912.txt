@@ -1,0 +1,878 @@
+MidoSemsemCAD - CHANGES SINCE THE VERSION YOU STOPPED AT
+Every change with the problem behind it, the instruction you gave, the rule the code must follow, and the measurement that proves it.
+
+Version you were on when you stopped: 1.1.98.293 - 24 December 04:38 - badge "Geometry 6/6 checks".
+Everything below is after that build.
+
+HOW TO READ THIS DOCUMENT
+
+Each item has four parts:
+
+  WHAT THE PICTURE SHOWED   What was on screen, where it was, and what was wrong with it, written so it
+                            can be understood without the picture.
+  WHAT YOU ASKED FOR        Your instruction, in meaning. Where your own words matter they are quoted in
+                            Arabic between brackets.
+  WHAT THE CODE MUST DO     The rule, stated as a requirement.
+  MUST MEASURE              The measurement that proves the change is done. If this number does not hold,
+                            the change is not done.
+
+Every item carries a tag:
+
+  [PICTURE]    The description comes from a picture you sent. The picture is described, not referred to.
+  [MEASURED]   No picture survives for this one. The defect was found and pinned by measurement on the
+               drawing, not by eye. Nothing here is guessed.
+
+Numbers in this document come from the drawings, from your own files, or from your own words. There is no
+invented figure anywhere.
+
+Order of sections: Geometry engine (1-19) - Line types (20-23) - Validator (24-30) - UI and screen (31-38) -
+Imposition (39-44) - Naming and parameters (45-52) - Library (53-54) - Import (55-56) - Do not implement (A-D) -
+Additions since this list (A1-A7).
+
+
+==============================================================================
+GEOMETRY ENGINE
+==============================================================================
+
+1. RAISED-BACK CORNER TAB
+   [MEASURED] No picture: found by measurement on the corner itself.
+   WHAT THE PICTURE SHOWED: On the raised-back tray, at the corner where the raised back meets the side
+   wall, the closure is a small tab. That tab was not a fixed feature of the corner: its knife length was
+   exposed as a value that could drift with the panel, and the cut was not present in the output as a drawn
+   line. So the corner of the blank had a closure whose size depended on the box, and nothing on the sheet
+   showed the cut that makes it.
+   WHAT YOU ASKED FOR: the corner tab is 5 mm. Fixed. Not a number that moves.
+   WHAT THE CODE MUST DO: Set the raised-back corner tab to 5.00 mm as a constant of the corner component,
+   not as an editable parameter. The corner knife must run 5.00 mm from the corner, and the drawn cut must
+   exist as a line in the output.
+   MUST MEASURE: corner cut length = 5.00 mm.
+
+2. DUST FLAP CORRECTION DFC
+   [MEASURED] No picture: found by measurement against your own file.
+   WHAT THE PICTURE SHOWED: DFC was being handled as a knife clearance, meaning the distance between two
+   separate knife lines. On a 0.5 mm board that draws as two rules standing 0.75 mm apart where there should
+   be one dust-flap edge corrected by 0.75 mm. The result on the sheet is an extra pair of rules inside the
+   flap instead of a single corrected edge, and a gap nobody can cut.
+   WHAT YOU ASKED FOR: DFC is a correction of the dust flap, computed from the board. It is not a gap
+   between two pieces.
+   WHAT THE CODE MUST DO: Treat DFC as a dust-flap base correction computed from board thickness. Never
+   treat it as a knife clearance between two pieces. Compute DFC = 1.5 x board thickness.
+   MUST MEASURE: at A=90 B=60 H=150 d=0.5, DFC = 0.75 mm.
+
+3. DUST FLAP HEIGHT PH
+   [MEASURED] No picture: found by measurement.
+   WHAT THE PICTURE SHOWED: The dust flap height was a typed field. Because it was typed, it could be set
+   to a number that has nothing to do with the box depth, so a flap could be drawn taller or shorter than
+   the panel it has to cover, and the drawing stayed "valid" because nothing tied the two numbers together.
+   WHAT YOU ASKED FOR: the dust flap height follows the box. It is not something you type.
+   WHAT THE CODE MUST DO: Compute PH = B - 1.5. Do not expose it as a typed input.
+   MUST MEASURE: at B=60, PH = 58.5 mm.
+
+4. DUST FLAP CHAMFER Z AND ZZ
+   [MEASURED] No picture: found by measurement.
+   WHAT THE PICTURE SHOWED: The dust flap was drawn with a straight depth and a chamfer whose two numbers
+   were free to change from one board thickness to another. The same box on 0.5 board and on 1.5 board drew
+   two different flap shapes, so the flap that folds in on the sample did not match the one on the sheet.
+   WHAT YOU ASKED FOR: the dust flap shape is the same at every board thickness.
+   WHAT THE CODE MUST DO: Set the straight dust flap depth to 7.00 mm and the chamfer depth to 2.00 mm.
+   MUST MEASURE: drawn Z = 7.00 mm and ZZ = 2.00 mm at every board thickness.
+
+5. TRAY CORNER CLEARANCE
+   [MEASURED] No picture: found by measurement on three tray families.
+   WHAT THE PICTURE SHOWED: The corner clearance on the trays moved with the board thickness. On a 1.5 mm
+   board the tray drew a wider corner clearance than the same tray on 0.5, so the corner opening changed
+   size for a reason that has nothing to do with the box.
+   WHAT YOU ASKED FOR: the tray corner clearance is 3 mm. One number, every tray, every board.
+   WHAT THE CODE MUST DO: Draw the tray corner clearance at 3.00 mm on every tray family. Do not scale it
+   with board thickness.
+   MUST MEASURE: sleeve-tray, tray-4-glued and tray-4-with-lid each give 3.00 mm at d=1.5.
+
+6. RAISED-BACK GUSSET BAND
+   [MEASURED] No picture: found by measurement, and the outline was open in the drawing.
+   WHAT THE PICTURE SHOWED: On the raised-back tray with a gusset length of 41.5 on A280 B70 H40, the blank
+   outline did not close. The trace that walks the outer boundary walked into a dead end and stopped, so the
+   sheet showed a blank with an open corner - a cut that starts and never comes back. At 40.5 the same box
+   closed; at 41.5 it did not. One legal gusset length out of the range produced an unclosed blank.
+   WHAT YOU ASKED FOR: every legal gusset length produces a closed blank.
+   WHAT THE CODE MUST DO: Close the blank outline for every gusset length. When the greedy walk reaches a
+   dead end, step back and take the next-best turn.
+   MUST MEASURE: gusset lengths 41, 41.5, 42, 42.5 and 43 on A280 B70 H40 all produce a closed outline.
+
+7. CLOSED-LOOP AREA FLOOR
+   [MEASURED] No picture: found by measurement, and the effect was visible as an open outline.
+   WHAT THE PICTURE SHOWED: The outer loop was being chosen with a fixed area floor in square millimetres.
+   On a drawing where the real outline was open, the walk latched onto a tiny stray ring - 14 vertices,
+   1.50 square millimetres - and treated that as the outer loop, while the actual blank outline was
+   reported as open. So the sheet showed one small stray loop drawn as if it were the outline and the real
+   outline broken.
+   WHAT YOU ASKED FOR: the outline is the outline. A stray ring is never it.
+   WHAT THE CODE MUST DO: Accept a traced ring as the outer loop only when its area is at least 0.05 of its
+   own bounding box area. Do not use a fixed mm2 floor.
+   MUST MEASURE: no ring smaller than 5 percent of its bounding box is ever accepted.
+
+8. CREASE CUTBACK
+   [MEASURED] No picture: found by measurement on the crease ends.
+   WHAT THE PICTURE SHOWED: Where a crease dies into a knife, the crease ran all the way to the knife line,
+   so the two rules met at a point. On the sheet that reads as a crease and a cut touching end to end. In
+   the die it is two rules landing on the same point, which is where the board breaks and where the crease
+   and the knife fight each other.
+   WHAT YOU ASKED FOR: a crease never touches a knife.
+   WHAT THE CODE MUST DO: Shorten every crease end that dies into a knife by 0.05 mm, applied once after
+   the family drawing is complete and before verification.
+   MUST MEASURE: every crease end that meets a knife is 0.05 mm short of it.
+
+9. TWO MILLIMETRE CUT STOP AT CREASES
+   [PICTURE] Described from the picture of the top edge of the crash-lock blank.
+   WHAT THE PICTURE SHOWED: The top edge of Crash Lock 100 x 70 x 150, the boundary of the lid / dust / open
+   row. It was not one rule: six separate pieces on two levels - the lid's crease at y=150.50 and the rest
+   at y=150.00 - with four gaps between them: 0.05 mm, 2.00 mm, 2.00 mm and 0.05 mm. On screen it read as a
+   straight horizontal line broken at every junction. The 2.00 mm gaps are the 2 mm stop working, and the
+   2 mm stop is your rule. The defect was that the stop was applied to some knife ends and not others, so
+   in the same drawing one end stood 2 mm off the crease while its neighbour sat 0.00 on it.
+   WHAT YOU ASKED FOR: the 2 mm stop is your rule and it stays 2 mm. Every cut end that lands on a crease
+   stops 2 mm short of it. What was wrong is that the rule skipped ends.
+   WHAT THE CODE MUST DO: Move every cut path end that lies on a crease back along its own knife by
+   2.00 mm. Record, for each moved end, the crease it was measured against, and close the topology gap on
+   exactly that recorded crease. Never search for a nearest crease. Each end of a knife decides on its own:
+   a refusal at one end must never undo the stop that the other end of the same knife already took. A knife
+   whose last segment is shorter than the stop is not eaten: that end is left where it is and reported, and
+   the count of such ends is printed, never hidden.
+   MUST MEASURE: on crash-lock the front panel 100 x 150.5 keeps its face after the stop is applied. The
+   number of ends the engine reports as moved must equal the number of ends that actually moved in the
+   drawing, on every family. Faces, verifier state, blank size and sheet size must be identical with the
+   stop on and off, on all 29 families.
+
+10. SEAL-END FACE MERGE
+    [MEASURED] No picture: found by measurement on the face count.
+    WHAT THE PICTURE SHOWED: On seal-end, with the cut stop switched on, the drawing came back with a
+    different number of faces than the same drawing with it switched off. A face disappeared. The cause is
+    that the walk consumed a cut segment while it traced the outline, so a face that exists in the drawing
+    was never counted - and on the sheet that face's outline was merged into its neighbour.
+    WHAT YOU ASKED FOR: switching a stop on must not change the number of faces.
+    WHAT THE CODE MUST DO: Never consume a cut segment while walking the outline. Every walk must keep the
+    segment count of the drawing.
+    MUST MEASURE: seal-end with the cut stop on returns the same face count as with it off.
+
+11. GRID-INSERT SLIT
+    [PICTURE] Described from the grid-insert panel and the zoom on the slit.
+    WHAT THE PICTURE SHOWED: The grid-insert drawing, panel after panel of "Strips along B". Inside every
+    panel a vertical red line ran down the middle. Zoomed, that line was not one line: it had a step in the
+    middle, the upper half offset to one side of the lower half, and the offset measured 0.35 mm while the
+    slot was 0.70 mm wide. So the slit was drawn as a broken single line instead of a closed narrow
+    rectangle - and on the sheet it reads as the sides leaning inward by a degree, which is exactly what you
+    said when you first looked at it: "الفواصل دي انت عامل الاضلاع يمين وشمال انا حاسس ان هما مايلين درجة
+    لجوه".
+    WHAT YOU ASKED FOR: the slit is one cut line. Not two cuts standing half a slot apart.
+    WHAT THE CODE MUST DO: Draw the grid-insert slit as one single cut line. Do not draw two parallel cuts
+    separated by half a slot width.
+    MUST MEASURE: grid-insert A200 B150 H40 d0.5 has zero separate knife pairs closer than 3 mm, and blank =
+    360.00 x 190.00 mm.
+
+12. OFFSET AT A CREASE
+    [PICTURE] Described from the same zoom, and from the corner crops where a cut line stepped exactly at
+    the crease.
+    WHAT THE PICTURE SHOWED: Two cut lines meeting at a crease with a lateral offset of 0.35 mm on a 0.50 mm
+    board. The offset equalled half the slot width, which is the signature of a slot drawn as one broken
+    line: the two halves of the rule are displaced sideways by construction. A shifted cut pair that is not
+    exactly the board thickness is a broken knife line - the board between the two rules is either zero or
+    unproducible.
+    WHAT YOU ASKED FOR: a shift between two cut lines at a crease is the board thickness, nothing else.
+    WHAT THE CODE MUST DO: Any offset between two cut lines that meet at a crease must equal the board
+    thickness. Reject any other offset as a broken knife line.
+    MUST MEASURE: on every family, every shifted cut pair gives |offset - t| < 0.01.
+
+13. INTERLOCKS ARE PRESS FIT
+    [PICTURE] Described from the gusset-tray corner and the zoom on the step at the crease.
+    WHAT THE PICTURE SHOWED: The corner of GussetTray 280 x 200 x 40. The outer cut edge of the side wall
+    came down, and exactly at the green crease it stepped sideways before continuing - a small jog of about
+    a millimetre sitting on the fold line. Then the slot that receives the tab was sized to the board plus a
+    clearance, so the tab closed into it loose. Your verdict on the picture was immediate: a joint sized to
+    the gap does not hold. "لو انت دخلتها بنفس مقاس الفراغ اللي ما بين الضلع ده وما بين الضلع ده مش هتبقى
+    ماسكه ... انا عايزها تبقى محشوره تمسك كويس تقفل كويس". A box that closes loose comes open on the shelf.
+    WHAT YOU ASKED FOR: everything that goes into something else is tight, not loose. Jammed, so it holds.
+    And you asked for the same class of mistake to be swept everywhere, not fixed once: "ده معناه ان انت
+    عامل الكلام ده برضه في حالات تانيه مشابهة".
+    WHAT THE CODE MUST DO: Design every interlock, slit, notch, tongue, tab, lock and opening at exactly the
+    board thickness or slightly less. Never add clearance.
+    MUST MEASURE: interlock feature size <= board thickness.
+
+14. FORBIDDEN OFFSET BAND ON 0.5 MM BOARD
+    [PICTURE] Described from the top edge with the curve, and from your voice note on the shift.
+    WHAT THE PICTURE SHOWED: The top edge carrying the curve, where the tab is shifted so it enters the box.
+    The shift was 0.5 mm on a 0.5 mm board - two rules half a millimetre apart. That cannot be produced: it
+    is a knife line with no steel between it and its neighbour. On the sheet it looks like a single line
+    drawn twice.
+    WHAT YOU ASKED FOR: the shift starts at 1.5 mm and goes up in steps - "انا عايز حاجة من اول مثلا مللي
+    ونص، اتنين مللي، تلاتة مللي وانت بتكبر ... ويتزحزح بس من اول مللي ونص لتلاتة مللي، أربعة ونص". The top
+    edge with the curve stays continuous on 0.5 board; the shift is a real distance, not a hair.
+    WHAT THE CODE MUST DO: On 0.5 mm board, allow an offset of 0 or 1.5 mm and above. Never produce an
+    offset between 0 and 1.5 mm.
+    MUST MEASURE: no drawn offset falls inside (0, 1.5) at d=0.5.
+
+15. BURGER LID EQUALS BASE
+    [MEASURED] No picture: found by comparing the drawing against the published reference for the burger.
+    WHAT THE PICTURE SHOWED: The burger clamshell was drawn with a lid shallower than its base - a 65/35
+    split of the height - so the closed box read as two different depths with a step at the joint. The only
+    published reference for this box (ECMA F40.71.00.00, the one EngView carries as Burger Box) is 1:1 and
+    does not even carry a height split. So the drawing disagreed with the reference on the one thing the
+    reference is explicit about.
+    WHAT YOU ASKED FOR: do what is right - the box closes lid on base, equal.
+    WHAT THE CODE MUST DO: Draw the burger clamshell lid and base at equal depth. Remove any lid/base split
+    that is not 1:1.
+    MUST MEASURE: lid depth = base depth at every height.
+
+16. BURGER BASE DIAGONAL
+    [PICTURE] Described from the crops of the crash-lock base.
+    WHAT THE PICTURE SHOWED: The diagonal across the base of the crash-lock was drawn as a dashed line:
+    alternating green crease and red knife segments, so it read on screen as a dotted diagonal. You pointed
+    at it three times in a row with crops, and then said what it actually does: "الحتة اللي فوق في القعدة دي
+    مفصولة عن الرجلين، في حاجة غلط". You were right - the cut segments on that diagonal physically sever
+    the base panel from the legs, so the box's base is no longer one piece of board.
+    WHAT YOU ASKED FOR: the diagonal is a crease. One continuous crease, not a perforated line.
+    WHAT THE CODE MUST DO: Draw the crash-lock base diagonal as one continuous crease. Do not alternate
+    score and knife segments along it.
+    MUST MEASURE: zero cut segments on the diagonal, and blank = 349.50 x 276.00 mm at A100 B70 H150 d0.5.
+
+17. THREE DIMENSIONAL FRAME
+    [MEASURED] No picture: found by measurement in the 3D view.
+    WHAT THE PICTURE SHOWED: In the 3D view, a wall that is correct in the flat drawing sat off its own
+    crease - it appeared displaced from the fold it hinges on, so the box looked like it had a gap along a
+    fold that does not exist on the sheet. The cause is that face coordinates were mapped through the blank
+    origin instead of the face's own hinge, so every face was offset by however far its hinge sits from the
+    blank's zero.
+    WHAT YOU ASKED FOR: the 3D shows the same box as the flat drawing. A wall sits on its crease.
+    WHAT THE CODE MUST DO: Anchor every face frame at its own origin, taken from the hinge its mesh was
+    built from. Never map face coordinates through the blank origin.
+    MUST MEASURE: a wall sits 0.00 mm from its own crease in the closed pose.
+
+18. DECLARED FOLD PLAN
+    [MEASURED] No picture: found by measurement in the 3D view.
+    WHAT THE PICTURE SHOWED: On families with no fold plan, the 3D view either did not close the box or
+    closed it on hinges nobody declared - a wall turning on a line that is not one of its creases. On screen
+    that is a box that folds along the wrong line and leaves the flap hanging.
+    WHAT YOU ASKED FOR: every family folds on its own creases, and the app knows which.
+    WHAT THE CODE MUST DO: Give every family an explicit fold plan naming each crease it hinges on, with an
+    angle per crease. Never synthesise a plan from defaults.
+    MUST MEASURE: the rig reports zero hinges that the family did not declare.
+
+19. ARCHED-FRONT PLAN COORDINATES
+    [MEASURED] No picture: found by measurement on the plan itself.
+    WHAT THE PICTURE SHOWED: The arched-front family's fold plan named coordinates that do not exist in that
+    family's net. The five wall limits were full-height lines from y=0 to y=231 while the real crease runs
+    between the panel edges at y=54 to y=177, and two flap roots were 40 mm cuts in the middle of a panel
+    while the real root is the full panel width. 15 of the 23 entries pointed at nothing, and two entries
+    had probe points outside every panel, so they dropped out of the panel map altogether. In the 3D view
+    that means four corners never hinged.
+    WHAT YOU ASKED FOR: the plan describes the creases the family actually has.
+    WHAT THE CODE MUST DO: Make every fold-plan entry name coordinates that exist in that family's net.
+    Never name a full-height wall line where the crease runs between panel edges.
+    MUST MEASURE: zero plan entries whose probe point falls outside every panel.
+
+==============================================================================
+LINE TYPES
+==============================================================================
+
+20. PERFORATION AS A THIRD LINE TYPE
+    [PICTURE] Described from the perforated diagonal on the crash-lock base and from the gold board you
+    showed, which is creased in exactly this pattern.
+    WHAT THE PICTURE SHOWED: A line on the sheet that is neither a crease nor a cut. It is a series of short
+    cuts separated by short ties, so the board holds while the box is being made and tears where you want it
+    when the box is used. In the app there was no such thing, so it was drawn either as a crease - and then
+    the check counts the two panels as one face and the tear line disappears from the model - or as a cut -
+    and then the piece separates and the blank falls apart. Your description of it: "البرفوراشن ده اللي هو
+    ريجة سكينة ريجة سكينة ... زي اللي احنا عاملينه في التيرت كورنر".
+    WHAT YOU ASKED FOR: perforation is a line type of its own, drawn and understood as neither fold nor cut.
+    WHAT THE CODE MUST DO: Add a PERFORATION path type, drawn dashed in SVG and PNG. The verifier must treat
+    it as neither an opening nor a fold.
+    MUST MEASURE: a perforated edge keeps the face count of the same drawing drawn with a crease, and the
+    piece count of the same drawing drawn with a cut.
+
+21. PERFORATION SEGMENT ORDER
+    [PICTURE] Described from the same line, and from your voice note on where it must start and end.
+    WHAT THE PICTURE SHOWED: The perforation line as drawn started or ended on a knife. When the last thing
+    on the line is a cut, the tie that holds the paper at that end is gone, so the edge comes free at the
+    end of the line and the panel lifts. You said it plainly: the first piece is a crease and the last piece
+    is a crease, so the paper stays held - "أول حتة ريجة وآخر حتة ريجة عشان الورق تبقى ماسكة".
+    WHAT YOU ASKED FOR: the line starts on a score and ends on a score.
+    WHAT THE CODE MUST DO: Start every perforation line with a score segment and end it with a score
+    segment. Never start or end with a knife.
+    MUST MEASURE: on a 100 mm line the first and last segments are scores.
+
+22. PERFORATION SEGMENT LENGTH
+    [MEASURED] No picture: the rule came from your voice note, not from a screenshot.
+    WHAT THE PICTURE SHOWED: The segments were one fixed length, so a line whose length did not divide evenly
+    ended on whatever was left - a stub of a knife at the end of the line, or a segment twice the others.
+    Your numbers: the crease is about 3 mm and the cut is about 3 mm - "دي تقريباً الريجة أو السكينة بتبقى ٣
+    مللي، ٣ مللي، ٣ مللي" - the best is 3 or a little more but never reaching 4 - "الأفضل إنها تبقى ٣ مللي
+    فأكتر بس متوصلش لـ٤" - and if the length does not divide, adjust one segment rather than break the rule.
+    WHAT YOU ASKED FOR: segments around 3 mm, never 4, adjusted so the line still starts and ends on a
+    score, and if the range cannot be met say so on screen - do not adjust silently and do not refuse.
+    WHAT THE CODE MUST DO: Target 3 mm per segment and keep every segment in the range 3 up to but not
+    including 4. Adjust segment lengths inside that range so the line starts and ends on a score. When the
+    range cannot be met, print the real lengths on screen; never adjust silently, never refuse, never colour
+    the field red.
+    MUST MEASURE: a 90.5 mm line starts and ends on a score with every segment inside [3, 4).
+
+23. PERFORATION SHORT LINE
+    [MEASURED] No picture: a rule from your voice note.
+    WHAT THE PICTURE SHOWED: A line too short to carry score + knife + score. The app tried to fit the
+    pattern anyway, and the result was a line that is not a perforation: either it starts or ends on a knife,
+    or the segment lengths collapse below what the board can hold. On screen it looked like a perforation
+    while being uncuttable.
+    WHAT YOU ASKED FOR: when the line is too short, say it is too short. Do not force it.
+    WHAT THE CODE MUST DO: When a line is too short for score + knife + score, state on screen that the line
+    is too short for a perforation. Do not adjust and do not refuse.
+    MUST MEASURE: a 4 mm line produces that message and no drawn segments.
+
+
+==============================================================================
+VALIDATOR
+==============================================================================
+
+24. UNVERIFIED IS NOT AN ERROR
+    [PICTURE] Described from the screenshot of Crash Lock 100 x 70 x 150 straight after opening it.
+    WHAT THE PICTURE SHOWED: The box drawn correctly, and across the top of the drawing a red badge reading
+    "Not verified (4 findings)". On the right, an open panel headed "CAD Validation - 4 issues" with four
+    numbered items, all of them "Outer Cut Contour / Open Outer Cut Endpoint", and a red block underneath
+    saying "Actual: Disconnected cut contour (8.8 mm gap) / Expected: Closed continuous cut contour / Outer
+    Cut Contour: 4 open endpoint(s) / Acceptable Range: All outer perimeter cut knives must form closed loops
+    within <= 0.3 mm tolerance". On the left another panel, "Geometry Verification Suite 4/6 WARN", with a
+    wall of English. The drawing was right. Every one of those four findings was a rule the app invented -
+    a die-line's outer knife is not required to form a closed loop, and an 8.8 mm break at a corner is a
+    corner, not a defect. Your words on opening it: "Errors Errors Errors", and before that "النسخة اللي
+    فاتت أحسن" - the previous version looked better, because at least it did not shout at you.
+    WHAT YOU ASKED FOR: no red on a drawing that is correct. Red only for something proven wrong.
+    WHAT THE CODE MUST DO: Keep the verifier running and logging, but show no warning on a drawing the
+    engine built from valid parameters. Show red only for a proven defect: overlapping cuts, a crease in
+    free space, a knife on a crease, a lock with no matching slot.
+    MUST MEASURE: the default screen of every family shows zero red elements.
+
+25. OPEN OUTLINE WITH A DECLARED REASON
+    [PICTURE] Described from the Tray 1 Rollover screenshots with the options ticked.
+    WHAT THE PICTURE SHOWED: Tray 1 Rollover 398.5 x 268.5, blank 576.00 x 447.00, with "Corner Slit Only"
+    ticked in the bottom bar. The panel came back "Verify (1 of 6 checks, 4 findings)", and under it:
+    "Closed Outer Loop & Segment Sum: 1/5 closed - err 0.00 mm - 12 intentional slit end(s). 1/5 piece
+    perimeter, loops: closed 1, clearly open 4 (0.00 mm). 12 internal slit end(s)". And below that: "One Cut
+    Outline, Every Other Piece Declared: 4 refusal(s) - 5 piece(s) - 2 undeclared. The cut outline is not one
+    piece - 4 refusal(s) across 5 piece(s). piece #1 104 segments 576.0 x 447.0 mm at (200.0, 135.0) - nothing
+    declares it. piece #2 1 segment 0.0 x 0.0 mm at (0.0, 0.0) - nothing declares it. piece #3 1 segment 0.0 x
+    29.5 mm ...". With "Lid Pair (separate lid blank)" ticked, the same check refused 2 pieces and named the
+    whole 1210.00 x 494.00 outline as "nothing declares it". So: ticking an option the app offers produced
+    four findings, and the findings were the app failing to recognise its own construction - a slit that is
+    supposed to leave an open end, and a lid pair that is supposed to be two pieces.
+    WHAT YOU ASKED FOR: an open end that the app itself made, for a reason it knows, is not a defect.
+    WHAT THE CODE MUST DO: Accept an open outer boundary when every free end has a declared reason: it stops
+    on a crease, it lies on another piece of the same blank, or it belongs to a cut the handler declared.
+    Fail a free end with no declared reason.
+    MUST MEASURE: a family with one undeclared open end is still reported as a finding.
+
+26. TIP CLASSIFICATION
+    [PICTURE] Described from Top F2001 Curved 230 x 340 and the zoom on the acute corner.
+    WHAT THE PICTURE SHOWED: A very narrow angle where a slanted line comes down and meets a vertical. The
+    two rules converge to a needle point - roughly 10 degrees. A steel knife cannot be ground to that: the
+    wedge has no body, it bends on the dieboard, and the corner of the board breaks out on the press. The
+    check in the app passed it, which is the part that made you say "هو شايف إن الكلام ده صح". Your words on
+    the angle: "الزاوية دي المسافة الضيقة دي ما ينفعش إن هي تكمل ... زاوية ضيقة خالص دي ما تنفعش ... دي ما
+    ينفعش تتنفذ. راجع معايير المكن ومسافات بين الأسلحة في الخشبة".
+    WHAT YOU ASKED FOR: a narrow angle is caught as a defect, and the app checks the machine's real limits,
+    not a number it invented.
+    WHAT THE CODE MUST DO: Classify a tip by the angle at a shared vertex, not by the distance between two
+    knives. Two cut segments sharing a vertex with directions differing by more than 175 degrees form a tip.
+    MUST MEASURE: a pair of separate knives at any distance is never reported as a tip.
+
+27. CORNER ANGLE LIMIT
+    [PICTURE] Described from the same family.
+    WHAT THE PICTURE SHOWED: The app had two hard corner limits, 26 degrees and 16 degrees, sitting in the
+    code as numbers with nothing behind them. They rejected corners that are fine and let through the 10
+    degree needle that is not - the wrong number catching the wrong thing, and the real published limit
+    nowhere in the code.
+    WHAT YOU ASKED FOR: the check follows the machine's published limit, not a number picked out of the air.
+    WHAT THE CODE MUST DO: Remove the 26 and 16 degree corner limits. State the published limit as a bend
+    radius of 1.59 mm and check that instead.
+    MUST MEASURE: no code path rejects a corner because of 26 or 16 degrees.
+
+28. KNIFE SPACING
+    [PICTURE] Described from Tray 6 Double Lid 300 x 200 and the zoom on the left ear.
+    WHAT THE PICTURE SHOWED: On 0.5 mm board, at the left edge, a small tab whose two cut lines converge: the
+    gap between the two rules shrank to nothing at the tip, and along the tab the two rules stood closer than
+    3 mm. Your words: "السكاكين مسافات ما بينها وما بين بعض، هتتفادى دي ٣ مللي ... لأن اللي أنا شايفه ده
+    احتمال كبير ما ينفعش يتنفذ". Two knives closer than the minimum either break the dieboard bridge or
+    squash the steel.
+    WHAT YOU ASKED FOR: knife spacing is 0, or 3, or 5 mm. Nothing in between, ever.
+    WHAT THE CODE MUST DO: Allow knife spacing of 0, 3 or 5 mm only. Reject any other value.
+    MUST MEASURE: no layout produces a spacing between 0 and 3 or between 3 and 5.
+
+29. KNIFE SPACING SCOPE
+    [PICTURE] Described from the corner review on a press-fit box, and from your voice note about glue
+    marks.
+    WHAT THE PICTURE SHOWED: The 0/3/5 rule was being applied to every corner of every box, including a
+    press-fit box that has no glue at all, and the review was counting glue marks - which are optional and
+    often absent. So a box that is correct was failed for a rule that does not apply to it. Your words:
+    "راجع من جوه، من غير glue marks. الـglue marks أصلاً أوبشن ... فيه حاجات بتتعشق press-fit وفيه حاجات
+    لأ. العلبة اللي بنتكلم عليها press-fit، مفيش غرا".
+    WHAT YOU ASKED FOR: the spacing rule belongs to the outer glue tongues. Review the corners from the
+    inside, without glue marks. A box with no glue is judged as a box with no glue.
+    WHAT THE CODE MUST DO: Apply the 0/3/5 rule to outer glue tongues only. Review corners from the inside
+    without glue marks. Treat an interlocking family as having no glue.
+    MUST MEASURE: a glue mark never changes a corner review result.
+
+30. MEASUREMENT DISCIPLINE
+    [MEASURED] No picture: this is a rule about numbers, and it came out of numbers that were wrong.
+    WHAT THE PICTURE SHOWED: Numbers reported from this drawing turned out to be measured in the wrong frame
+    more than once - a 1.00 mm offset that was the difference between a panel length and the box size, a
+    step that was a crop enlarged to a different scale, a 0.04 mm knife gap that was a caliper reading taken
+    on the wrong kind of path. Each time the number was real arithmetic on the wrong frame, and each time it
+    cost a round of work on something that was not broken. On screen that shows up as a figure in a report
+    that does not match the drawing.
+    WHAT YOU ASKED FOR: a number is only a number when the frame is written next to it.
+    WHAT THE CODE MUST DO: Measure a control case with a known answer before any number leaves for a report.
+    Write the frame above every measurement: frame name, origin, unit. A number without a control is not a
+    measurement.
+    MUST MEASURE: every reported figure names its control and its frame.
+
+
+==============================================================================
+UI AND SCREEN
+==============================================================================
+
+31. VERSION STAMP
+    [PICTURE] Described from the build screens you opened one after another.
+    WHAT THE PICTURE SHOWED: Several builds were opened in a row during the review and the only thing that
+    told them apart was the badge in the corner. One of them was an old build from 04:38 and looked exactly
+    like the new one - which is why the same problems came back and why you said "النسخة اللي فاتت أحسن":
+    you were comparing an old drawing with a newer one and could not tell which was which. The version
+    number was a constant written into the source, so it did not change when the build changed.
+    WHAT YOU ASKED FOR: every build says what it is, and two builds a minute apart are distinguishable.
+    WHAT THE CODE MUST DO: Generate the version string at build time from package.json plus the build clock.
+    Never store a version constant in the source.
+    MUST MEASURE: the on-screen chip changes between two builds made a minute apart.
+
+32. CLEAN BADGE
+    [PICTURE] Described from the badge on the drawing.
+    WHAT THE PICTURE SHOWED: The badge across the top of a clean drawing read "Geometry 4/6 checks". Four out
+    of six reads as four failures, on a drawing where nothing is wrong. Later the same badge read "Geometry
+    6/6 checks", which still reads as a scoreboard rather than a state.
+    WHAT YOU ASKED FOR: when nothing is wrong, the badge says so in one word.
+    WHAT THE CODE MUST DO: Show the verification badge as a single word with no fraction when nothing is
+    wrong. Never show a fraction such as 4/6.
+    MUST MEASURE: a clean drawing reads "Geometry OK".
+
+33. NEUTRAL VALIDATE BUTTON
+    [PICTURE] Described from the toolbar.
+    WHAT THE PICTURE SHOWED: The toolbar button read "Validate (4)" in amber on a drawing with nothing wrong
+    with it. A coloured button with a number on it is a demand for attention: it says there are four things
+    to fix, and there were none.
+    WHAT YOU ASKED FOR: the button is neutral until there is something proven wrong.
+    WHAT THE CODE MUST DO: Show the validate button in neutral colours with no count when there is no proven
+    defect. Colour it red only for a proven defect.
+    MUST MEASURE: a clean drawing shows no amber and no red control in the toolbar.
+
+34. NO AUTO-OPEN PANEL
+    [PICTURE] Described from the panel that opens with the file.
+    WHAT THE PICTURE SHOWED: Opening a file immediately opened a panel down the right-hand side of the
+    drawing, full of English: "Geometry Verification Suite 4/6 WARN", "Closed Outer Loop & Segment Sum",
+    "One Cut Outline, Every Other Piece Declared". The first thing you see when you open a box is a report
+    about it. It covers the drawing and it reads as a fault list before you have done anything.
+    WHAT YOU ASKED FOR: the panel is there when you want it, and closed when you do not.
+    WHAT THE CODE MUST DO: Keep the CAD validation panel closed until the user opens it.
+    MUST MEASURE: opening a file shows no side panel.
+
+35. NO GUIDE LINES OUTSIDE THE BLANK
+    [PICTURE] Described from the crops where the line left the blank, and from your voice note about it.
+    WHAT THE PICTURE SHOWED: Faint dotted lines running outside the blank: a guide along every panel seam, a
+    datum baseline, and centreline crosshairs through the drawing. In the crops you can see the green crease
+    end and a faint dashed line carry on past it, outside the board. Your words: "في حاجة غلط في الـانجن، كل
+    الـحاجات الـما بينها نقط مقطعة كده، إيه ده؟". Outside the blank there is no board, so a line there is
+    either a mistake or noise - and on a die it would be a rule where no rule belongs.
+    WHAT YOU ASKED FOR: nothing outside the blank. If it is not cut and not creased, it is not on the sheet.
+    WHAT THE CODE MUST DO: Remove every dashed guide that leaves the blank: panel seam guides, the datum
+    baseline, and the centreline crosshairs.
+    MUST MEASURE: zero dashed elements remain outside the blank outline.
+
+36. MONTAGE PREVIEW FILL
+    [MEASURED] No picture survives of the panel itself; the size of the preview box was measured.
+    WHAT THE PICTURE SHOWED: The montage panel drew the sheet small in one corner of the box it was given,
+    with most of the panel empty. On a wide sheet you were reading a thumbnail of your own forme: the gaps
+    between the boxes, which are the whole point of the montage, were too small to judge.
+    WHAT YOU ASKED FOR: the sheet fills the panel it is given.
+    WHAT THE CODE MUST DO: Size the montage preview box to the extent of the placed blanks plus padding, so
+    the drawing fills the panel it is given.
+    MUST MEASURE: the drawing occupies the panel height at the default zoom.
+
+37. MONTAGE ZOOM AND PAN
+    [MEASURED] No picture: measured on the view box before and after.
+    WHAT THE PICTURE SHOWED: The montage had no way in. You could not zoom to a gap to see whether two
+    knives touch, and you could not drag the sheet to look at the other corner. Judging a nesting by
+    squinting at a fixed thumbnail is not judging it. Measured on the view box: -56 -56 821 600 before, and
+    after a zoom -12.05 -23.89 733.04 535.71, and back to -56 -56 821 600 after a double press.
+    WHAT YOU ASKED FOR: wheel to zoom, drag to pan, double press to fit - and no new button, no new panel.
+    WHAT THE CODE MUST DO: Zoom with the mouse wheel about the pointer, pan by dragging, and fit with a
+    double press. Add no new button and no new panel section. Keep stroke weight constant across zoom levels.
+    MUST MEASURE: two presses return the view box to its fitted value.
+
+38. LITE AND PRO BUILD SPLIT
+    [PICTURE] Described from the tab row of the build you use.
+    WHAT THE PICTURE SHOWED: Three tabs across the top - 1-Up, 3D, Montage - in the single-file edition you
+    open on your machine. The 3D tab carries the whole 3D viewer with it, which is most of the weight of the
+    file and none of the daily work.
+    WHAT YOU ASKED FOR: "عشان نتحرك أسرع هنشيل الـ3D من اللايت" - the Lite has no 3D, the full build keeps
+    it.
+    WHAT THE CODE MUST DO: Build the offline single-file edition without the 3D tab and without the 3D
+    viewer. Keep the 3D tab in the full build.
+    MUST MEASURE: the offline build shows exactly two tabs, 1-Up and Montage.
+
+==============================================================================
+IMPOSITION
+==============================================================================
+
+39. COMMON KNIFE IS ZERO
+    [PICTURE] Described from the montage panel with the four combinations of Gap and Spacing.
+    WHAT THE PICTURE SHOWED: The montage panel with the fries packet on a sheet. Four screenshots, four
+    settings, one result: Gap "Common-Knife (3mm)" with Spacing +3 gave 97.80 x 38.70 cm; Gap "Stripping
+    (0 mm Duplex)" with Spacing +3 gave 97.80 x 38.70 cm; Spacing 0 gave 97.80 x 38.70 cm. Only the
+    Left/Right nudge moved anything - at 3 the sheet went to 98.10 x 38.70, exactly 3 mm. Your words:
+    "التلاتة أو زيرو هي نفس النتيجة. هما الأربعة دول نفس النتيجة. الحالة الوحيدة اللي اتحرك فيها لما عملت
+    تلاتة". So the common-knife setting was carrying a board-based clearance that had no business being
+    there, and every mode produced the same sheet.
+    WHAT YOU ASKED FOR: when the gap is a common knife, the gap is zero - the knives are shared, one rule
+    between two boxes. You picked option 1: "١".
+    WHAT THE CODE MUST DO: Return 0 for the common-knife gap in every family. Do not return a board-based
+    clearance from this setting.
+    MUST MEASURE: the common-knife gap is 0.00 mm in all families. Measured on crash-lock 100 x 70 x 150,
+    4-Up: Common-Knife 555.00 -> 552.00, Stripping 552.00 -> 555.00, the difference exactly 3.00 mm, and
+    5.00 mm on the corrugated board.
+
+40. STRIPPING CARRIES THE BOARD CLEARANCE
+    [PICTURE] Described from the same panel.
+    WHAT THE PICTURE SHOWED: The 3 mm and the 5 mm that belong to stripping were coming out of the
+    common-knife setting instead, so stripping and common knife gave the same sheet and neither followed the
+    board. On a 0.5 mm duplex board and on a corrugated board the panel produced the same number, which is
+    wrong: stripping has to clear the board plus the waste.
+    WHAT YOU ASKED FOR: the 3 and the 5 belong to stripping, and they follow the board thickness.
+    WHAT THE CODE MUST DO: Return 3 mm on duplex board and 5 mm on corrugated board for the stripping
+    setting, reading the board from the thickness parameter. Add no new control.
+    MUST MEASURE: at d=0.5 the stripping gap is 3.00 mm and at d=1.5 it is 5.00 mm.
+
+41. BURGER AND FRIES FIXED SPACING
+    [PICTURE] Described from the montage with the fries packet, and from the gap mode control.
+    WHAT THE PICTURE SHOWED: Changing the gap mode moved the burger clamshell and the fries packet. Those
+    two are the families whose spacing is fixed by how they are cut and stripped; the gap mode is a
+    convenience for the rest. When the mode moved them, the sheet changed size for no reason and the forme
+    stopped matching the one you run.
+    WHAT YOU ASKED FOR: the burger clamshell and the fries packet stay at 3 mm whatever the mode, unless you
+    set a custom gutter yourself.
+    WHAT THE CODE MUST DO: Keep the burger clamshell and fries packet at a fixed 3 mm whatever the gap mode,
+    unless a custom gutter is set.
+    MUST MEASURE: both families give the same block in every gap mode.
+
+42. LAYOUT MODE FRAME
+    [PICTURE] Described from the same four screenshots, where the layout modes produced identical sheets.
+    WHAT THE PICTURE SHOWED: The layout modes were being measured in the frame of the sheet instead of the
+    frame the panel actually runs in - rows and columns of boxes. Measured in the wrong frame, a mode can
+    look like it changed nothing: the four settings above all produced 97.80 x 38.70 cm while the nudge, the
+    one control measured in the right frame, moved the sheet by exactly its value.
+    WHAT YOU ASKED FOR: every mode is measured the way the panel works, and if a mode cannot change
+    anything, the screen says why.
+    WHAT THE CODE MUST DO: Measure every layout mode in the rows-and-columns frame the montage panel runs,
+    not in a sheet frame.
+    MUST MEASURE: every mode either changes the block or states on screen why it cannot.
+
+43. KNIFE CONTACT LINE
+    [PICTURE] Described from the line printed under the montage.
+    WHAT THE PICTURE SHOWED: A sentence about knife contact printed under the montage that did not change
+    when the gap setting changed. It read the same at 0 mm and at 3 mm, so it told you the knives touch in
+    cases where they are 3 mm apart - the one line on the panel whose job is to tell you whether the rules
+    are shared was not reading the drawing.
+    WHAT YOU ASKED FOR: that line reports the layout you have, not a fixed sentence.
+    WHAT THE CODE MUST DO: Make the knife contact line read a measured field on the active layout. Never
+    print a fixed sentence.
+    MUST MEASURE: the line changes when the gap setting changes.
+
+44. SHEET ORIENTATION
+    [MEASURED] No picture: measured on the used size.
+    WHAT THE PICTURE SHOWED: A sheet stored as 650 x 785 came back laid out short-side-up: the montage used
+    the stored orientation only, so the sheet was used as if it were 650 wide and 785 deep when it fits the
+    other way. The panel then reports a forme that does not match the sheet on the rack.
+    WHAT YOU ASKED FOR: try the sheet both ways and tell me which way you used it.
+    WHAT THE CODE MUST DO: Try the sheet in both orientations by normalising its stored size, and report the
+    used size as the evidence.
+    MUST MEASURE: a 650 x 785 request reports 785 x 650 as the used size.
+
+
+==============================================================================
+NAMING AND PARAMETERS
+==============================================================================
+
+45. ONE CODE ONE QUANTITY
+    [MEASURED] No picture: found by counting the fields that carry the same quantity.
+    WHAT THE PICTURE SHOWED: The glue flap width sat on four fields with three different names: one field
+    labelled "Glue flap width", one labelled "Flap Width" that was in fact drawing the glue, one "Side Glue
+    Seam", one "Side Seam Overlap". Three names for one number, and the one called "Flap Width" was the trap:
+    it reads as a different quantity and it moves the glue. Change one field and the drawing changes for a
+    reason the panel does not show.
+    WHAT YOU ASKED FOR: one quantity, one code, one field.
+    WHAT THE CODE MUST DO: Give every distinct quantity its own code. Never let one code drive several
+    fields.
+    MUST MEASURE: the glue flap width has exactly one code and no other field uses it.
+
+46. FIELD NAMES FROM THE REGISTRY
+    [MEASURED] No picture: found by counting hand-typed labels in the panel.
+    WHAT THE PICTURE SHOWED: 93 labels in the parameter panel were typed by hand in the panel source instead
+    of being read from the parameter registry. A hand-typed label drifts: the same number appears under two
+    names in two families, and a renamed parameter keeps its old label on screen, so the panel says one thing
+    and the drawing does another.
+    WHAT YOU ASKED FOR: a field's name comes from the registry, once.
+    WHAT THE CODE MUST DO: Read each field label from the parameter registry. Never hardcode a second name
+    for the same number.
+    MUST MEASURE: no two fields share a code.
+
+47. CATALOG DEFAULT IS NOT AN INPUT
+    [MEASURED] No picture: found by changing the height and watching the blank.
+    WHAT THE PICTURE SHOWED: A catalogue default was being treated as if you had typed it, so it overrode
+    the computed value. The effect on screen: you change the height, and the blank does not move, because a
+    default that belongs to the catalogue is holding the number.
+    WHAT YOU ASKED FOR: the computed value governs unless I type a number myself.
+    WHAT THE CODE MUST DO: Let the computed value govern unless the user typed a number. Never treat a
+    catalogue default as a user entry.
+    MUST MEASURE: changing the height changes the blank on every family.
+
+48. DIMENSION MEMORY KEY
+    [PICTURE] Described from the panel opening a tray with the dimensions of the carton before it.
+    WHAT THE PICTURE SHOWED: A size remembered for a carton was applied to a tray. Open a carton at
+    100 x 70 x 150, then open a tray, and the tray comes up with the carton's numbers - because the memory
+    was keyed on a shared group that put every family that is not on a short list into the same bucket. On
+    screen it looks like the tray opened at a size you never entered.
+    WHAT YOU ASKED FOR: a size remembered for a carton is never handed to a tray.
+    WHAT THE CODE MUST DO: Key remembered dimensions by the catalogue category of the family, not by a
+    shared group.
+    MUST MEASURE: a size remembered for a carton is never applied to a tray.
+
+49. NAMING GENERATOR ROUND TRIP
+    [MEASURED] No picture: found by regenerating the registry and diffing the result.
+    WHAT THE PICTURE SHOWED: The naming generator could not reproduce its own output file. It read only the
+    two literal forms a field can use to name its code and label, while the panel writes 112 fields in one
+    form and 67 in another - so regenerating the registry changed the file instead of reproducing it, and
+    the panel and the registry drifted apart.
+    WHAT YOU ASKED FOR: the generator reproduces its own file, byte for byte.
+    WHAT THE CODE MUST DO: Make the naming generator read every form a field uses to name its code and
+    label, and reproduce its own output file byte for byte.
+    MUST MEASURE: regenerating the registry produces no diff.
+
+50. V-CUT IS A FIELD
+    [MEASURED] No picture: found in the family list.
+    WHAT THE PICTURE SHOWED: V-cut was sitting in the family list as if it were a box of its own. It is not
+    a box: it is a feature inside a box, and listing it as a family means it can be picked as a drawing and
+    produces a sheet that is not a box.
+    WHAT YOU ASKED FOR: V-cut belongs inside the box it is on.
+    WHAT THE CODE MUST DO: Carry V-cut as a field inside the box it applies to. Never list it as a separate
+    family.
+    MUST MEASURE: the family list contains no V-cut entry.
+
+51. FOUR CORNER IS AN OPTION
+    [PICTURE] Described from the 4C Web / Clean Wings control in the bottom bar of the tray.
+    WHAT THE PICTURE SHOWED: The 4C corner was a separate family in the library, so the same tray appeared
+    twice: once with the 4-corner web and once without. The bottom bar of the drawing already carries the
+    choice - "4C Web" and "Clean Wings" - so the library was listing a variant as a box, and the two copies
+    could drift apart.
+    WHAT YOU ASKED FOR: the corner is a choice inside the tray, not a box in the list.
+    WHAT THE CODE MUST DO: Carry the 4C corner as a typed choice inside the tray family, with the same body
+    and the same blank.
+    MUST MEASURE: switching the corner option changes no blank dimension.
+
+52. BOARD THICKNESS SCOPE
+    [MEASURED] No picture: found by drawing the same family at two thicknesses.
+    WHAT THE PICTURE SHOWED: Board thickness was being applied to families whose own reference file never
+    uses it, so a family drew differently at 1.5 than at 0.5 for no reason in its own construction. On
+    screen: open the same box, change only the board, and the blank moves on a family that has no
+    board-dependent feature.
+    WHAT YOU ASKED FOR: thickness applies where the family's own file uses it, and nowhere else.
+    WHAT THE CODE MUST DO: Use board thickness in a family only where that family's own file uses it. Do not
+    apply it to a family whose file never references it.
+    MUST MEASURE: a family whose file never references thickness draws identically at every thickness.
+
+
+==============================================================================
+LIBRARY
+==============================================================================
+
+53. DISABLE TRAY-6-DOUBLE-LID
+    [PICTURE] Described from Tray 6 Double Lid 300 x 200 and the zoom on the left ear.
+    WHAT THE PICTURE SHOWED: Tray 6 Double Lid 300 x 200 on 0.5 mm board. On the left edge a small ear whose
+    top and bottom ends taper to a point: two cut lines come in at an angle and meet at a needle, so there is
+    no material at the tip and two rules stand closer than 3 mm. Zoomed, the lower edge of the ear slopes up
+    and meets the bottom line at a single point. Your first reaction: "الودن اللي في الشمال دي ... انا مش
+    عارف هي انت مأمنها كويس ... السكاكين مسافات ما بينها وما بين بعض ... اللي أنا شايفه ده احتمال كبير ما
+    ينفعش يتنفذ". Then, after looking at the two options on the bar: "هنلغي العلبة دي من السيستم" and "عايز
+    أشيل العلبة اللي بالشكل ده بس" - this box only, the rest of the family stays.
+    WHAT YOU ASKED FOR: take this box out of the library, keep the family.
+    WHAT THE CODE MUST DO: Keep the family resolvable but hide it from the library list, with a stated
+    reason. Do not delete the handler or the geometry.
+    MUST MEASURE: the library lists 29 of 31 families.
+
+54. DISABLE OCTAGON-TRAY
+    [MEASURED] No picture survives of the octagon tray itself; the decision was taken in the same review.
+    WHAT THE PICTURE SHOWED: The octagon tray in the library list, drawn with the same class of corner
+    problem as the tray above: a corner closure whose rules come together at a point, which is not
+    producible on the die. Rather than carry a family that draws a forme you would never cut, it comes out of
+    the list.
+    WHAT YOU ASKED FOR: the octagon tray out of the library list.
+    WHAT THE CODE MUST DO: Keep the family resolvable but hide it from the library list, with a stated
+    reason.
+    MUST MEASURE: the library lists 29 of 31 families.
+
+
+==============================================================================
+IMPORT
+==============================================================================
+
+55. EVR IS A RENAMED EVD
+    [MEASURED] No picture: found by importing a file with the other extension.
+    WHAT THE PICTURE SHOWED: A reference file from the library arriving with the extension .evr was refused,
+    while the identical file with .evd opened. Same content, same structure, a different three letters - and
+    the app treated it as a format it does not know.
+    WHAT YOU ASKED FOR: .evr opens like .evd. One format, two names.
+    WHAT THE CODE MUST DO: Parse .evr with the same parser as .evd. Add no conversion layer and no second
+    format.
+    MUST MEASURE: the same file renamed to .evr parses to identical parameters.
+
+56. SOURCE DISCIPLINE
+    [MEASURED] No picture: this is a rule about where numbers come from, and it came out of numbers that had
+    no source.
+    WHAT THE PICTURE SHOWED: Numbers in the drawing that nobody could trace: a corner limit of 26 degrees, a
+    corner limit of 16 degrees, a minimum bridge, a clearance, a floor in square millimetres. Each one was a
+    constant in the code with no line behind it - not in your file, not in the library, not in your words.
+    On the sheet they show up as a rule you did not ask for, failing a box that is right or passing one that
+    is wrong.
+    WHAT YOU ASKED FOR: every number in the code has a source you can name.
+    WHAT THE CODE MUST DO: Accept a constant only from one of six sources: his file, the EngView library,
+    his own words with a date, a machine limit, a written geometric derivation, or a workshop floor value he
+    stated with its date. Never cite code as a source.
+    MUST MEASURE: every constant in the code carries one of those six sources in a comment.
+
+
+==============================================================================
+DO NOT IMPLEMENT
+==============================================================================
+
+These four were tried and taken back. They are listed so they are not tried again.
+
+A. Do not tag perforation paths with a feature flag and use that flag to silence the validator. Attempted
+   and reverted: it changed no result and it hid findings.
+B. Do not widen the validator by accepting a free end merely because it sits on a crease. Attempted and
+   reverted: measured zero effect.
+C. Do not classify a free cut end against its own island's bounding rectangle. Attempted and rejected: the
+   test is circular, because a bounding rectangle is defined by its extreme points.
+D. Do not add a warning colour to a drawing the engine built from valid parameters. Attempted and reverted:
+   the user reads any warning as an error.
+
+
+==============================================================================
+ADDITIONS SINCE THE PROMPT
+==============================================================================
+
+Seven requests came up in the same review that are not covered by items 1-56. They are real requests and
+they are listed here so nothing is lost. Each one uses the same four parts.
+
+A1. TRI-TRAY-LID LOCK SHAPE
+    [PICTURE] Described from the zoom on the lock of Tri Tray+Lid 150 x 20.
+    WHAT THE PICTURE SHOWED: The lock on the tri-tray lid, zoomed. It is a hexagonal protrusion with a green
+    crease running through it and a notch cut into one side, asymmetric, with no relation to the lock the
+    rest of the library uses. It reads as a shape that grew rather than a shape that was drawn. Your words:
+    "اللوك هنا شكله غريب. المفروض نشتغل باللوك العادي بتاعنا. اللوك ده يتظبط".
+    WHAT YOU ASKED FOR: the tri-tray lid carries the standard lock, tidied.
+    WHAT THE CODE MUST DO: Replace the tri-tray lock with the library's standard lock shape: tab 20 x 15,
+    height = width - 5. The blank grows 190.00 to 194.62 across; the length is unchanged.
+    MUST MEASURE: the tri-tray blank is 194.62 wide, and the 3D closure state is the same as before the
+    change (fail/67, 13 faces) - no regression in the closure.
+
+A2. TRAY-HINGED-SLIT SLANTED EDGE IS ONE LINE
+    [PICTURE] Described from Tray Hinged Slit 180 x 130 x 3, blank 434.00 x 190.00, and two zooms on the lid
+    side.
+    WHAT THE PICTURE SHOWED: On the lid's side, the slanted edge comes down at about 45 degrees, then breaks
+    at the crease and continues at a different angle - a kink of a degree or so, right where the crease is.
+    On screen it reads as a line that was broken and then bent. Your words: "الضلع المايل بيتكسر عند الكريزة
+    - بينزل مايل، يكسر، يكمّل ... عايزه يميل حتة واحدة، ما يكسرش". The 90 degree edge stays as it is.
+    WHAT YOU ASKED FOR: the slanted edge is one straight line from end to end; it does not break at the
+    crease.
+    WHAT THE CODE MUST DO: Draw the slanted lid edge as a single straight segment with no intermediate
+    vertex at the crease. Keep the 90 degree edge unchanged.
+    MUST MEASURE: zero vertices on the slanted edge between its two ends, on tray-hinged-slit and on every
+    family that draws a slanted lid edge.
+
+A3. NARROW DIEBOARD KNIFE BRIDGE
+    [PICTURE] Described from Raised Back Tray 300 x 200 with the dieboard check open and the zoom on the
+    corner.
+    WHAT THE PICTURE SHOWED: The check panel on the right read: "Narrow Dieboard Knife Bridge - Bridge gap
+    1.00 mm, Expected 1.8 mm or more between parallel cut rules. Flap / Slot Clearance 4 tight bridge(s). Our
+    number: parallel knife bridges 1.8 mm or more on an 18 mm dieboard. Recommended fix: Widen the gap
+    between the two rules or join them into one rule; an 18 mm dieboard bridge narrower than 1.8 mm snaps
+    under the stripping load." The zoom showed it: a horizontal cut rule and a second rule a millimetre below
+    it, with the crease running between them. On the die, that millimetre of board snaps on the stripping
+    station and the rule lifts. Your words: "اتكلمنا في ده المرة اللي فاتت ولسه مااتظبطش. شوف المشكلة فين
+    في المحرك عندنا وحاول تظبطها".
+    WHAT YOU ASKED FOR: the engine stops producing sub-1.8 mm bridges between parallel cut rules.
+    WHAT THE CODE MUST DO: On an 18 mm dieboard, no two parallel cut rules may stand closer than 1.8 mm
+    without being joined into one rule. The flap/slot clearance in the raised-back tray is the place that
+    generates the four tight bridges.
+    MUST MEASURE: raised-back-tray 300 x 200 reports zero tight bridges, and the blank is unchanged.
+
+A4. BURGER CLAMSHELL SELF-LOOP AT THE ARC END
+    [PICTURE] Described from Burger Clamshell Lock 120 x 80 and the zoom on the marked node.
+    WHAT THE PICTURE SHOWED: Burger Clamshell Lock 120 x 80 came back "Verify (1 of 6 checks: 1 failing)",
+    5/6 FAIL, with "One Cut Outline: 1 refusal - 1 piece(s), 1/1 closed, 348 segments, 0.00 x 0.00 mm
+    (nominal 150.0 x 50.0)". The zoom showed a red cross on a node where an arc comes in and a straight line
+    goes out, with a small curl at the junction: the cut overshoots its end and closes a tiny loop on itself.
+    On the sheet that is a small closed cut where two lines meet - a piece of board that falls out on the
+    press, and a rule that crosses itself.
+    WHAT YOU ASKED FOR: the arc ends on the line, without a loop.
+    WHAT THE CODE MUST DO: End the arc exactly on its junction point with no overshoot, so no self-
+    intersecting segment is produced.
+    MUST MEASURE: burger-clamshell-lock 120 x 80 has zero self-intersecting segments and the one-cut-outline
+    check passes.
+
+A5. BURGER HOOK WINDOW: CREASE THROUGH THE SLOT AND DUPLICATE CREASES
+    [PICTURE] Described from Burger Hook Window 110 x 200, blank 386.00 x 284.00, with the zoom on the
+    front hook lock.
+    WHAT THE PICTURE SHOWED: "NOT VERIFIED (19 findings)" and three issues, all "Single-Knife Seam", plus
+    "Duplicate Overlapping Crease Rules - WARNING. Duplicate overlapping crease rules (391.9 mm) at (49.8,
+    142.0)". The zoom showed a green crease running straight through a red cut rectangle - a fold line
+    crossing a cut - and a second red line landing on the same node. You sent that zoom captioned "front hook lock".
+    WHAT YOU ASKED FOR: a crease does not cross a cut, and the same crease is not written three times.
+    WHAT THE CODE MUST DO: The crease at the front hook lock stops at the slot instead of crossing it, and
+    the crease at x=49 from y=46 to 238 is emitted once.
+    MUST MEASURE: crease paths 34 -> 32, the crease on x=49 three times -> once, blank unchanged at
+    386.00 x 284.00, cut paths unchanged at 100.
+
+A6. MONTAGE: SPACING FOLLOWS THE CUT CONTOUR, NOT THE BOUNDING BOX
+    [PICTURE] Described from the fries packet and the triangle forme in the montage.
+    WHAT THE PICTURE SHOWED: Two formes. First, the fries packet: the spacing between the packets was being
+    read from the square around the shape - right, left, top, bottom - while the actual flaps taper narrower
+    than that square, so every piece carried empty board it does not need. Your words: "الأفلب اللي جوّه
+    بتاخد شكل أضيق من المربع. ليه ما نستغلش المسافة دي في التعشيق عشان نوفّر مسافة والتكلفة؟". Second, a
+    forme of triangles at 97 x 60.50 cm, 10-Up (5x2): large triangular voids in the middle of the sheet,
+    wasted. Measured on the fries packet from your own file (cut outline 139.20 x 147.45 mm): the square
+    around the shape gives 213.93 cm2 per piece; contour spacing gives 134.60 cm2 per piece, -37.1%. On a
+    182 x 72 cm sheet that is 60 pieces -> 84. On 100 x 70 cm it is 24 -> 40.
+    WHAT YOU ASKED FOR: the spacing is read from the cut contour, and the pieces are nested into each
+    other's voids. Your words: "الكلام ده غالبا هتلاقيه موجود في حاجات كتير" - so it is not one family, it
+    is the rule.
+    WHAT THE CODE MUST DO: Compute the pitch between pieces from the actual cut outline, not the bounding
+    box, in every layout mode; nesting follows the contour until the knives touch at 0 or stand at the gap.
+    The fibre direction stays fixed: no 90 degree turn of the piece.
+    MUST MEASURE: for the fries packet A38 x B50 x H50, gap 3, the block gives 134.60 cm2 per piece and the
+    sheet counts above; the same contour computation applies to every family and every mode.
+
+A7. MONTAGE ENGINE SEPARATE FROM THE BOX ENGINE
+    [PICTURE] Described from the montage changing when the box changed.
+    WHAT THE PICTURE SHOWED: The montage was working, and then a change in the box engine moved it. A forme
+    that had been laid out correctly came back different after work that had nothing to do with imposition.
+    Your words: "احنا كان عندنا مونتاج شغال صح، وقعدنا نشتغل عليه، ولما غيرنا محرك العلبة المونتاج اتغير.
+    مش عايزهم يأثروا على بعض".
+    WHAT YOU ASKED FOR: two engines, one direction. The montage reads the finished box; a change in the box
+    engine must not change how the montage lays out. And the montage runs after the boxes are done.
+    WHAT THE CODE MUST DO: The montage consumes the box geometry as data and owns its own layout rules. A
+    change in a box handler may change the shape it receives; it may never change the montage's rules.
+    MUST MEASURE: a pinned set of boxes produces a byte-identical montage output before and after any box
+    engine change; any difference is a failure, not a new result.
+
+END OF DOCUMENT

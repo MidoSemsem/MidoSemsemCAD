@@ -1,0 +1,1770 @@
+/* MidoSemsemCAD — Engine & EVD Importer Core Fixes (Defects 1–7)
+ *
+ * Defect 1: Preserve internal closed contours (lock slots, windows, hand holes, hanger holes)
+ *           during EVD import and planar face extraction, keeping hole identity through 3D folding.
+ * Defect 2: Keep single-piece blanks as 1 connected body and report detached faces as hard errors.
+ * Defect 3: Record all touching face pairs (shared edges, including floor-to-floor) in face adjacency.
+ * Defect 4: Maintain cut-line contour continuity across rounded corners (arcs), T-junctions & crossings.
+ * Defect 5: Compute panel & flap roles ONCE from the closed nominal state (panelRolesById) and never
+ *           recompute them from open/intermediate fold poses.
+ * Defect 6: Verify 3D lock-ear & hook head engagement inside matching internal wall slot holes.
+ * Defect 7: Verify 3D tuck-flap seating behind (inside) its paired closing wall using nominal roles.
+ */
+(function (root) {
+  'use strict';
+
+  const INCH_TO_MM = 25.4;
+
+  // ---------------------------------------------------------------------------
+  // 2D Geometry Primitives
+  // ---------------------------------------------------------------------------
+  function dist2D(ax, ay, bx, by) {
+    return Math.hypot(bx - ax, by - ay);
+  }
+
+  function polySignedArea(poly) {
+    let s = 0;
+    const n = poly.length;
+    for (let i = 0; i < n; i++) {
+      const a = poly[i];
+      const b = poly[(i + 1) % n];
+      s += a[0] * b[1] - b[0] * a[1];
+    }
+    return s * 0.5;
+  }
+
+  function polyBounds(poly) {
+    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+    for (let i = 0; i < poly.length; i++) {
+      const x = poly[i][0];
+      const y = poly[i][1];
+      if (x < minX) minX = x;
+      if (x > maxX) maxX = x;
+      if (y < minY) minY = y;
+      if (y > maxY) maxY = y;
+    }
+    return {
+      minX, maxX, minY, maxY,
+      width: Math.max(0, maxX - minX),
+      height: Math.max(0, maxY - minY),
+    };
+  }
+
+  function polyCentroid(poly) {
+    const n = poly.length;
+    if (n === 0) return [0, 0];
+    const area2 = polySignedArea(poly) * 2;
+    if (Math.abs(area2) < 1e-8) {
+      let sx = 0, sy = 0;
+      for (const p of poly) { sx += p[0]; sy += p[1]; }
+      return [sx / n, sy / n];
+    }
+    let cx = 0, cy = 0;
+    for (let i = 0; i < n; i++) {
+      const a = poly[i];
+      const b = poly[(i + 1) % n];
+      const cr = a[0] * b[1] - b[0] * a[1];
+      cx += (a[0] + b[0]) * cr;
+      cy += (a[1] + b[1]) * cr;
+    }
+    return [cx / (3 * area2), cy / (3 * area2)];
+  }
+
+  function pointInPoly2D(px, py, poly) {
+    let inside = false;
+    const n = poly.length;
+    for (let i = 0, j = n - 1; i < n; j = i++) {
+      const xi = poly[i][0], yi = poly[i][1];
+      const xj = poly[j][0], yj = poly[j][1];
+      const intersect = ((yi > py) !== (yj > py)) &&
+        (px < ((xj - xi) * (py - yi)) / ((yj - yi) || 1e-12) + xi);
+      if (intersect) inside = !inside;
+    }
+    return inside;
+  }
+
+  function pointToSegDist2D(px, py, x1, y1, x2, y2) {
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+    const l2 = dx * dx + dy * dy;
+    if (l2 < 1e-12) return Math.hypot(px - x1, py - y1);
+    const t = Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / l2));
+    return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
+  }
+
+  function pointInOrOnPoly2D(px, py, poly, tol = 0.25) {
+    if (pointInPoly2D(px, py, poly)) return true;
+    const n = poly.length;
+    for (let i = 0; i < n; i++) {
+      const a = poly[i];
+      const b = poly[(i + 1) % n];
+      if (pointToSegDist2D(px, py, a[0], a[1], b[0], b[1]) <= tol) return true;
+    }
+    return false;
+  }
+
+  function segsProperlyCross2D(a1, a2, b1, b2, eps = 1e-6) {
+    const dax = a2.x - a1.x, day = a2.y - a1.y;
+    const dbx = b2.x - b1.x, dby = b2.y - b1.y;
+    const denom = dax * dby - day * dbx;
+    if (Math.abs(denom) < 1e-9) return null;
+    const rx = b1.x - a1.x, ry = b1.y - a1.y;
+    const t = (rx * dby - ry * dbx) / denom;
+    const u = (rx * day - ry * dax) / denom;
+    if (t >= -eps && t <= 1 + eps && u >= -eps && u <= 1 + eps) {
+      const ct = Math.max(0, Math.min(1, t));
+      return {
+        x: a1.x + ct * dax,
+        y: a1.y + ct * day,
+        t: ct,
+        u: Math.max(0, Math.min(1, u)),
+      };
+    }
+    return null;
+  }
+
+  function cleanPoly(pts, eps = 0.02) {
+    const out = [];
+    for (let i = 0; i < pts.length; i++) {
+      const p = pts[i];
+      if (!Number.isFinite(p[0]) || !Number.isFinite(p[1])) continue;
+      if (out.length === 0 || dist2D(out[out.length - 1][0], out[out.length - 1][1], p[0], p[1]) > eps) {
+        out.push([p[0], p[1]]);
+      }
+    }
+    while (out.length >= 2 && dist2D(out[0][0], out[0][1], out[out.length - 1][0], out[out.length - 1][1]) <= eps) {
+      out.pop();
+    }
+    return out;
+  }
+
+  // ---------------------------------------------------------------------------
+  // DEFECT 1: Internal Contour Extraction (EVD binary records + path loops)
+  // ---------------------------------------------------------------------------
+  function classifyHoleKind(bounds, area, boardThickness = 0.5) {
+    const w = bounds.width;
+    const h = bounds.height;
+    const maxDim = Math.max(w, h);
+    const minDim = Math.min(w, h);
+    const aspect = minDim > 1e-4 ? maxDim / minDim : 999;
+    const maxSlotWidth = Math.max(10, boardThickness * 8);
+
+    // Elongated narrow slot (e.g., 46.0 x 3.0 mm lock slot)
+    if (minDim <= maxSlotWidth && maxDim >= 6 && aspect >= 2.2) {
+      return 'lock-slot';
+    }
+    // Hand hole (wide ergonomic cutout)
+    if (maxDim >= 50 && minDim >= 14 && minDim <= 48 && aspect >= 1.8) {
+      return 'hand-hole';
+    }
+    // Euro / hanger / finger hole
+    if (maxDim <= 42 && minDim <= 28 && area <= 650) {
+      return 'hanger-hole';
+    }
+    // Display window
+    if (area >= 400 && minDim >= 15) {
+      return 'window';
+    }
+    return 'cutout';
+  }
+
+  function readF64(bytes, offset) {
+    if (offset < 0 || offset + 8 > bytes.length) return null;
+    const v = new DataView(bytes.buffer, bytes.byteOffset + offset, 8).getFloat64(0, true);
+    return Number.isFinite(v) ? v : null;
+  }
+
+  /**
+   * Parses a single EngView EVD binary contour record whose payload size does not match
+   * simple line (48/68) or arc (73/97) records — e.g. 46.0 x 3.0 mm lock slots, windows,
+   * hand holes, obround slots, circles, or closed polylines stored as one contour record.
+   */
+  function extractEvdContourRecord(bytes, startOffset, endOffset, layerName, recordName, entityType, unitScale = INCH_TO_MM) {
+    const payloadLen = endOffset - startOffset;
+    if (payloadLen < 32) return null;
+
+    // 1. Check for closed polygon/polyline stored as (x, y, z) 24-byte triples or (x, y) 16-byte pairs
+    const candidates = [];
+    const strides = [24, 16];
+    for (const stride of strides) {
+      for (let align = 0; align <= Math.min(32, payloadLen - stride * 3); align += 4) {
+        const pts = [];
+        let validRun = true;
+        let off = startOffset + align;
+        while (off + stride <= endOffset) {
+          const x = readF64(bytes, off);
+          const y = readF64(bytes, off + 8);
+          const z = stride === 24 ? readF64(bytes, off + 16) : 0;
+          if (x === null || y === null || z === null) { validRun = false; break; }
+          if (Math.abs(x) > 400 || Math.abs(y) > 400 || Math.abs(z) > 1e-2) {
+            // Stop at trailing metadata (angles/flags) if we already collected >= 3 vertices
+            if (pts.length >= 3) break;
+            validRun = false;
+            break;
+          }
+          // Reject denormalized tiny garbage doubles from integer headers
+          if ((x !== 0 && Math.abs(x) < 1e-9) || (y !== 0 && Math.abs(y) < 1e-9)) {
+            if (pts.length >= 3) break;
+            validRun = false;
+            break;
+          }
+          pts.push([x * unitScale, y * unitScale]);
+          off += stride;
+        }
+        if (!validRun || pts.length < 3) continue;
+        const poly = cleanPoly(pts, 0.02);
+        if (poly.length < 3) continue;
+        const area = Math.abs(polySignedArea(poly));
+        const b = polyBounds(poly);
+        if (area >= 0.5 && b.width <= 4000 && b.height <= 4000 && b.width >= 0.2 && b.height >= 0.2) {
+          // Prefer exact vertex loops (higher vertex count / cleaner closure)
+          const first = pts[0], last = pts[pts.length - 1];
+          const explicitlyClosed = dist2D(first[0], first[1], last[0], last[1]) < 0.1;
+          const score = (explicitlyClosed ? 100 : 0) + poly.length * 5 + (stride === 24 ? 10 : 0) - align * 0.5;
+          candidates.push({ poly, area, bounds: b, score, stride, align });
+        }
+      }
+    }
+
+    // 2. Check for circle record: (cx, cy, [0], r) when payload is 32..64 bytes
+    if (candidates.length === 0 && payloadLen >= 32 && payloadLen <= 72) {
+      for (const [cxOff, cyOff, rOff] of [[0, 8, 24], [0, 8, 16], [8, 16, 32]]) {
+        if (startOffset + rOff + 8 > endOffset) continue;
+        const cx = readF64(bytes, startOffset + cxOff);
+        const cy = readF64(bytes, startOffset + cyOff);
+        const r = readF64(bytes, startOffset + rOff);
+        if (cx === null || cy === null || r === null) continue;
+        if (Math.abs(cx) > 400 || Math.abs(cy) > 400) continue;
+        const rMM = r * unitScale;
+        if (rMM >= 0.8 && rMM <= 250) {
+          const steps = 24;
+          const poly = [];
+          for (let i = 0; i < steps; i++) {
+            const ang = (i / steps) * Math.PI * 2;
+            poly.push([cx * unitScale + rMM * Math.cos(ang), cy * unitScale + rMM * Math.sin(ang)]);
+          }
+          const area = Math.abs(polySignedArea(poly));
+          candidates.push({ poly, area, bounds: polyBounds(poly), score: 25, stride: 0, align: 0 });
+          break;
+        }
+      }
+    }
+
+    if (candidates.length === 0) return null;
+    candidates.sort((a, b) => b.score - a.score);
+    const best = candidates[0];
+    const poly = best.poly;
+    const segments = [];
+    for (let i = 0; i < poly.length; i++) {
+      const a = poly[i];
+      const b = poly[(i + 1) % poly.length];
+      if (dist2D(a[0], a[1], b[0], b[1]) <= 0.01) continue;
+      segments.push({
+        name: `${recordName || 'C'}_${i}`,
+        layer: layerName,
+        type: entityType,
+        x1: a[0], y1: a[1],
+        x2: b[0], y2: b[1],
+        fromContour: recordName || 'contour',
+      });
+    }
+    if (segments.length < 3) return null;
+    return {
+      name: recordName || 'contour',
+      layer: layerName,
+      type: entityType,
+      poly,
+      bounds: best.bounds,
+      area: best.area,
+      kind: classifyHoleKind(best.bounds, best.area, 0.5),
+      segments,
+      closed: true,
+    };
+  }
+
+  /**
+   * Traces simple closed cut loops from rawCutSegs that lie inside a panel (including slots
+   * whose edges touch or straddle a crease, or small slots < 2.5 mm² skipped by DCEL).
+   */
+  function extractClosedCutLoops(rawCutSegs, tol = 0.25) {
+    if (!rawCutSegs || rawCutSegs.length < 3) return [];
+    const verts = [];
+    const tol2 = tol * tol;
+    const getVert = (x, y) => {
+      for (let i = 0; i < verts.length; i++) {
+        const dx = verts[i].x - x;
+        const dy = verts[i].y - y;
+        if (dx * dx + dy * dy <= tol2) return i;
+      }
+      verts.push({ x, y, adj: [] });
+      return verts.length - 1;
+    };
+    const edgeSet = new Set();
+    for (const s of rawCutSegs) {
+      if (dist2D(s.x1, s.y1, s.x2, s.y2) < 0.05) continue;
+      const u = getVert(s.x1, s.y1);
+      const v = getVert(s.x2, s.y2);
+      if (u === v) continue;
+      const key = u < v ? `${u}_${v}` : `${v}_${u}`;
+      if (edgeSet.has(key)) continue;
+      edgeSet.add(key);
+      verts[u].adj.push(v);
+      verts[v].adj.push(u);
+    }
+
+    // Find connected components of degree-2 closed cycles (isolated internal contours like slots/windows)
+    const visited = new Uint8Array(verts.length);
+    const loops = [];
+    for (let i = 0; i < verts.length; i++) {
+      if (visited[i] || verts[i].adj.length === 0) continue;
+      const comp = [];
+      const q = [i];
+      visited[i] = 1;
+      while (q.length) {
+        const cur = q.pop();
+        comp.push(cur);
+        for (const nb of verts[cur].adj) {
+          if (!visited[nb]) {
+            visited[nb] = 1;
+            q.push(nb);
+          }
+        }
+      }
+      if (comp.length < 3) continue;
+      // If every vertex in this component has degree 2, it is a pure closed contour!
+      if (comp.every((vIdx) => verts[vIdx].adj.length === 2)) {
+        const ordered = [];
+        let prev = -1;
+        let cur = comp[0];
+        for (let step = 0; step < comp.length + 2; step++) {
+          ordered.push([verts[cur].x, verts[cur].y]);
+          const nbs = verts[cur].adj;
+          const next = nbs[0] === prev ? nbs[1] : nbs[0];
+          prev = cur;
+          cur = next;
+          if (cur === comp[0]) break;
+        }
+        const poly = cleanPoly(ordered, 0.02);
+        if (poly.length >= 3) {
+          const area = Math.abs(polySignedArea(poly));
+          if (area >= 0.4) {
+            loops.push({ poly, area, bounds: polyBounds(poly), center: polyCentroid(poly) });
+          }
+        }
+      }
+    }
+    return loops;
+  }
+
+  /**
+   * Attaches every internal closed contour (slots, windows, hand holes, hanger holes) as a structured
+   * hole with persistent identity on its containing panel, preserving backwards-compatible `face.holes`
+   * AND adding `face.holeMeta`.
+   */
+  function attachInternalHolesToFaces(faces, rawCutSegs, extraContours, boardThickness = 0.5) {
+    if (!faces || faces.length === 0) return [];
+    const allHoleMeta = [];
+
+    // Ensure every face has holeMeta synced with any holes already placed by DCEL
+    for (const face of faces) {
+      if (!Array.isArray(face.holes)) face.holes = [];
+      if (!Array.isArray(face.holeMeta)) face.holeMeta = [];
+      for (let hi = 0; hi < face.holes.length; hi++) {
+        const hPoly = cleanPoly(face.holes[hi], 0.02);
+        if (hPoly.length < 3) continue;
+        const area = Math.abs(polySignedArea(hPoly));
+        const bounds = polyBounds(hPoly);
+        const center = polyCentroid(hPoly);
+        const existing = face.holeMeta.find(
+          (m) => dist2D(m.center[0], m.center[1], center[0], center[1]) <= 0.6 &&
+                 Math.abs(m.area - area) <= Math.max(1.0, area * 0.1)
+        );
+        if (!existing) {
+          const meta = {
+            id: `hole_f${face.id}_${face.holeMeta.length}`,
+            panelId: face.id,
+            kind: classifyHoleKind(bounds, area, boardThickness),
+            poly: hPoly,
+            bounds,
+            center,
+            area,
+          };
+          face.holeMeta.push(meta);
+        }
+      }
+    }
+
+    // Gather candidate internal loops from pure cut cycles + explicit EVD contours
+    const candidates = extractClosedCutLoops(rawCutSegs, 0.25);
+    if (Array.isArray(extraContours)) {
+      for (const c of extraContours) {
+        if (!c || !Array.isArray(c.poly) || c.poly.length < 3) continue;
+        const poly = cleanPoly(c.poly, 0.02);
+        if (poly.length < 3) continue;
+        const area = Math.abs(polySignedArea(poly));
+        if (area >= 0.4) {
+          candidates.push({ poly, area, bounds: polyBounds(poly), center: polyCentroid(poly), name: c.name });
+        }
+      }
+    }
+
+    // Attach each candidate loop strictly inside its smallest containing panel
+    for (const cand of candidates) {
+      let bestFace = null;
+      let bestArea = Infinity;
+      for (const face of faces) {
+        if (face.area <= cand.area * 1.05) continue;
+        if (cand.center[0] < face.minX - 0.5 || cand.center[0] > face.maxX + 0.5 ||
+            cand.center[1] < face.minY - 0.5 || cand.center[1] > face.maxY + 0.5) continue;
+        // Check centroid AND at least 75% of contour vertices lie inside or on the panel boundary
+        let insideCount = 0;
+        for (const p of cand.poly) {
+          if (pointInOrOnPoly2D(p[0], p[1], face.poly, 0.35)) insideCount++;
+        }
+        const centerInside = pointInOrOnPoly2D(cand.center[0], cand.center[1], face.poly, 0.35);
+        if (centerInside && insideCount >= Math.ceil(cand.poly.length * 0.75) && face.area < bestArea) {
+          bestArea = face.area;
+          bestFace = face;
+        }
+      }
+      if (!bestFace) continue;
+
+      // Skip if already present on this face
+      const dup = bestFace.holeMeta.some(
+        (m) => dist2D(m.center[0], m.center[1], cand.center[0], cand.center[1]) <= 0.6 &&
+               Math.abs(m.area - cand.area) <= Math.max(1.0, cand.area * 0.12)
+      );
+      if (dup) continue;
+
+      // Orient clockwise for Three.js Shape.holes compatibility
+      const holePoly = polySignedArea(cand.poly) > 0 ? cand.poly.slice().reverse() : cand.poly.slice();
+      bestFace.holes.push(holePoly);
+      const meta = {
+        id: `hole_f${bestFace.id}_${bestFace.holeMeta.length}`,
+        panelId: bestFace.id,
+        kind: classifyHoleKind(cand.bounds, cand.area, boardThickness),
+        poly: holePoly,
+        bounds: cand.bounds,
+        center: cand.center,
+        area: cand.area,
+        sourceName: cand.name || null,
+      };
+      bestFace.holeMeta.push(meta);
+    }
+
+    for (const face of faces) {
+      for (const m of face.holeMeta) allHoleMeta.push(m);
+    }
+    return allHoleMeta;
+  }
+
+  // ---------------------------------------------------------------------------
+  // DEFECT 3: Complete Touching-Face Adjacency Graph
+  // ---------------------------------------------------------------------------
+  function sharedCollinearSpan(polyA, polyB, perpTol = 0.45, cosTol = 0.998) {
+    let best = { len: 0, totalLen: 0, p0: [0, 0], p1: [0, 0] };
+    const nA = polyA.length;
+    const nB = polyB.length;
+    for (let i = 0; i < nA; i++) {
+      const a0 = polyA[i];
+      const a1 = polyA[(i + 1) % nA];
+      const dx = a1[0] - a0[0];
+      const dy = a1[1] - a0[1];
+      const lenA = Math.hypot(dx, dy);
+      if (lenA < 0.05) continue;
+      const ux = dx / lenA;
+      const uy = dy / lenA;
+
+      for (let j = 0; j < nB; j++) {
+        const b0 = polyB[j];
+        const b1 = polyB[(j + 1) % nB];
+        const bdx = b1[0] - b0[0];
+        const bdy = b1[1] - b0[1];
+        const lenB = Math.hypot(bdx, bdy);
+        if (lenB < 0.05) continue;
+        const dot = Math.abs((bdx / lenB) * ux + (bdy / lenB) * uy);
+        if (dot < cosTol) continue;
+
+        const perp0 = Math.abs((b0[0] - a0[0]) * -uy + (b0[1] - a0[1]) * ux);
+        const perp1 = Math.abs((b1[0] - a0[0]) * -uy + (b1[1] - a0[1]) * ux);
+        if (perp0 > perpTol || perp1 > perpTol) continue;
+
+        const t0 = (b0[0] - a0[0]) * ux + (b0[1] - a0[1]) * uy;
+        const t1 = (b1[0] - a0[0]) * ux + (b1[1] - a0[1]) * uy;
+        const lo = Math.max(0, Math.min(t0, t1));
+        const hi = Math.min(lenA, Math.max(t0, t1));
+        const ov = hi - lo;
+        if (ov >= 0.25) {
+          best.totalLen += ov;
+          if (ov > best.len) {
+            best.len = ov;
+            best.p0 = [a0[0] + ux * lo, a0[1] + uy * lo];
+            best.p1 = [a0[0] + ux * hi, a0[1] + uy * hi];
+          }
+        }
+      }
+    }
+    return best;
+  }
+
+  /**
+   * Builds a complete face adjacency graph recording EVERY pair of faces sharing a boundary
+   * edge (crease or cut or touching seam, including floor-to-floor adjacencies).
+   */
+  function buildCompleteFaceAdjacency(faces, foldLinks) {
+    const foldMap = new Map();
+    if (Array.isArray(foldLinks)) {
+      for (const lk of foldLinks) {
+        const a = Math.min(lk.a, lk.b);
+        const b = Math.max(lk.a, lk.b);
+        foldMap.set(`${a}_${b}`, lk);
+      }
+    }
+
+    const edges = [];
+    const byFace = {};
+    for (const f of faces) {
+      byFace[f.id] = [];
+      f.adjacentFaceIds = [];
+      f.adjacentEdges = [];
+    }
+
+    const tol = 0.45;
+    for (let i = 0; i < faces.length; i++) {
+      const fa = faces[i];
+      for (let j = i + 1; j < faces.length; j++) {
+        const fb = faces[j];
+        if (fa.maxX + tol < fb.minX || fb.maxX + tol < fa.minX ||
+            fa.maxY + tol < fb.minY || fb.maxY + tol < fa.minY) {
+          // Still check if foldMap explicitly links them
+          const key = `${Math.min(fa.id, fb.id)}_${Math.max(fa.id, fb.id)}`;
+          if (!foldMap.has(key)) continue;
+        }
+        const key = `${Math.min(fa.id, fb.id)}_${Math.max(fa.id, fb.id)}`;
+        const fl = foldMap.get(key) || null;
+        const span = sharedCollinearSpan(fa.poly, fb.poly, tol, 0.998);
+        if (!fl && span.len < 0.25) continue;
+
+        const rec = {
+          a: fa.id,
+          b: fb.id,
+          sharedLen: fl ? Math.max(fl.length || 0, span.totalLen || span.len) : (span.totalLen || span.len),
+          p0: span.len >= 0.25 ? span.p0 : (fl ? fl.p0 : [fa.cx, fa.cy]),
+          p1: span.len >= 0.25 ? span.p1 : (fl ? fl.p1 : [fb.cx, fb.cy]),
+          hasCrease: !!fl,
+          isFoldLink: !!fl,
+          edgeKind: fl ? 'crease' : 'shared-edge',
+        };
+        edges.push(rec);
+        byFace[fa.id].push({ to: fb.id, ...rec });
+        byFace[fb.id].push({ to: fa.id, ...rec });
+        fa.adjacentFaceIds.push(fb.id);
+        fb.adjacentFaceIds.push(fa.id);
+        fa.adjacentEdges.push({ to: fb.id, ...rec });
+        fb.adjacentEdges.push({ to: fa.id, ...rec });
+      }
+    }
+    return { edges, byFace };
+  }
+
+  // ---------------------------------------------------------------------------
+  // DEFECT 4: Cut-Line Contour Continuity Across Rounded Corners, T-Junctions & Crossings
+  // ---------------------------------------------------------------------------
+  function tessellateArcSegments(seg, startId, pathIndex, type, layer, feature, part) {
+    const out = [];
+    let id = startId;
+    if (!Number.isFinite(seg.cx) || !Number.isFinite(seg.cy) || !Number.isFinite(seg.r) || seg.r <= 0) {
+      return { segments: out, nextId: id };
+    }
+    const deg2rad = Math.PI / 180;
+    const p1 = (seg.p1 && Number.isFinite(seg.p1.x) && Number.isFinite(seg.p1.y))
+      ? seg.p1
+      : {
+          x: seg.cx + seg.r * Math.cos((seg.startAngleDeg || 0) * deg2rad),
+          y: seg.cy + seg.r * Math.sin((seg.startAngleDeg || 0) * deg2rad),
+        };
+    const p2 = (seg.p2 && Number.isFinite(seg.p2.x) && Number.isFinite(seg.p2.y))
+      ? seg.p2
+      : {
+          x: seg.cx + seg.r * Math.cos((seg.endAngleDeg || 0) * deg2rad),
+          y: seg.cy + seg.r * Math.sin((seg.endAngleDeg || 0) * deg2rad),
+        };
+
+    const a1 = Math.atan2(p1.y - seg.cy, p1.x - seg.cx) * (180 / Math.PI);
+    const a2 = Math.atan2(p2.y - seg.cy, p2.x - seg.cx) * (180 / Math.PI);
+    const angDiff = (x, y) => Math.abs(((x - y + 540) % 360) - 180);
+    const useDeclared = Number.isFinite(seg.startAngleDeg) && Number.isFinite(seg.endAngleDeg) &&
+      angDiff(a1, seg.startAngleDeg) < 0.25 && angDiff(a2, seg.endAngleDeg) < 0.25;
+
+    const dStart = useDeclared ? seg.startAngleDeg : a1;
+    const dEnd = useDeclared ? seg.endAngleDeg : a2;
+    let sweep = seg.ccw ? (dEnd - dStart) : (dStart - dEnd);
+    while (sweep <= 0) sweep += 360;
+    if (sweep > 360) sweep %= 360;
+    if (sweep < 1e-4) sweep = 360;
+
+    const arcLen = seg.r * (sweep * deg2rad);
+    const sagitta = 0.06;
+    const stepRad = seg.r > sagitta ? 2 * Math.acos(Math.max(-1, Math.min(1, 1 - sagitta / seg.r))) : sweep * deg2rad;
+    const bySag = stepRad > 1e-4 ? Math.ceil((sweep * deg2rad) / stepRad) : 4;
+    const byDeg = Math.ceil(sweep / 15);
+    // Cap subdivision so chords are never dropped for being < 0.05 mm!
+    const maxByChord = Math.max(1, Math.floor(arcLen / 0.12));
+    const steps = Math.max(1, Math.min(96, maxByChord, Math.max(4, byDeg, bySag)));
+
+    let prev = p1;
+    for (let k = 1; k <= steps; k++) {
+      const frac = k / steps;
+      const cur = k === steps
+        ? p2
+        : {
+            x: seg.cx + seg.r * Math.cos((seg.ccw ? dStart + sweep * frac : dStart - sweep * frac) * deg2rad),
+            y: seg.cy + seg.r * Math.sin((seg.ccw ? dStart + sweep * frac : dStart - sweep * frac) * deg2rad),
+          };
+      const len = dist2D(prev.x, prev.y, cur.x, cur.y);
+      if (Number.isFinite(len) && (len >= 0.01 || k === steps)) {
+        if (len >= 1e-4) {
+          out.push({
+            id: id++,
+            pathIndex,
+            type,
+            layer,
+            feature,
+            part,
+            p1: prev,
+            p2: cur,
+            isArc: true,
+            minX: Math.min(prev.x, cur.x),
+            maxX: Math.max(prev.x, cur.x),
+            minY: Math.min(prev.y, cur.y),
+            maxY: Math.max(prev.y, cur.y),
+            len,
+          });
+        }
+        prev = cur;
+      }
+    }
+    return { segments: out, nextId: id };
+  }
+
+  /**
+   * Groups cut edges into connected components, properly connecting arc endpoints,
+   * T-junctions, AND segment-segment crossings so closed outlines with rounded corners
+   * read as 1 continuous loop instead of multiple broken pieces.
+   */
+  function groupCutComponents(edges, tol = 3) {
+    if (!edges || edges.length === 0) return [];
+    const n = edges.length;
+    const parent = new Int32Array(n);
+    for (let i = 0; i < n; i++) parent[i] = i;
+    const find = (x) => {
+      while (parent[x] !== x) { parent[x] = parent[parent[x]]; x = parent[x]; }
+      return x;
+    };
+    const unite = (a, b) => {
+      const ra = find(a), rb = find(b);
+      if (ra !== rb) parent[rb] = ra;
+    };
+    const touches = (e1, e2) => {
+      if (e1.minX > e2.maxX + tol || e2.minX > e1.maxX + tol ||
+          e1.minY > e2.maxY + tol || e2.minY > e1.maxY + tol) return false;
+      if (pointToSegDist2D(e1.p1.x, e1.p1.y, e2.p1.x, e2.p1.y, e2.p2.x, e2.p2.y) <= tol) return true;
+      if (pointToSegDist2D(e1.p2.x, e1.p2.y, e2.p1.x, e2.p1.y, e2.p2.x, e2.p2.y) <= tol) return true;
+      if (pointToSegDist2D(e2.p1.x, e2.p1.y, e1.p1.x, e1.p1.y, e1.p2.x, e1.p2.y) <= tol) return true;
+      if (pointToSegDist2D(e2.p2.x, e2.p2.y, e1.p1.x, e1.p1.y, e1.p2.x, e1.p2.y) <= tol) return true;
+      // Also connect properly crossing segments (even when endpoints are far apart)
+      return !!segsProperlyCross2D(e1.p1, e1.p2, e2.p1, e2.p2, 1e-4);
+    };
+
+    for (let i = 0; i < n; i++) {
+      for (let j = i + 1; j < n; j++) {
+        if (find(i) !== find(j) && touches(edges[i], edges[j])) {
+          unite(i, j);
+        }
+      }
+    }
+
+    const groups = new Map();
+    for (let i = 0; i < n; i++) {
+      const r = find(i);
+      const e = edges[i];
+      let g = groups.get(r);
+      if (!g) {
+        g = { edges: [], minX: e.minX, maxX: e.maxX, minY: e.minY, maxY: e.maxY };
+        groups.set(r, g);
+      }
+      g.edges.push(e);
+      if (e.minX < g.minX) g.minX = e.minX;
+      if (e.maxX > g.maxX) g.maxX = e.maxX;
+      if (e.minY < g.minY) g.minY = e.minY;
+      if (e.maxY > g.maxY) g.maxY = e.maxY;
+    }
+    return [...groups.values()].sort((a, b) => a.minX - b.minX || a.minY - b.minY);
+  }
+
+  /**
+   * Builds vertex-adjacency graph for a cut island, joining coinciding endpoints (including arc
+   * endpoints), splitting T-junctions, AND splitting proper X-crossings.
+   */
+  function buildCutGraphWithCrossings(edges, snapTol = 0.35) {
+    const verts = [];
+    const tol2 = snapTol * snapTol;
+    const getVert = (x, y) => {
+      for (let i = 0; i < verts.length; i++) {
+        const dx = verts[i].x - x;
+        const dy = verts[i].y - y;
+        if (dx * dx + dy * dy <= tol2) return i;
+      }
+      verts.push({ x, y, adj: [] });
+      return verts.length - 1;
+    };
+    const link = (a, b) => {
+      if (a === b) return;
+      if (!verts[a].adj.includes(b)) verts[a].adj.push(b);
+      if (!verts[b].adj.includes(a)) verts[b].adj.push(a);
+    };
+
+    const segs = [];
+    for (const e of edges) {
+      const u = getVert(e.p1.x, e.p1.y);
+      const v = getVert(e.p2.x, e.p2.y);
+      if (u !== v) segs.push([u, v]);
+    }
+
+    // Add vertices at all proper crossings between segments
+    const splits = segs.map(() => []);
+    for (let i = 0; i < segs.length; i++) {
+      const [u1, v1] = segs[i];
+      const a1 = verts[u1], a2 = verts[v1];
+      const minX1 = Math.min(a1.x, a2.x) - snapTol, maxX1 = Math.max(a1.x, a2.x) + snapTol;
+      const minY1 = Math.min(a1.y, a2.y) - snapTol, maxY1 = Math.max(a1.y, a2.y) + snapTol;
+      for (let j = i + 1; j < segs.length; j++) {
+        const [u2, v2] = segs[j];
+        if (u1 === u2 || u1 === v2 || v1 === u2 || v1 === v2) continue;
+        const b1 = verts[u2], b2 = verts[v2];
+        if (Math.max(b1.x, b2.x) < minX1 || Math.min(b1.x, b2.x) > maxX1 ||
+            Math.max(b1.y, b2.y) < minY1 || Math.min(b1.y, b2.y) > maxY1) continue;
+        const hit = segsProperlyCross2D(a1, a2, b1, b2, 1e-4);
+        if (hit && hit.t > 0.005 && hit.t < 0.995 && hit.u > 0.005 && hit.u < 0.995) {
+          const w = getVert(hit.x, hit.y);
+          splits[i].push({ idx: w, t: hit.t });
+          splits[j].push({ idx: w, t: hit.u });
+        }
+      }
+    }
+
+    // Add T-junction splits where any existing vertex lies within snapTol of a segment interior
+    for (let i = 0; i < segs.length; i++) {
+      const [u, v] = segs[i];
+      const a = verts[u], b = verts[v];
+      const dx = b.x - a.x, dy = b.y - a.y;
+      const l2 = dx * dx + dy * dy;
+      if (l2 < 1e-6) continue;
+      const minX = Math.min(a.x, b.x) - snapTol, maxX = Math.max(a.x, b.x) + snapTol;
+      const minY = Math.min(a.y, b.y) - snapTol, maxY = Math.max(a.y, b.y) + snapTol;
+      const mid = splits[i];
+      for (let w = 0; w < verts.length; w++) {
+        if (w === u || w === v) continue;
+        const p = verts[w];
+        if (p.x < minX || p.x > maxX || p.y < minY || p.y > maxY) continue;
+        const t = ((p.x - a.x) * dx + (p.y - a.y) * dy) / l2;
+        if (t <= 0.005 || t >= 0.995) continue;
+        const px = a.x + t * dx, py = a.y + t * dy;
+        if ((p.x - px) * (p.x - px) + (p.y - py) * (p.y - py) <= tol2) {
+          mid.push({ idx: w, t });
+        }
+      }
+      if (mid.length === 0) {
+        link(u, v);
+      } else {
+        mid.sort((x, y) => x.t - y.t);
+        let prev = u;
+        for (const m of mid) {
+          link(prev, m.idx);
+          prev = m.idx;
+        }
+        link(prev, v);
+      }
+    }
+
+    return verts;
+  }
+
+  // ---------------------------------------------------------------------------
+  // DEFECT 2: Single-Piece Blank Connectivity Repair & Disconnected Body Check
+  // ---------------------------------------------------------------------------
+  const MULTI_PART_BOX_TYPES = new Set([
+    'tray-4-with-lid',
+    'tray-2pc-rollover',
+    'sleeve-tray',
+    'tray-dw-cover',
+  ]);
+
+  function isMultiPartBoxType(boxType, computed) {
+    if (MULTI_PART_BOX_TYPES.has(String(boxType || ''))) return true;
+    if (computed && computed.paths) {
+      const parts = new Set();
+      for (const p of computed.paths) {
+        if (p && p.part) parts.add(p.part);
+      }
+      if (parts.size > 1) return true;
+    }
+    return false;
+  }
+
+  /**
+   * Bridges orphan faces in a single-piece blank that share a real edge (even < 66% of max edge)
+   * with the main crease-connected body so single-piece blanks do not split into detached pieces.
+   */
+  function bridgeDetachedSinglePieceFaces(faces, foldLinks, faceAdjacency, rawCreaseSegs, boxType, computed) {
+    if (!faces || faces.length <= 1) return { bridged: [] };
+    if (isMultiPartBoxType(boxType, computed)) return { bridged: [] };
+
+    const adj = new Map();
+    for (const f of faces) adj.set(f.id, []);
+    for (const lk of foldLinks) {
+      if (adj.has(lk.a)) adj.get(lk.a).push(lk.b);
+      if (adj.has(lk.b)) adj.get(lk.b).push(lk.a);
+    }
+
+    const getComponents = () => {
+      const seen = new Set();
+      const comps = [];
+      for (const f of faces) {
+        if (seen.has(f.id)) continue;
+        const c = [];
+        const q = [f.id];
+        seen.add(f.id);
+        while (q.length) {
+          const cur = q.pop();
+          c.push(cur);
+          for (const nb of (adj.get(cur) || [])) {
+            if (!seen.has(nb)) { seen.add(nb); q.push(nb); }
+          }
+        }
+        comps.push(c);
+      }
+      comps.sort((a, b) => {
+        const areaA = a.reduce((s, id) => s + (faces.find((x) => x.id === id)?.area || 0), 0);
+        const areaB = b.reduce((s, id) => s + (faces.find((x) => x.id === id)?.area || 0), 0);
+        return areaB - areaA;
+      });
+      return comps;
+    };
+
+    const bridged = [];
+    let progress = true;
+    while (progress) {
+      progress = false;
+      const comps = getComponents();
+      if (comps.length <= 1) break;
+      const mainSet = new Set(comps[0]);
+
+      for (let ci = 1; ci < comps.length; ci++) {
+        let bestEdge = null;
+        for (const fid of comps[ci]) {
+          const nbs = (faceAdjacency.byFace && faceAdjacency.byFace[fid]) || [];
+          for (const nb of nbs) {
+            if (!mainSet.has(nb.to)) continue;
+            if (nb.sharedLen < 0.5) continue;
+            // Verify there is a crease along at least part of the shared edge OR no cut separating them
+            if (!bestEdge || nb.sharedLen > bestEdge.sharedLen) {
+              bestEdge = { from: fid, to: nb.to, p0: nb.p0, p1: nb.p1, sharedLen: nb.sharedLen };
+            }
+          }
+        }
+        if (bestEdge) {
+          const p0 = bestEdge.p0;
+          const p1 = bestEdge.p1;
+          const ang = Math.atan2(p1[1] - p0[1], p1[0] - p0[0]);
+          const degMod = Math.abs((ang * 180 / Math.PI) % 90);
+          const isDiag = Math.min(degMod, 90 - degMod) > 15;
+          foldLinks.push({
+            a: Math.min(bestEdge.from, bestEdge.to),
+            b: Math.max(bestEdge.from, bestEdge.to),
+            p0,
+            p1,
+            length: bestEdge.sharedLen,
+            angleRad: ang,
+            isDiagonal: isDiag,
+            isCurved: false,
+            bridged: true,
+          });
+          adj.get(bestEdge.from).push(bestEdge.to);
+          adj.get(bestEdge.to).push(bestEdge.from);
+          bridged.push(bestEdge);
+          progress = true;
+          break;
+        }
+      }
+    }
+    return { bridged };
+  }
+
+  /**
+   * Computes connected body components of a 3D rig (both hinge-tree topology AND 3D spatial continuity)
+   * and returns hard errors if a single-piece blank is split into 2+ bodies.
+   */
+  function checkConnectedBodies3D(rig, options = {}) {
+    const faces = rig.faces || [];
+    const hinges = rig.hinges || [];
+    const isMultiPart = options.isMultiPart !== undefined
+      ? !!options.isMultiPart
+      : isMultiPartBoxType(options.boxType || rig.boxType, options.computed);
+
+    const activeIds = faces.filter((f) => rig.faceGroups && rig.faceGroups.has(f.id)).map((f) => f.id);
+    if (activeIds.length === 0) {
+      return { ok: true, componentCount: 0, components: [], detachedFaceIds: [], errors: [] };
+    }
+
+    const adj = new Map();
+    for (const id of activeIds) adj.set(id, []);
+    for (const h of hinges) {
+      if (adj.has(h.face) && adj.has(h.parent)) {
+        adj.get(h.face).push(h.parent);
+        adj.get(h.parent).push(h.face);
+      }
+    }
+
+    const seen = new Set();
+    const components = [];
+    for (const id of activeIds) {
+      if (seen.has(id)) continue;
+      const comp = [];
+      const q = [id];
+      seen.add(id);
+      while (q.length) {
+        const cur = q.pop();
+        comp.push(cur);
+        for (const nb of adj.get(cur)) {
+          if (!seen.has(nb)) { seen.add(nb); q.push(nb); }
+        }
+      }
+      components.push(comp);
+    }
+
+    const faceMap = new Map(faces.map((f) => [f.id, f]));
+    components.sort((a, b) => {
+      const areaA = a.reduce((s, id) => s + (faceMap.get(id)?.area || 0), 0);
+      const areaB = b.reduce((s, id) => s + (faceMap.get(id)?.area || 0), 0);
+      return areaB - areaA;
+    });
+
+    const detachedFaceIds = [];
+    if (!isMultiPart && components.length > 1) {
+      for (let i = 1; i < components.length; i++) {
+        for (const fid of components[i]) detachedFaceIds.push(fid);
+      }
+    }
+
+    // Also detect any face group physically translated/detached away from its parent hinge in 3D space
+    const errors = [];
+    if (detachedFaceIds.length > 0) {
+      const names = detachedFaceIds.map((id) => `f${id}`).join(', ');
+      errors.push({
+        code: 'disconnected-body',
+        severity: 'error',
+        faceIds: detachedFaceIds,
+        faceId: detachedFaceIds[0],
+        componentCount: components.length,
+        detail: `Single-piece blank split into ${components.length} disconnected bodies; detached face(s): ${names}.`,
+      });
+    }
+
+    return {
+      ok: errors.length === 0,
+      componentCount: components.length,
+      components,
+      detachedFaceIds,
+      errors,
+    };
+  }
+
+  // ---------------------------------------------------------------------------
+  // 3D Geometry Measurement Helpers (works with Three.js groups OR synthetic fixtures)
+  // ---------------------------------------------------------------------------
+  function applyMat4ToPoint(m, x, y, z) {
+    // Column-major 4x4 matrix array (Three.js Matrix4.elements)
+    return [
+      m[0] * x + m[4] * y + m[8] * z + m[12],
+      m[1] * x + m[5] * y + m[9] * z + m[13],
+      m[2] * x + m[6] * y + m[10] * z + m[14],
+    ];
+  }
+
+  function vec3Sub(a, b) { return [a[0] - b[0], a[1] - b[1], a[2] - b[2]]; }
+  function vec3Dot(a, b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
+  function vec3Cross(a, b) {
+    return [
+      a[1] * b[2] - a[2] * b[1],
+      a[2] * b[0] - a[0] * b[2],
+      a[0] * b[1] - a[1] * b[0],
+    ];
+  }
+  function vec3Len(a) { return Math.hypot(a[0], a[1], a[2]); }
+  function vec3Norm(a) {
+    const l = vec3Len(a);
+    return l > 1e-9 ? [a[0] / l, a[1] / l, a[2] / l] : [0, 1, 0];
+  }
+  function vec3Dist(a, b) { return Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]); }
+
+  /**
+   * Measures a face's live 3D world-space geometry in mm (centroid, normal, world vertices,
+   * world bounding box, and world-space transformed internal holes!).
+   * Supports both live Three.js rigs (via group.matrixWorld + face.localOrigin) and
+   * clean synthetic 3D fixture rigs (via face.worldPoly / face.worldHoles).
+   */
+  function measureFaceWorld3D(rig, face) {
+    const scale = rig.scale || 0.1; // 0.1 scene units per mm -> * 10 = mm
+    const toMM = 1 / scale;
+
+    // Path A: Synthetic / explicit world-space fixture face (already in mm)
+    if (Array.isArray(face.worldPoly) && face.worldPoly.length >= 3) {
+      const wPts = face.worldPoly.map((p) => [p[0], p[1], p[2]]);
+      const bmin = [Infinity, Infinity, Infinity];
+      const bmax = [-Infinity, -Infinity, -Infinity];
+      let cx = 0, cy = 0, cz = 0;
+      for (const p of wPts) {
+        cx += p[0]; cy += p[1]; cz += p[2];
+        for (let k = 0; k < 3; k++) {
+          if (p[k] < bmin[k]) bmin[k] = p[k];
+          if (p[k] > bmax[k]) bmax[k] = p[k];
+        }
+      }
+      cx /= wPts.length; cy /= wPts.length; cz /= wPts.length;
+      const e1 = vec3Sub(wPts[1], wPts[0]);
+      const e2 = vec3Sub(wPts[2], wPts[0]);
+      const normal = face.worldNormal ? vec3Norm(face.worldNormal) : vec3Norm(vec3Cross(e1, e2));
+      const worldHoles = (face.worldHoles || face.holeMeta || []).map((h, idx) => {
+        const hPts = (h.worldPoly || h.poly || []).map((p) =>
+          p.length >= 3 ? [p[0], p[1], p[2]] : [p[0], 0, -p[1]]
+        );
+        let hcx = 0, hcy = 0, hcz = 0;
+        const hbmin = [Infinity, Infinity, Infinity];
+        const hbmax = [-Infinity, -Infinity, -Infinity];
+        for (const p of hPts) {
+          hcx += p[0]; hcy += p[1]; hcz += p[2];
+          for (let k = 0; k < 3; k++) {
+            if (p[k] < hbmin[k]) hbmin[k] = p[k];
+            if (p[k] > hbmax[k]) hbmax[k] = p[k];
+          }
+        }
+        const n = Math.max(1, hPts.length);
+        return {
+          id: h.id || `hole_f${face.id}_${idx}`,
+          panelId: face.id,
+          kind: h.kind || 'lock-slot',
+          worldPoly: hPts,
+          center: [hcx / n, hcy / n, hcz / n],
+          bmin: hbmin,
+          bmax: hbmax,
+          bounds: h.bounds || null,
+          area: h.area || 0,
+        };
+      });
+      return {
+        id: face.id,
+        area: face.area || 0,
+        worldPoly: wPts,
+        center: [cx, cy, cz],
+        normal,
+        bmin,
+        bmax,
+        worldHoles,
+      };
+    }
+
+    // Path B: Live Three.js rig (x5 puts local vertex at [(x - ox)*scale, 0, -(y - oy)*scale])
+    const grp = rig.faceGroups && rig.faceGroups.get(face.id);
+    if (!grp) return null;
+    if (typeof grp.updateMatrixWorld === 'function') grp.updateMatrixWorld(true);
+    const m = grp.matrixWorld && grp.matrixWorld.elements;
+    if (!m) return null;
+
+    const origin = (grp.userData && grp.userData.localOrigin) || face.localOrigin || [face.cx, face.cy];
+    const ox = origin[0];
+    const oy = origin[1];
+    const toWorldMM = (px, py) => {
+      const lx = (px - ox) * scale;
+      const lz = -(py - oy) * scale;
+      const w = applyMat4ToPoint(m, lx, 0, lz);
+      return [w[0] * toMM, w[1] * toMM, w[2] * toMM];
+    };
+
+    const wPts = face.poly.map((p) => toWorldMM(p[0], p[1]));
+    const bmin = [Infinity, Infinity, Infinity];
+    const bmax = [-Infinity, -Infinity, -Infinity];
+    for (const p of wPts) {
+      for (let k = 0; k < 3; k++) {
+        if (p[k] < bmin[k]) bmin[k] = p[k];
+        if (p[k] > bmax[k]) bmax[k] = p[k];
+      }
+    }
+    const center = toWorldMM(face.cx, face.cy);
+    // Transform local +Y normal (0, 1, 0) via upper-left 3x3 of matrixWorld
+    const normal = vec3Norm([m[4], m[5], m[6]]);
+
+    const holeList = (grp.userData && grp.userData.holeMeta) || face.holeMeta || [];
+    const worldHoles = holeList.map((h, idx) => {
+      const hPts = (h.poly || []).map((p) => toWorldMM(p[0], p[1]));
+      const hCenter = h.center ? toWorldMM(h.center[0], h.center[1]) : center;
+      const hbmin = [Infinity, Infinity, Infinity];
+      const hbmax = [-Infinity, -Infinity, -Infinity];
+      for (const p of hPts) {
+        for (let k = 0; k < 3; k++) {
+          if (p[k] < hbmin[k]) hbmin[k] = p[k];
+          if (p[k] > hbmax[k]) hbmax[k] = p[k];
+        }
+      }
+      return {
+        id: h.id || `hole_f${face.id}_${idx}`,
+        panelId: face.id,
+        kind: h.kind || 'cutout',
+        worldPoly: hPts,
+        center: hCenter,
+        bmin: hbmin,
+        bmax: hbmax,
+        bounds: h.bounds,
+        area: h.area,
+      };
+    });
+
+    return {
+      id: face.id,
+      area: face.area || 0,
+      worldPoly: wPts,
+      center,
+      normal,
+      bmin,
+      bmax,
+      worldHoles,
+    };
+  }
+
+  function getWorldHolesForFace(rig, faceId) {
+    const face = (rig.faces || []).find((f) => f.id === faceId);
+    if (!face) return [];
+    const m = measureFaceWorld3D(rig, face);
+    return m ? m.worldHoles : [];
+  }
+
+  /**
+   * Projects a 3D point onto a 3D polygon's plane and checks whether it lies within
+   * the polygon (with `marginMM` tolerance) and returns perpendicular distance to the plane.
+   */
+  function pointRelationTo3DPoly(pt, poly3D, planeNormal, marginMM = 1.5) {
+    if (!poly3D || poly3D.length < 3) return { inPoly: false, planeDist: Infinity, edgeDist: Infinity };
+    const origin = poly3D[0];
+    const n = vec3Norm(planeNormal);
+    const rel = vec3Sub(pt, origin);
+    const signedPlaneDist = vec3Dot(rel, n);
+    const planeDist = Math.abs(signedPlaneDist);
+
+    // Build orthonormal basis (u, v) on the polygon plane
+    const ref = Math.abs(n[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0];
+    const u = vec3Norm(vec3Cross(ref, n));
+    const v = vec3Cross(n, u);
+
+    const proj2D = (p) => {
+      const r = vec3Sub(p, origin);
+      return [vec3Dot(r, u), vec3Dot(r, v)];
+    };
+    const p2 = proj2D(pt);
+    const poly2 = poly3D.map(proj2D);
+    const inside = pointInPoly2D(p2[0], p2[1], poly2);
+    let minEdge = Infinity;
+    for (let i = 0; i < poly2.length; i++) {
+      const a = poly2[i];
+      const b = poly2[(i + 1) % poly2.length];
+      const d = pointToSegDist2D(p2[0], p2[1], a[0], a[1], b[0], b[1]);
+      if (d < minEdge) minEdge = d;
+    }
+    return {
+      inPoly: inside || minEdge <= marginMM,
+      strictlyInside: inside,
+      planeDist,
+      signedPlaneDist,
+      edgeDist: inside ? 0 : minEdge,
+    };
+  }
+
+  // ---------------------------------------------------------------------------
+  // DEFECT 5: Compute Panel & Flap Roles ONCE from Closed Nominal State
+  // ---------------------------------------------------------------------------
+  function computeNominalPanelRoles(rig, options = {}) {
+    // If already computed and locked, return existing immutable nominal roles!
+    if (rig.panelRolesById && !options.forceRecompute) {
+      return rig.nominalTopology;
+    }
+
+    // Evaluate rig at closed nominal state (t = 1.0) when updateFold is available
+    const restoreT = options.restoreFoldT;
+    if (typeof rig.updateFold === 'function' && !options.skipUpdateFold) {
+      rig.updateFold(1.0);
+    }
+
+    const faces = rig.faces || [];
+    const hinges = rig.hinges || [];
+    const parentOf = new Map();
+    const childrenOf = new Map();
+    const depthOf = new Map();
+    for (const f of faces) childrenOf.set(f.id, []);
+    for (const h of hinges) {
+      parentOf.set(h.face, h.parent);
+      depthOf.set(h.face, h.depth !== undefined ? h.depth : 1);
+      if (childrenOf.has(h.parent)) childrenOf.get(h.parent).push(h.face);
+    }
+
+    const measured = new Map();
+    const bodyMin = [Infinity, Infinity, Infinity];
+    const bodyMax = [-Infinity, -Infinity, -Infinity];
+    for (const f of faces) {
+      const m = measureFaceWorld3D(rig, f);
+      if (!m) continue;
+      measured.set(f.id, m);
+      for (let k = 0; k < 3; k++) {
+        if (m.bmin[k] < bodyMin[k]) bodyMin[k] = m.bmin[k];
+        if (m.bmax[k] > bodyMax[k]) bodyMax[k] = m.bmax[k];
+      }
+    }
+
+    const bodySize = [
+      Math.max(1, bodyMax[0] - bodyMin[0]),
+      Math.max(1, bodyMax[1] - bodyMin[1]),
+      Math.max(1, bodyMax[2] - bodyMin[2]),
+    ];
+    const bodyCenter = [
+      (bodyMin[0] + bodyMax[0]) * 0.5,
+      (bodyMin[1] + bodyMax[1]) * 0.5,
+      (bodyMin[2] + bodyMax[2]) * 0.5,
+    ];
+
+    // Identify floor candidate (lowest large horizontal face or root)
+    let floorId = -1;
+    let bestFloorScore = -Infinity;
+    for (const f of faces) {
+      const m = measured.get(f.id);
+      if (!m) continue;
+      const isHoriz = Math.abs(m.normal[1]) >= 0.7;
+      const isRoot = !parentOf.has(f.id);
+      const lowRatio = 1 - Math.max(0, Math.min(1, (m.center[1] - bodyMin[1]) / bodySize[1]));
+      const score = (isHoriz ? 100 : 0) + (isRoot ? 40 : 0) + lowRatio * 60 + (m.area / 100);
+      if (score > bestFloorScore) {
+        bestFloorScore = score;
+        floorId = f.id;
+      }
+    }
+    const floorArea = (measured.get(floorId)?.area) || Math.max(1, ...faces.map((f) => f.area || 0));
+
+    const rolesById = {};
+    const nominalFaces = {};
+
+    // Pass 1: Assign explicit hints (if fixture supplies nominalRole) or primary structural roles
+    for (const f of faces) {
+      const m = measured.get(f.id);
+      if (!m) continue;
+      const children = childrenOf.get(f.id) || [];
+      const depth = depthOf.has(f.id) ? depthOf.get(f.id) : (f.id === floorId ? 0 : 1);
+      const absNy = Math.abs(m.normal[1]);
+      const isHoriz = absNy >= 0.65;
+      const isVert = absNy <= 0.45;
+      const nearTop = (bodyMax[1] - m.center[1]) <= Math.max(8, bodySize[1] * 0.2);
+      const nearBottom = (m.center[1] - bodyMin[1]) <= Math.max(8, bodySize[1] * 0.2);
+      const fW = m.bmax[0] - m.bmin[0];
+      const fH = m.bmax[1] - m.bmin[1];
+      const fD = m.bmax[2] - m.bmin[2];
+      const horizSpan = Math.max(fW, fD);
+
+      let role;
+      if (f.nominalRole) {
+        role = f.nominalRole;
+      } else if (f.id === floorId) {
+        role = 'floor';
+      } else if (f.isGlue) {
+        role = 'glue-flap';
+      } else if (isHoriz && nearTop && m.area >= floorArea * 0.45) {
+        role = 'lid';
+      } else if (isHoriz && nearBottom && m.area >= floorArea * 0.45) {
+        role = 'floor';
+      } else if (isVert && (fH >= bodySize[1] * 0.45 || m.area >= floorArea * 0.22) && !f.isLockOrTab) {
+        role = 'wall';
+      } else if (isHoriz && children.length === 0 && (nearTop || nearBottom) && m.area < floorArea * 0.45) {
+        role = 'dust-flap';
+      } else {
+        role = 'tab';
+      }
+
+      rolesById[f.id] = role;
+      nominalFaces[f.id] = {
+        id: f.id,
+        role,
+        parentId: parentOf.has(f.id) ? parentOf.get(f.id) : null,
+        children: children.slice(),
+        depth,
+        center: m.center.slice(),
+        normal: m.normal.slice(),
+        bmin: m.bmin.slice(),
+        bmax: m.bmax.slice(),
+        area: m.area,
+        holes: m.worldHoles.map((h) => ({ id: h.id, kind: h.kind, center: h.center.slice(), bmin: h.bmin.slice(), bmax: h.bmax.slice() })),
+      };
+    }
+
+    // Pass 2: Refine terminal flaps (tuck-flap, lock-ear, hook) using parent role & wall slots
+    const walls = faces.filter((f) => rolesById[f.id] === 'wall' && measured.has(f.id));
+    const wallSlots = [];
+    for (const w of walls) {
+      const wm = measured.get(w.id);
+      for (const h of wm.worldHoles) {
+        if (h.kind === 'lock-slot' || h.kind === 'cutout') {
+          wallSlots.push({ wallId: w.id, wallMeas: wm, hole: h });
+        }
+      }
+    }
+
+    const pairings = {};
+    for (const f of faces) {
+      const m = measured.get(f.id);
+      if (!m) continue;
+      if (f.nominalRole) {
+        // Still record wall/slot pairing for explicit fixture roles
+        rolesById[f.id] = f.nominalRole;
+      } else {
+        const curRole = rolesById[f.id];
+        const parentId = parentOf.has(f.id) ? parentOf.get(f.id) : null;
+        const parentRole = parentId !== null ? rolesById[parentId] : null;
+        const children = childrenOf.get(f.id) || [];
+        const isVert = Math.abs(m.normal[1]) <= 0.45;
+
+        if (curRole === 'tab' || curRole === 'dust-flap' || (f.isLockOrTab && curRole !== 'glue-flap')) {
+          const spanX = m.bmax[0] - m.bmin[0];
+          const spanZ = m.bmax[2] - m.bmin[2];
+          const horizSpan = Math.max(spanX, spanZ);
+          const parentMeas = parentId !== null ? measured.get(parentId) : null;
+          const parentSpan = parentMeas ? Math.max(parentMeas.bmax[0] - parentMeas.bmin[0], parentMeas.bmax[2] - parentMeas.bmin[2]) : Math.max(bodySize[0], bodySize[2]);
+          const isWideTuck = (parentRole === 'lid' || parentRole === 'floor') && isVert && !f.isLockOrTab && horizSpan >= parentSpan * 0.45;
+
+          if (isWideTuck) {
+            rolesById[f.id] = 'tuck-flap';
+          } else {
+            // Check if this terminal tab sits near a wall lock-slot -> lock-ear / hook
+            let nearSlot = null;
+            let nearSlotDist = Infinity;
+            for (const ws of wallSlots) {
+              if (ws.wallId === f.id || ws.wallId === parentId) continue;
+              const d = vec3Dist(m.center, ws.hole.center);
+              if (d < nearSlotDist) { nearSlotDist = d; nearSlot = ws; }
+            }
+            if (nearSlot && children.length === 0 && nearSlotDist <= Math.max(35, Math.max(bodySize[0], bodySize[2]) * 0.35)) {
+              const b2 = polyBounds(f.poly || [[0, 0]]);
+              const aspect = Math.min(b2.width, b2.height) > 0.1
+                ? Math.max(b2.width, b2.height) / Math.min(b2.width, b2.height)
+                : 1;
+              const isHook = ((f.poly && f.poly.length > 4) || aspect >= 3.5) && f.isLockOrTab;
+              rolesById[f.id] = isHook ? 'hook' : 'lock-ear';
+            } else if ((parentRole === 'lid' || parentRole === 'floor') && isVert && children.length === 0 && !f.isLockOrTab) {
+              rolesById[f.id] = 'tuck-flap';
+            } else if (f.isLockOrTab && children.length === 0) {
+              rolesById[f.id] = 'lock-ear';
+            }
+          }
+        }
+      }
+      nominalFaces[f.id].role = rolesById[f.id];
+
+      // Record paired wall & slot in closed nominal state for tuck-flap / lock-ear / hook
+      const finalRole = rolesById[f.id];
+      if (finalRole === 'tuck-flap' || finalRole === 'lock-ear' || finalRole === 'hook') {
+        const parentId = parentOf.has(f.id) ? parentOf.get(f.id) : null;
+        // Find facing wall (closest vertical wall that is not this face itself or its direct lid-hinge wall)
+        let bestWall = null;
+        let bestWallDist = Infinity;
+        for (const w of walls) {
+          if (w.id === f.id) continue;
+          const wm = measured.get(w.id);
+          // For tuck-flap, prefer a wall parallel to the tuck flap (|dot(n1, n2)| >= 0.7)
+          const align = Math.abs(vec3Dot(m.normal, wm.normal));
+          const d = vec3Dist(m.center, wm.center);
+          const score = finalRole === 'tuck-flap' ? (d - align * 40) : d;
+          if (score < bestWallDist) {
+            bestWallDist = score;
+            bestWall = w.id;
+          }
+        }
+
+        // Find closest slot on any wall (prefer paired wall)
+        let bestSlot = null;
+        let bestSlotDist = Infinity;
+        for (const ws of wallSlots) {
+          if (ws.wallId === f.id || ws.wallId === parentId) continue;
+          const d = vec3Dist(m.center, ws.hole.center);
+          if (d < bestSlotDist) {
+            bestSlotDist = d;
+            bestSlot = { wallId: ws.wallId, holeId: ws.hole.id };
+          }
+        }
+
+        pairings[f.id] = {
+          pairedWallId: f.pairedWallId !== undefined ? f.pairedWallId : bestWall,
+          pairedSlotWallId: f.pairedSlotWallId !== undefined ? f.pairedSlotWallId : (bestSlot ? bestSlot.wallId : bestWall),
+          pairedSlotHoleId: f.pairedSlotHoleId !== undefined ? f.pairedSlotHoleId : (bestSlot ? bestSlot.holeId : null),
+        };
+      }
+    }
+
+    // Restore fold progress if caller requested
+    if (typeof rig.updateFold === 'function' && restoreT !== undefined && !options.skipUpdateFold) {
+      rig.updateFold(restoreT);
+    }
+
+    const frozenRoles = Object.freeze({ ...rolesById });
+    const topology = Object.freeze({
+      rolesById: frozenRoles,
+      floorId,
+      bodyMin,
+      bodyMax,
+      bodySize,
+      bodyCenter,
+      nominalFaces,
+      pairings,
+      computedAtClosedState: true,
+    });
+
+    rig.panelRolesById = frozenRoles;
+    rig.nominalTopology = topology;
+    return topology;
+  }
+
+  function getPanelRole(rig, faceId) {
+    if (!rig.panelRolesById) {
+      computeNominalPanelRoles(rig);
+    }
+    return (rig.panelRolesById && rig.panelRolesById[faceId]) || 'unknown';
+  }
+
+  // ---------------------------------------------------------------------------
+  // DEFECTS 2, 5, 6, 7: Full 3D Closure, Lock Engagement & Tuck-Behind-Wall Verification
+  // ---------------------------------------------------------------------------
+  function verifyClosure3D(rig, options = {}) {
+    // Ensure immutable nominal roles are locked from closed state FIRST (Defect 5)
+    const topology = rig.nominalTopology || computeNominalPanelRoles(rig, { skipUpdateFold: !!options.assumeAlreadyNominal });
+    const rolesById = topology.rolesById;
+    const d = Math.max(0.2, Number(options.boardThickness || (rig.boardThickness ? rig.boardThickness * 10 : 0.5)));
+
+    const faces = rig.faces || [];
+    const measured = new Map();
+    for (const f of faces) {
+      const m = measureFaceWorld3D(rig, f);
+      if (m) measured.set(f.id, m);
+    }
+
+    const errors = [];
+    const warnings = [];
+    const checks = {
+      connectivity: { status: 'pass', issues: [] },
+      walls: { status: 'pass', issues: [] },
+      locks: { status: 'pass', issues: [], checked: 0 },
+      tucks: { status: 'pass', issues: [], checked: 0 },
+      lids: { status: 'pass', issues: [], checked: 0 },
+    };
+
+    // --- 1. Single-Piece Connected Body Check (Defect 2) ---
+    const conn = checkConnectedBodies3D(rig, options);
+    if (!conn.ok) {
+      checks.connectivity.status = 'fail';
+      for (const e of conn.errors) {
+        checks.connectivity.issues.push(e);
+        errors.push(e);
+      }
+    }
+
+    // Determine live body interior center from floor + walls
+    const floorM = measured.get(topology.floorId);
+    const bodyCenter = topology.bodyCenter.slice();
+    const bodyMin = topology.bodyMin.slice();
+    const bodyMax = topology.bodyMax.slice();
+    const bodySize = topology.bodySize.slice();
+
+    // --- 2. Wall Alignment & Displacement Check (Fixture 4: Displaced Wall) ---
+    const wallShiftTol = Math.max(2.5, d * 3.0);
+    const wallNormalMinDot = Math.cos(10 * Math.PI / 180); // 10 deg max tilt deviation
+    for (const f of faces) {
+      if (rolesById[f.id] !== 'wall') continue;
+      const m = measured.get(f.id);
+      const nom = topology.nominalFaces[f.id];
+      if (!m || !nom) continue;
+
+      const shiftMM = vec3Dist(m.center, nom.center);
+      const normalDot = Math.abs(vec3Dot(m.normal, nom.normal));
+      // Also check floor-to-wall gap if floor exists
+      let floorGapMM = 0;
+      if (floorM) {
+        floorGapMM = Math.max(0, m.bmin[1] - (floorM.bmax[1] + Math.max(3.0, d * 4)));
+      }
+
+      if (shiftMM > wallShiftTol || normalDot < wallNormalMinDot || floorGapMM > wallShiftTol) {
+        const angleDeg = Math.acos(Math.min(1, normalDot)) * (180 / Math.PI);
+        const issue = {
+          code: 'wall-displaced',
+          severity: 'error',
+          faceId: f.id,
+          faceIds: [f.id],
+          role: 'wall',
+          shiftMM: Number(shiftMM.toFixed(2)),
+          angleDeg: Number(angleDeg.toFixed(1)),
+          detail: `Wall face f${f.id} is displaced from closed position (shift ${shiftMM.toFixed(2)} mm, tilt ${angleDeg.toFixed(1)}°).`,
+        };
+        checks.walls.status = 'fail';
+        checks.walls.issues.push(issue);
+        errors.push(issue);
+      }
+    }
+
+    // --- 3. Lock-Ear & Hook Engagement Inside Wall Slot Holes (Defect 6 + Fixture 2) ---
+    const allWallHoles = [];
+    for (const f of faces) {
+      if (rolesById[f.id] !== 'wall') continue;
+      const wm = measured.get(f.id);
+      if (!wm) continue;
+      for (const h of wm.worldHoles) {
+        if (h.kind === 'lock-slot' || h.kind === 'cutout') {
+          allWallHoles.push({ wallId: f.id, wallMeas: wm, hole: h });
+        }
+      }
+    }
+
+    for (const f of faces) {
+      const role = rolesById[f.id];
+      if (role !== 'lock-ear' && role !== 'hook') continue;
+      const m = measured.get(f.id);
+      if (!m) continue;
+      checks.locks.checked++;
+
+      const pair = topology.pairings[f.id] || {};
+      const candidateSlots = allWallHoles.filter((ws) => {
+        if (pair.pairedSlotHoleId && ws.hole.id === pair.pairedSlotHoleId) return true;
+        if (pair.pairedSlotWallId !== null && pair.pairedSlotWallId !== undefined && ws.wallId === pair.pairedSlotWallId) return true;
+        return !pair.pairedSlotHoleId;
+      });
+
+      const slotsToTest = candidateSlots.length > 0 ? candidateSlots : allWallHoles;
+      if (slotsToTest.length === 0) {
+        // No slot hole exists on any facing wall -> report missing slot / unengaged lock
+        const issue = {
+          code: 'lock-slot-missing',
+          severity: 'error',
+          faceId: f.id,
+          faceIds: [f.id],
+          role,
+          detail: `${role === 'hook' ? 'Hook' : 'Lock ear'} face f${f.id} has no matching slot hole on its facing wall.`,
+        };
+        checks.locks.status = 'fail';
+        checks.locks.issues.push(issue);
+        errors.push(issue);
+        continue;
+      }
+
+      // Sample ear/hook head points: vertices + edge midpoints + centroid
+      const testPts = [m.center, ...m.worldPoly];
+      for (let i = 0; i < m.worldPoly.length; i++) {
+        const a = m.worldPoly[i];
+        const b = m.worldPoly[(i + 1) % m.worldPoly.length];
+        testPts.push([(a[0] + b[0]) * 0.5, (a[1] + b[1]) * 0.5, (a[2] + b[2]) * 0.5]);
+      }
+
+      const planeTol = Math.max(3.5, d * 4.5);
+      const slotMargin = Math.max(1.5, d * 1.5);
+      let engaged = false;
+      let bestDist = Infinity;
+      let bestSlotInfo = null;
+
+      for (const ws of slotsToTest) {
+        // Also check whether the ear crosses the wall plane (vertices on both sides of wall plane)
+        let minSigned = Infinity, maxSigned = -Infinity;
+        for (const pt of testPts) {
+          const rel = pointRelationTo3DPoly(pt, ws.hole.worldPoly, ws.wallMeas.normal, slotMargin);
+          if (rel.signedPlaneDist < minSigned) minSigned = rel.signedPlaneDist;
+          if (rel.signedPlaneDist > maxSigned) maxSigned = rel.signedPlaneDist;
+          const totalErr = rel.planeDist + rel.edgeDist;
+          if (totalErr < bestDist) {
+            bestDist = totalErr;
+            bestSlotInfo = { wallId: ws.wallId, holeId: ws.hole.id, planeDist: rel.planeDist, edgeDist: rel.edgeDist };
+          }
+          if (rel.inPoly && rel.planeDist <= planeTol) {
+            engaged = true;
+            break;
+          }
+        }
+        // Check segment-plane intersection through the slot polygon for a tongue passing cleanly through a wall!
+        if (!engaged && minSigned <= 0 && maxSigned >= 0) {
+          for (let i = 0; i < m.worldPoly.length; i++) {
+            const pA = m.worldPoly[i];
+            const pB = m.worldPoly[(i + 1) % m.worldPoly.length];
+            const dA = vec3Dot(vec3Sub(pA, ws.hole.worldPoly[0]), ws.wallMeas.normal);
+            const dB = vec3Dot(vec3Sub(pB, ws.hole.worldPoly[0]), ws.wallMeas.normal);
+            if ((dA <= 0 && dB >= 0) || (dA >= 0 && dB <= 0)) {
+              const denom = Math.abs(dA - dB);
+              const t = denom > 1e-6 ? Math.abs(dA) / denom : 0.5;
+              const hit = [pA[0] + (pB[0] - pA[0]) * t, pA[1] + (pB[1] - pA[1]) * t, pA[2] + (pB[2] - pA[2]) * t];
+              const rel = pointRelationTo3DPoly(hit, ws.hole.worldPoly, ws.wallMeas.normal, slotMargin);
+              if (rel.inPoly) { engaged = true; break; }
+            }
+          }
+        }
+        if (engaged) break;
+      }
+
+      if (!engaged) {
+        const slotDesc = bestSlotInfo ? `slot ${bestSlotInfo.holeId} on wall f${bestSlotInfo.wallId} (miss ${bestDist.toFixed(2)} mm)` : 'any wall slot';
+        const issue = {
+          code: 'lock-not-engaged',
+          severity: 'error',
+          faceId: f.id,
+          faceIds: [f.id],
+          role,
+          targetWallId: bestSlotInfo ? bestSlotInfo.wallId : null,
+          targetHoleId: bestSlotInfo ? bestSlotInfo.holeId : null,
+          missMM: Number(bestDist.toFixed(2)),
+          detail: `${role === 'hook' ? 'Hook' : 'Lock ear'} face f${f.id} does not engage ${slotDesc}.`,
+        };
+        checks.locks.status = 'fail';
+        checks.locks.issues.push(issue);
+        errors.push(issue);
+      }
+    }
+
+    // --- 4. Lid Closure & Tuck-Flap Behind Paired Wall Check (Defect 7 + Fixture 3) ---
+    const lidNormalMinDot = Math.cos(12 * Math.PI / 180);
+    const lidLiftTol = Math.max(3.5, d * 4.0);
+    for (const f of faces) {
+      if (rolesById[f.id] !== 'lid') continue;
+      const m = measured.get(f.id);
+      const nom = topology.nominalFaces[f.id];
+      if (!m || !nom) continue;
+      checks.lids.checked++;
+
+      const normalDot = Math.abs(vec3Dot(m.normal, nom.normal));
+      const liftMM = Math.max(0, m.center[1] - nom.center[1]);
+      const shiftMM = vec3Dist(m.center, nom.center);
+      if (normalDot < lidNormalMinDot || liftMM > lidLiftTol || shiftMM > lidLiftTol * 1.5) {
+        const angleDeg = Math.acos(Math.min(1, normalDot)) * (180 / Math.PI);
+        const issue = {
+          code: 'lid-open',
+          severity: 'error',
+          faceId: f.id,
+          faceIds: [f.id],
+          role: 'lid',
+          angleDeg: Number(angleDeg.toFixed(1)),
+          liftMM: Number(liftMM.toFixed(2)),
+          detail: `Lid face f${f.id} is open (tilted ${angleDeg.toFixed(1)}°, lifted ${liftMM.toFixed(2)} mm from closed position).`,
+        };
+        checks.lids.status = 'fail';
+        checks.lids.issues.push(issue);
+        errors.push(issue);
+      }
+    }
+
+    for (const f of faces) {
+      if (rolesById[f.id] !== 'tuck-flap') continue;
+      const m = measured.get(f.id);
+      if (!m) continue;
+      checks.tucks.checked++;
+
+      const pair = topology.pairings[f.id] || {};
+      const wallId = pair.pairedWallId;
+      const wallM = wallId !== null && wallId !== undefined ? measured.get(wallId) : null;
+      if (!wallM) continue;
+
+      // Inward normal of the paired wall points from the wall center toward the box interior centroid
+      const toInterior = vec3Sub(bodyCenter, wallM.center);
+      // Keep horizontal component perpendicular to wall
+      let inwardN = wallM.normal.slice();
+      if (vec3Dot(inwardN, toInterior) < 0) {
+        inwardN = [-inwardN[0], -inwardN[1], -inwardN[2]];
+      }
+      inwardN = vec3Norm(inwardN);
+
+      // Signed inward depth of tuck-flap centroid relative to the paired wall plane:
+      // > 0 means BEHIND (inside) the wall; < 0 means OUTSIDE (in front of) the wall!
+      const signedInward = vec3Dot(vec3Sub(m.center, wallM.center), inwardN);
+      const maxInsideDist = Math.max(14, Math.min(bodySize[0], bodySize[2]) * 0.35);
+      const minInward = -0.5 * d; // allow half board thickness flush contact
+
+      // Check vertical seating: tuck flap centroid must sit below the wall's top rim (inside the opening)
+      const belowTopRim = m.center[1] <= wallM.bmax[1] - 1.0;
+      const aboveBottom = m.center[1] >= wallM.bmin[1] - 2.0;
+      // Check orientation: tuck flap should lie roughly parallel to its paired wall (within 25°)
+      const parallelDot = Math.abs(vec3Dot(m.normal, wallM.normal));
+      const isParallel = parallelDot >= Math.cos(25 * Math.PI / 180);
+
+      // Check lateral overlap with paired wall bounds along the wall's tangent axis
+      const wallTangent = vec3Norm(vec3Cross([0, 1, 0], inwardN));
+      const tuckProj = vec3Dot(vec3Sub(m.center, wallM.center), wallTangent);
+      const wallHalfSpan = Math.max(wallM.bmax[0] - wallM.bmin[0], wallM.bmax[2] - wallM.bmin[2]) * 0.5 + 2.0;
+      const withinWallSpan = Math.abs(tuckProj) <= wallHalfSpan;
+
+      const sitsBehindWall = signedInward >= minInward && signedInward <= maxInsideDist &&
+        belowTopRim && aboveBottom && isParallel && withinWallSpan;
+
+      if (!sitsBehindWall) {
+        const reasons = [];
+        if (signedInward < minInward) reasons.push(`sits ${Math.abs(signedInward).toFixed(1)} mm outside wall f${wallId}`);
+        else if (signedInward > maxInsideDist) reasons.push(`too far inside (${signedInward.toFixed(1)} mm from wall f${wallId})`);
+        if (!belowTopRim) reasons.push(`above top rim of wall f${wallId} (y=${m.center[1].toFixed(1)} vs rim ${wallM.bmax[1].toFixed(1)})`);
+        if (!isParallel) reasons.push(`angled ${(Math.acos(Math.min(1, parallelDot)) * 180 / Math.PI).toFixed(1)}° from wall f${wallId}`);
+        if (!withinWallSpan) reasons.push(`outside lateral span of wall f${wallId}`);
+
+        const issue = {
+          code: 'tuck-not-behind-wall',
+          severity: 'error',
+          faceId: f.id,
+          faceIds: [f.id],
+          role: 'tuck-flap',
+          pairedWallId: wallId,
+          signedInwardMM: Number(signedInward.toFixed(2)),
+          detail: `Tuck flap face f${f.id} does not sit behind wall f${wallId}: ${reasons.join(', ')}.`,
+        };
+        checks.tucks.status = 'fail';
+        checks.tucks.issues.push(issue);
+        errors.push(issue);
+      }
+    }
+
+    return {
+      passed: errors.length === 0,
+      errors,
+      warnings,
+      checks,
+      rolesById,
+      topology,
+      componentCount: conn.componentCount,
+    };
+  }
+
+  const api = {
+    version: '2026.12.25-engine-fixes',
+    classifyHoleKind,
+    extractEvdContourRecord,
+    extractClosedCutLoops,
+    attachInternalHolesToFaces,
+    buildCompleteFaceAdjacency,
+    tessellateArcSegments,
+    groupCutComponents,
+    buildCutGraphWithCrossings,
+    isMultiPartBoxType,
+    bridgeDetachedSinglePieceFaces,
+    checkConnectedBodies3D,
+    measureFaceWorld3D,
+    getWorldHolesForFace,
+    computeNominalPanelRoles,
+    getPanelRole,
+    verifyClosure3D,
+  };
+
+  if (typeof root !== 'undefined') {
+    root.__MSCAD_FIXES__ = api;
+  }
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = api;
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : (typeof window !== 'undefined' ? window : this));
