@@ -44,6 +44,10 @@
       if (y > maxY) maxY = y;
     }
     return {
+      x0: minX,
+      y0: minY,
+      x1: maxX,
+      y1: maxY,
       minX, maxX, minY, maxY,
       width: Math.max(0, maxX - minX),
       height: Math.max(0, maxY - minY),
@@ -141,31 +145,40 @@
   // ---------------------------------------------------------------------------
   // DEFECT 1: Internal Contour Extraction (EVD binary records + path loops)
   // ---------------------------------------------------------------------------
+  // Section 3.2: Classify an opening on the importer's own basis:
+  // a closed cut loop of >= 6 mm in BOTH directions is a 'hole'; anything thinner is a 'slit'.
+  function classifyOpeningType(bounds) {
+    if (!bounds) return 'slit';
+    const w = Number(bounds.width !== undefined ? bounds.width : (bounds.x1 - bounds.x0));
+    const h = Number(bounds.height !== undefined ? bounds.height : (bounds.y1 - bounds.y0));
+    return (w >= 6 && h >= 6) ? 'hole' : 'slit';
+  }
+
   function classifyHoleKind(bounds, area, boardThickness = 0.5) {
+    const openingType = classifyOpeningType(bounds);
+    // Anything thinner than 6 mm in either direction is strictly a 'slit', NEVER a 'hole'
+    if (openingType === 'slit') {
+      return 'slit';
+    }
     const w = bounds.width;
     const h = bounds.height;
     const maxDim = Math.max(w, h);
     const minDim = Math.min(w, h);
     const aspect = minDim > 1e-4 ? maxDim / minDim : 999;
-    const maxSlotWidth = Math.max(10, boardThickness * 8);
 
-    // Elongated narrow slot (e.g., 46.0 x 3.0 mm lock slot)
-    if (minDim <= maxSlotWidth && maxDim >= 6 && aspect >= 2.2) {
-      return 'lock-slot';
-    }
-    // Hand hole (wide ergonomic cutout)
+    // Hand hole (wide ergonomic cutout, >= 6 mm both directions)
     if (maxDim >= 50 && minDim >= 14 && minDim <= 48 && aspect >= 1.8) {
       return 'hand-hole';
     }
-    // Euro / hanger / finger hole
+    // Euro / hanger / finger hole (>= 6 mm both directions)
     if (maxDim <= 42 && minDim <= 28 && area <= 650) {
       return 'hanger-hole';
     }
-    // Display window
+    // Display window (>= 6 mm both directions)
     if (area >= 400 && minDim >= 15) {
       return 'window';
     }
-    return 'cutout';
+    return 'hole';
   }
 
   function readF64(bytes, offset) {
@@ -269,13 +282,21 @@
       });
     }
     if (segments.length < 3) return null;
+    const openingType = classifyOpeningType(best.bounds);
     return {
       name: recordName || 'contour',
       layer: layerName,
       type: entityType,
       poly,
+      x0: best.bounds.x0,
+      y0: best.bounds.y0,
+      x1: best.bounds.x1,
+      y1: best.bounds.y1,
+      width: best.bounds.width,
+      height: best.bounds.height,
       bounds: best.bounds,
       area: best.area,
+      openingType,
       kind: classifyHoleKind(best.bounds, best.area, 0.5),
       segments,
       closed: true,
@@ -383,7 +404,14 @@
           const meta = {
             id: `hole_f${face.id}_${face.holeMeta.length}`,
             panelId: face.id,
+            openingType: classifyOpeningType(bounds),
             kind: classifyHoleKind(bounds, area, boardThickness),
+            x0: bounds.x0,
+            y0: bounds.y0,
+            x1: bounds.x1,
+            y1: bounds.y1,
+            width: bounds.width,
+            height: bounds.height,
             poly: hPoly,
             bounds,
             center,
@@ -403,7 +431,8 @@
         if (poly.length < 3) continue;
         const area = Math.abs(polySignedArea(poly));
         if (area >= 0.4) {
-          candidates.push({ poly, area, bounds: polyBounds(poly), center: polyCentroid(poly), name: c.name });
+          const b = polyBounds(poly);
+          candidates.push({ poly, area, bounds: b, center: polyCentroid(poly), name: c.name });
         }
       }
     }
@@ -442,7 +471,14 @@
       const meta = {
         id: `hole_f${bestFace.id}_${bestFace.holeMeta.length}`,
         panelId: bestFace.id,
+        openingType: classifyOpeningType(cand.bounds),
         kind: classifyHoleKind(cand.bounds, cand.area, boardThickness),
+        x0: cand.bounds.x0,
+        y0: cand.bounds.y0,
+        x1: cand.bounds.x1,
+        y1: cand.bounds.y1,
+        width: cand.bounds.width,
+        height: cand.bounds.height,
         poly: holePoly,
         bounds: cand.bounds,
         center: cand.center,
@@ -1053,7 +1089,12 @@
         return {
           id: h.id || `hole_f${face.id}_${idx}`,
           panelId: face.id,
-          kind: h.kind || 'lock-slot',
+          openingType: h.openingType || (h.bounds ? classifyOpeningType(h.bounds) : 'slit'),
+          kind: h.kind || 'slit',
+          x0: h.x0 !== undefined ? h.x0 : (h.bounds ? h.bounds.x0 : hbmin[0]),
+          y0: h.y0 !== undefined ? h.y0 : (h.bounds ? h.bounds.y0 : hbmin[1]),
+          x1: h.x1 !== undefined ? h.x1 : (h.bounds ? h.bounds.x1 : hbmax[0]),
+          y1: h.y1 !== undefined ? h.y1 : (h.bounds ? h.bounds.y1 : hbmax[1]),
           worldPoly: hPts,
           center: [hcx / n, hcy / n, hcz / n],
           bmin: hbmin,
@@ -1119,7 +1160,12 @@
       return {
         id: h.id || `hole_f${face.id}_${idx}`,
         panelId: face.id,
-        kind: h.kind || 'cutout',
+        openingType: h.openingType || (h.bounds ? classifyOpeningType(h.bounds) : 'slit'),
+        kind: h.kind || 'slit',
+        x0: h.x0 !== undefined ? h.x0 : (h.bounds ? h.bounds.x0 : hbmin[0]),
+        y0: h.y0 !== undefined ? h.y0 : (h.bounds ? h.bounds.y0 : hbmin[1]),
+        x1: h.x1 !== undefined ? h.x1 : (h.bounds ? h.bounds.x1 : hbmax[0]),
+        y1: h.y1 !== undefined ? h.y1 : (h.bounds ? h.bounds.y1 : hbmax[1]),
         worldPoly: hPts,
         center: hCenter,
         bmin: hbmin,
@@ -1310,15 +1356,14 @@
       };
     }
 
-    // Pass 2: Refine terminal flaps (tuck-flap, lock-ear, hook) using parent role & wall slots
+    // Pass 2: Refine terminal flaps (tuck-flap, lock-ear, hook) using PURE GEOMETRIC pairing (Section 3.3)
+    const boardD = Math.max(0.2, Number(options.boardThickness || (rig.boardThickness ? rig.boardThickness * 10 : 0.5)));
     const walls = faces.filter((f) => rolesById[f.id] === 'wall' && measured.has(f.id));
     const wallSlots = [];
     for (const w of walls) {
       const wm = measured.get(w.id);
       for (const h of wm.worldHoles) {
-        if (h.kind === 'lock-slot' || h.kind === 'cutout') {
-          wallSlots.push({ wallId: w.id, wallMeas: wm, hole: h });
-        }
+        wallSlots.push({ wallId: w.id, wallMeas: wm, hole: h });
       }
     }
 
@@ -1326,14 +1371,27 @@
     for (const f of faces) {
       const m = measured.get(f.id);
       if (!m) continue;
+      const parentId = parentOf.has(f.id) ? parentOf.get(f.id) : null;
+      const parentRole = parentId !== null ? rolesById[parentId] : null;
+      const children = childrenOf.get(f.id) || [];
+
+      // Pure geometric opening check (Section 3.3): accept ONLY when the folded ear lands inside
+      // the opening's (x0..x1, y0..y1) bounds AND the two planes are parallel within one board thickness d.
+      let geomMatch = null;
+      for (const ws of wallSlots) {
+        if (ws.wallId === f.id || ws.wallId === parentId) continue;
+        const test = pairEarToOpeningGeometric(m, ws.hole, ws.wallMeas, boardD);
+        if (test.paired) {
+          if (!geomMatch || test.planeDist < geomMatch.planeDist) {
+            geomMatch = { wallId: ws.wallId, holeId: ws.hole.id, planeDist: test.planeDist };
+          }
+        }
+      }
+
       if (f.nominalRole) {
-        // Still record wall/slot pairing for explicit fixture roles
         rolesById[f.id] = f.nominalRole;
       } else {
         const curRole = rolesById[f.id];
-        const parentId = parentOf.has(f.id) ? parentOf.get(f.id) : null;
-        const parentRole = parentId !== null ? rolesById[parentId] : null;
-        const children = childrenOf.get(f.id) || [];
         const isVert = Math.abs(m.normal[1]) <= 0.45;
 
         if (curRole === 'tab' || curRole === 'dust-flap' || (f.isLockOrTab && curRole !== 'glue-flap')) {
@@ -1346,43 +1404,30 @@
 
           if (isWideTuck) {
             rolesById[f.id] = 'tuck-flap';
-          } else {
-            // Check if this terminal tab sits near a wall lock-slot -> lock-ear / hook
-            let nearSlot = null;
-            let nearSlotDist = Infinity;
-            for (const ws of wallSlots) {
-              if (ws.wallId === f.id || ws.wallId === parentId) continue;
-              const d = vec3Dist(m.center, ws.hole.center);
-              if (d < nearSlotDist) { nearSlotDist = d; nearSlot = ws; }
-            }
-            if (nearSlot && children.length === 0 && nearSlotDist <= Math.max(35, Math.max(bodySize[0], bodySize[2]) * 0.35)) {
-              const b2 = polyBounds(f.poly || [[0, 0]]);
-              const aspect = Math.min(b2.width, b2.height) > 0.1
-                ? Math.max(b2.width, b2.height) / Math.min(b2.width, b2.height)
-                : 1;
-              const isHook = ((f.poly && f.poly.length > 4) || aspect >= 3.5) && f.isLockOrTab;
-              rolesById[f.id] = isHook ? 'hook' : 'lock-ear';
-            } else if ((parentRole === 'lid' || parentRole === 'floor') && isVert && children.length === 0 && !f.isLockOrTab) {
-              rolesById[f.id] = 'tuck-flap';
-            } else if (f.isLockOrTab && children.length === 0) {
-              rolesById[f.id] = 'lock-ear';
-            }
+          } else if (geomMatch && children.length === 0) {
+            const b2 = polyBounds(f.poly || [[0, 0]]);
+            const aspect = Math.min(b2.width, b2.height) > 0.1
+              ? Math.max(b2.width, b2.height) / Math.min(b2.width, b2.height)
+              : 1;
+            const isHook = ((f.poly && f.poly.length > 4) || aspect >= 3.5) && f.isLockOrTab;
+            rolesById[f.id] = isHook ? 'hook' : 'lock-ear';
+          } else if ((parentRole === 'lid' || parentRole === 'floor') && isVert && children.length === 0 && !f.isLockOrTab) {
+            rolesById[f.id] = 'tuck-flap';
+          } else if (f.isLockOrTab && children.length === 0) {
+            rolesById[f.id] = 'lock-ear';
           }
         }
       }
       nominalFaces[f.id].role = rolesById[f.id];
 
-      // Record paired wall & slot in closed nominal state for tuck-flap / lock-ear / hook
+      // Record paired wall & geometrically matched opening (NEVER by proximity, order, or first opening!)
       const finalRole = rolesById[f.id];
       if (finalRole === 'tuck-flap' || finalRole === 'lock-ear' || finalRole === 'hook') {
-        const parentId = parentOf.has(f.id) ? parentOf.get(f.id) : null;
-        // Find facing wall (closest vertical wall that is not this face itself or its direct lid-hinge wall)
         let bestWall = null;
         let bestWallDist = Infinity;
         for (const w of walls) {
           if (w.id === f.id) continue;
           const wm = measured.get(w.id);
-          // For tuck-flap, prefer a wall parallel to the tuck flap (|dot(n1, n2)| >= 0.7)
           const align = Math.abs(vec3Dot(m.normal, wm.normal));
           const d = vec3Dist(m.center, wm.center);
           const score = finalRole === 'tuck-flap' ? (d - align * 40) : d;
@@ -1392,22 +1437,11 @@
           }
         }
 
-        // Find closest slot on any wall (prefer paired wall)
-        let bestSlot = null;
-        let bestSlotDist = Infinity;
-        for (const ws of wallSlots) {
-          if (ws.wallId === f.id || ws.wallId === parentId) continue;
-          const d = vec3Dist(m.center, ws.hole.center);
-          if (d < bestSlotDist) {
-            bestSlotDist = d;
-            bestSlot = { wallId: ws.wallId, holeId: ws.hole.id };
-          }
-        }
-
         pairings[f.id] = {
           pairedWallId: f.pairedWallId !== undefined ? f.pairedWallId : bestWall,
-          pairedSlotWallId: f.pairedSlotWallId !== undefined ? f.pairedSlotWallId : (bestSlot ? bestSlot.wallId : bestWall),
-          pairedSlotHoleId: f.pairedSlotHoleId !== undefined ? f.pairedSlotHoleId : (bestSlot ? bestSlot.holeId : null),
+          pairedSlotWallId: f.pairedSlotWallId !== undefined ? f.pairedSlotWallId : (geomMatch ? geomMatch.wallId : null),
+          pairedSlotHoleId: f.pairedSlotHoleId !== undefined ? f.pairedSlotHoleId : (geomMatch ? geomMatch.holeId : null),
+          geometricPairing: !!geomMatch,
         };
       }
     }
@@ -1520,16 +1554,14 @@
       }
     }
 
-    // --- 3. Lock-Ear & Hook Engagement Inside Wall Slot Holes (Defect 6 + Fixture 2) ---
+    // --- 3. Lock-Ear & Hook Engagement Inside Wall Openings (Defect 6 + Section 3.3 Geometric Pairing) ---
     const allWallHoles = [];
     for (const f of faces) {
       if (rolesById[f.id] !== 'wall') continue;
       const wm = measured.get(f.id);
       if (!wm) continue;
       for (const h of wm.worldHoles) {
-        if (h.kind === 'lock-slot' || h.kind === 'cutout') {
-          allWallHoles.push({ wallId: f.id, wallMeas: wm, hole: h });
-        }
+        allWallHoles.push({ wallId: f.id, wallMeas: wm, hole: h });
       }
     }
 
@@ -1541,22 +1573,19 @@
       checks.locks.checked++;
 
       const pair = topology.pairings[f.id] || {};
-      const candidateSlots = allWallHoles.filter((ws) => {
-        if (pair.pairedSlotHoleId && ws.hole.id === pair.pairedSlotHoleId) return true;
-        if (pair.pairedSlotWallId !== null && pair.pairedSlotWallId !== undefined && ws.wallId === pair.pairedSlotWallId) return true;
-        return !pair.pairedSlotHoleId;
-      });
+      const candidateSlots = pair.pairedSlotHoleId
+        ? allWallHoles.filter((ws) => ws.hole.id === pair.pairedSlotHoleId)
+        : allWallHoles;
 
       const slotsToTest = candidateSlots.length > 0 ? candidateSlots : allWallHoles;
       if (slotsToTest.length === 0) {
-        // No slot hole exists on any facing wall -> report missing slot / unengaged lock
         const issue = {
           code: 'lock-slot-missing',
           severity: 'error',
           faceId: f.id,
           faceIds: [f.id],
           role,
-          detail: `${role === 'hook' ? 'Hook' : 'Lock ear'} face f${f.id} has no matching slot hole on its facing wall.`,
+          detail: `${role === 'hook' ? 'Hook' : 'Lock ear'} face f${f.id} has no matching opening on its facing wall.`,
         };
         checks.locks.status = 'fail';
         checks.locks.issues.push(issue);
@@ -1564,58 +1593,26 @@
         continue;
       }
 
-      // Sample ear/hook head points: vertices + edge midpoints + centroid
-      const testPts = [m.center, ...m.worldPoly];
-      for (let i = 0; i < m.worldPoly.length; i++) {
-        const a = m.worldPoly[i];
-        const b = m.worldPoly[(i + 1) % m.worldPoly.length];
-        testPts.push([(a[0] + b[0]) * 0.5, (a[1] + b[1]) * 0.5, (a[2] + b[2]) * 0.5]);
-      }
-
-      const planeTol = Math.max(3.5, d * 4.5);
-      const slotMargin = Math.max(1.5, d * 1.5);
       let engaged = false;
       let bestDist = Infinity;
       let bestSlotInfo = null;
 
       for (const ws of slotsToTest) {
-        // Also check whether the ear crosses the wall plane (vertices on both sides of wall plane)
-        let minSigned = Infinity, maxSigned = -Infinity;
-        for (const pt of testPts) {
-          const rel = pointRelationTo3DPoly(pt, ws.hole.worldPoly, ws.wallMeas.normal, slotMargin);
-          if (rel.signedPlaneDist < minSigned) minSigned = rel.signedPlaneDist;
-          if (rel.signedPlaneDist > maxSigned) maxSigned = rel.signedPlaneDist;
-          const totalErr = rel.planeDist + rel.edgeDist;
-          if (totalErr < bestDist) {
-            bestDist = totalErr;
-            bestSlotInfo = { wallId: ws.wallId, holeId: ws.hole.id, planeDist: rel.planeDist, edgeDist: rel.edgeDist };
-          }
-          if (rel.inPoly && rel.planeDist <= planeTol) {
-            engaged = true;
-            break;
-          }
+        const geom = pairEarToOpeningGeometric(m, ws.hole, ws.wallMeas, d);
+        if (geom.paired) {
+          engaged = true;
+          bestSlotInfo = { wallId: ws.wallId, holeId: ws.hole.id, planeDist: geom.planeDist, edgeDist: 0 };
+          break;
         }
-        // Check segment-plane intersection through the slot polygon for a tongue passing cleanly through a wall!
-        if (!engaged && minSigned <= 0 && maxSigned >= 0) {
-          for (let i = 0; i < m.worldPoly.length; i++) {
-            const pA = m.worldPoly[i];
-            const pB = m.worldPoly[(i + 1) % m.worldPoly.length];
-            const dA = vec3Dot(vec3Sub(pA, ws.hole.worldPoly[0]), ws.wallMeas.normal);
-            const dB = vec3Dot(vec3Sub(pB, ws.hole.worldPoly[0]), ws.wallMeas.normal);
-            if ((dA <= 0 && dB >= 0) || (dA >= 0 && dB <= 0)) {
-              const denom = Math.abs(dA - dB);
-              const t = denom > 1e-6 ? Math.abs(dA) / denom : 0.5;
-              const hit = [pA[0] + (pB[0] - pA[0]) * t, pA[1] + (pB[1] - pA[1]) * t, pA[2] + (pB[2] - pA[2]) * t];
-              const rel = pointRelationTo3DPoly(hit, ws.hole.worldPoly, ws.wallMeas.normal, slotMargin);
-              if (rel.inPoly) { engaged = true; break; }
-            }
-          }
+        const err = (Number.isFinite(geom.planeDist) ? geom.planeDist : 999) + (Number.isFinite(geom.boundsMiss) ? geom.boundsMiss : 999);
+        if (err < bestDist) {
+          bestDist = err;
+          bestSlotInfo = { wallId: ws.wallId, holeId: ws.hole.id, planeDist: geom.planeDist, edgeDist: geom.boundsMiss, reason: geom.reason };
         }
-        if (engaged) break;
       }
 
       if (!engaged) {
-        const slotDesc = bestSlotInfo ? `slot ${bestSlotInfo.holeId} on wall f${bestSlotInfo.wallId} (miss ${bestDist.toFixed(2)} mm)` : 'any wall slot';
+        const slotDesc = bestSlotInfo ? `opening ${bestSlotInfo.holeId} on wall f${bestSlotInfo.wallId} (${bestSlotInfo.reason || `miss ${bestDist.toFixed(2)} mm`})` : 'any wall opening';
         const issue = {
           code: 'lock-not-engaged',
           severity: 'error',
@@ -1741,8 +1738,568 @@
     };
   }
 
+  // ---------------------------------------------------------------------------
+  // SECTION 3.3: Pure Geometric Ear/Hook-to-Opening Pairing
+  // Accept ONLY when the folded ear lands inside the opening's (x0..x1, y0..y1)
+  // bounds AND the two planes are parallel within one board thickness (d).
+  // NEVER pair by order, proximity, or "first opening in the file".
+  // ---------------------------------------------------------------------------
+  function pairEarToOpeningGeometric(earMeas, opening, wallMeas, boardThickness = 0.5) {
+    const d = Math.max(0.05, Number(boardThickness || 0.5));
+    const eps = 1e-4;
+    if (!earMeas || !opening || !wallMeas) {
+      return { paired: false, planeDist: Infinity, boundsMiss: Infinity, reason: 'missing geometry' };
+    }
+
+    const wallN = vec3Norm(wallMeas.normal || [0, 0, 1]);
+    const earN = vec3Norm(earMeas.normal || [0, 1, 0]);
+
+    // 1. Check plane parallelism: normals must be parallel (|dot| >= cos(5 deg) = 0.996)
+    const normalDot = Math.abs(vec3Dot(earN, wallN));
+    if (normalDot < 0.985) {
+      const angDeg = Math.acos(Math.min(1, normalDot)) * (180 / Math.PI);
+      return {
+        paired: false,
+        planeDist: Infinity,
+        boundsMiss: Infinity,
+        normalDot,
+        reason: `planes not parallel (${angDeg.toFixed(1)}° apart)`,
+      };
+    }
+
+    // Build orthonormal 2D plane axes (u, v) on the wall plane using opening vertices
+    const hPoly = opening.worldPoly || [];
+    const origin = hPoly.length > 0 ? hPoly[0] : (opening.center || wallMeas.center || [0, 0, 0]);
+    const ref = Math.abs(wallN[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0];
+    const uAxis = vec3Norm(vec3Cross(ref, wallN));
+    const vAxis = vec3Cross(wallN, uAxis);
+
+    const projectUV = (pt) => {
+      const rel = vec3Sub(pt, origin);
+      return [vec3Dot(rel, uAxis), vec3Dot(rel, vAxis)];
+    };
+
+    // 2. Check plane-to-plane separation <= one board thickness d
+    const earPts = [earMeas.center, ...(earMeas.worldPoly || [])].filter(Boolean);
+    if (earPts.length === 0) {
+      return { paired: false, planeDist: Infinity, boundsMiss: Infinity, reason: 'ear has no points' };
+    }
+    const centerPlaneDist = Math.abs(vec3Dot(vec3Sub(earMeas.center, origin), wallN));
+    if (centerPlaneDist > d + eps) {
+      return {
+        paired: false,
+        planeDist: centerPlaneDist,
+        boundsMiss: 0,
+        normalDot,
+        reason: `plane offset ${centerPlaneDist.toFixed(2)} mm exceeds board thickness ${d.toFixed(2)} mm`,
+      };
+    }
+
+    // 3. Compute opening bounding box (x0, y0, x1, y1) in the wall's 2D plane
+    let ox0 = Infinity, oy0 = Infinity, ox1 = -Infinity, oy1 = -Infinity;
+    if (hPoly.length >= 3) {
+      for (const p of hPoly) {
+        const [pu, pv] = projectUV(p);
+        if (pu < ox0) ox0 = pu;
+        if (pu > ox1) ox1 = pu;
+        if (pv < oy0) oy0 = pv;
+        if (pv > oy1) oy1 = pv;
+      }
+    } else if (opening.x0 !== undefined && opening.x1 !== undefined && opening.y0 !== undefined && opening.y1 !== undefined) {
+      ox0 = opening.x0; oy0 = opening.y0; ox1 = opening.x1; oy1 = opening.y1;
+    } else {
+      return { paired: false, planeDist: centerPlaneDist, boundsMiss: Infinity, reason: 'opening has no bounds' };
+    }
+
+    // Check ear centroid (and/or ear vertices) land strictly inside opening's (x0..x1, y0..y1) bounds
+    const [eu, ev] = projectUV(earMeas.center);
+    const missU = eu < ox0 ? (ox0 - eu) : (eu > ox1 ? (eu - ox1) : 0);
+    const missV = ev < oy0 ? (oy0 - ev) : (ev > oy1 ? (ev - oy1) : 0);
+    const centerInside = missU <= eps && missV <= eps;
+
+    // Also check if any ear vertex/midpoint lands inside opening bounds while plane offset <= d
+    let anySampleInside = centerInside;
+    let bestBoundsMiss = Math.hypot(missU, missV);
+    if (!anySampleInside) {
+      for (const p of earPts) {
+        const pDist = Math.abs(vec3Dot(vec3Sub(p, origin), wallN));
+        if (pDist > d + eps) continue;
+        const [pu, pv] = projectUV(p);
+        const mu = pu < ox0 ? (ox0 - pu) : (pu > ox1 ? (pu - ox1) : 0);
+        const mv = pv < oy0 ? (oy0 - pv) : (pv > oy1 ? (pv - oy1) : 0);
+        const mDist = Math.hypot(mu, mv);
+        if (mDist < bestBoundsMiss) bestBoundsMiss = mDist;
+        if (mu <= eps && mv <= eps) {
+          anySampleInside = true;
+          break;
+        }
+      }
+    }
+
+    if (!anySampleInside) {
+      return {
+        paired: false,
+        planeDist: centerPlaneDist,
+        boundsMiss: bestBoundsMiss,
+        normalDot,
+        reason: `ear lands ${bestBoundsMiss.toFixed(2)} mm outside opening bounds`,
+      };
+    }
+
+    return {
+      paired: true,
+      planeDist: centerPlaneDist,
+      boundsMiss: 0,
+      normalDot,
+      openingBounds: { x0: ox0, y0: oy0, x1: ox1, y1: oy1 },
+    };
+  }
+
+  // ---------------------------------------------------------------------------
+  // SECTIONS 1 & 2: Verifier Strict Collinearity, Line Style & Sourced/Reading Helpers
+  // ---------------------------------------------------------------------------
+  /**
+   * Strict collinearity & overlap test between two straight segments.
+   * Parallel fold-back / double creases separated by DC (e.g. 0.5 mm, 1.5 mm, 3.0 mm)
+   * have perpendicular offset > 0.05 mm and are strictly PARALLEL, NOT COLLINEAR.
+   * Zero parameter special-casing — pure geometry only.
+   */
+  function strictSegmentsCollinearOverlap(segA, segB, perpTol = 0.05, sinTol = 0.005, minOverlap = 0.5) {
+    if (!segA || !segB) return { kind: 'none' };
+    const a1 = segA.p1 || { x: segA.x1, y: segA.y1 };
+    const a2 = segA.p2 || { x: segA.x2, y: segA.y2 };
+    const b1 = segB.p1 || { x: segB.x1, y: segB.y1 };
+    const b2 = segB.p2 || { x: segB.x2, y: segB.y2 };
+    const ax = a2.x - a1.x, ay = a2.y - a1.y;
+    const bx = b2.x - b1.x, by = b2.y - b1.y;
+    const lenA = Math.hypot(ax, ay);
+    const lenB = Math.hypot(bx, by);
+    if (lenA < 1e-4 || lenB < 1e-4) return { kind: 'none' };
+
+    const cross = ax * by - ay * bx;
+    if (Math.abs(cross) / (lenA * lenB) >= sinTol) {
+      return { kind: 'none' };
+    }
+
+    // Both endpoints of segB must lie within strict perpTol (<= 0.05 mm) of segA's line
+    const ux = ax / lenA, uy = ay / lenA;
+    const perp1 = Math.abs((b1.x - a1.x) * -uy + (b1.y - a1.y) * ux);
+    const perp2 = Math.abs((b2.x - a1.x) * -uy + (b2.y - a1.y) * ux);
+    if (perp1 > perpTol || perp2 > perpTol) {
+      return { kind: 'none', parallelOffsetMM: Math.min(perp1, perp2) };
+    }
+
+    const t1 = (b1.x - a1.x) * ux + (b1.y - a1.y) * uy;
+    const t2 = (b2.x - a1.x) * ux + (b2.y - a1.y) * uy;
+    const lo = Math.max(0, Math.min(t1, t2));
+    const hi = Math.min(lenA, Math.max(t1, t2));
+    const overlapLen = hi - lo;
+    if (overlapLen <= minOverlap) return { kind: 'none' };
+
+    const midT = (lo + hi) * 0.5;
+    return {
+      kind: 'overlap',
+      overlapLen,
+      mid: { x: a1.x + ux * midT, y: a1.y + uy * midT },
+    };
+  }
+
+  function lineStyleSignature(seg) {
+    const type = String((seg && seg.type) || 'cut').toLowerCase();
+    const layer = String((seg && seg.layer) || '').trim().toLowerCase();
+    const stroke = String((seg && seg.strokeStyle) || '').trim().toLowerCase();
+    return `${type}|${layer}|${stroke}`;
+  }
+
+  /**
+   * Section 2.2 & 2.3: Duplicate collinear line classification.
+   * - Same line twice, SAME style -> informational reading (NOT a failure)
+   * - Same line twice, DIFFERENT style (e.g. cut + crease, or differing layer/style) -> sourced failure
+   */
+  function classifyDuplicateCollinear(segA, segB, overlapInfo) {
+    const sameStyle = lineStyleSignature(segA) === lineStyleSignature(segB);
+    const lenStr = overlapInfo && Number.isFinite(overlapInfo.overlapLen) ? overlapInfo.overlapLen.toFixed(1) : '0.0';
+    const mx = overlapInfo && overlapInfo.mid ? overlapInfo.mid.x : 0;
+    const my = overlapInfo && overlapInfo.mid ? overlapInfo.mid.y : 0;
+    if (sameStyle) {
+      return {
+        basis: 'reading',
+        severity: 'info',
+        kind: 'duplicate-same-style',
+        sameStyle: true,
+        x: mx,
+        y: my,
+        detail: `Duplicate collinear ${segA.type || 'line'} (${lenStr} mm, same style) at (${mx.toFixed(1)}, ${my.toFixed(1)}) mm — informational note, not a defect.`,
+      };
+    }
+    return {
+      basis: 'sourced',
+      severity: 'fail',
+      kind: 'duplicate-different-style',
+      sameStyle: false,
+      x: mx,
+      y: my,
+      detail: `Overlapping collinear lines of differing styles (${segA.type || 'cut'}/${segA.layer || 'default'} vs ${segB.type || 'crease'}/${segB.layer || 'default'}, ${lenStr} mm) at (${mx.toFixed(1)}, ${my.toFixed(1)}) mm.`,
+    };
+  }
+
+  /**
+   * Section 1 & 4.5: Summarize checks strictly by each check's own `basis` field (`sourced` | `reading`)
+   * and support third outcome `not-applicable` / `n/a` excluded from pass count and denominator.
+   */
+  function summarizeCheckOutcomes(checks, issues = []) {
+    const list = Array.isArray(checks) ? checks : [];
+    const sourcedChecks = list.filter((c) => c.basis === 'sourced');
+    const readingChecks = list.filter((c) => c.basis === 'reading');
+
+    const isNA = (st) => st === 'not-applicable' || st === 'n/a';
+    const applicableSourced = sourcedChecks.filter((c) => !isNA(c.status));
+    const naSourced = sourcedChecks.filter((c) => isNA(c.status));
+    const passedSourced = applicableSourced.filter((c) => c.status === 'pass');
+    const failedSourced = applicableSourced.filter((c) => c.status === 'fail');
+
+    const sourcedFindings = (Array.isArray(issues) ? issues : []).filter(
+      (i) => i && i.basis === 'sourced' && (i.severity === 'fail' || i.severity === 'error')
+    );
+
+    const overallStatus = failedSourced.length > 0 ? 'fail' : 'pass';
+    return {
+      overallStatus,
+      badgeGreen: failedSourced.length === 0 && sourcedFindings.length === 0,
+      sourcedFindingCount: sourcedFindings.length,
+      sourcedChecksCount: sourcedChecks.length,
+      applicableDenominator: applicableSourced.length,
+      passedCount: passedSourced.length,
+      failedCount: failedSourced.length,
+      notApplicableCount: naSourced.length,
+      readingNotesCount: readingChecks.length,
+      sourcedChecks,
+      readingChecks,
+    };
+  }
+
+  // ---------------------------------------------------------------------------
+  // SECTION 4: Footprint Comparison — The Box Piece That Carries the Box Decides
+  // ---------------------------------------------------------------------------
+  /**
+   * Section 4.2: A piece is a box piece iff it has a floor panel AND at least one wall standing at H.
+   * Floor-less pieces (reinforcements, inserts, dividers) are accessories and excluded.
+   */
+  function isBoxPiece(piece, declaredH, boardThickness = 0.5, options = {}) {
+    if (!piece) return false;
+    const panels = Array.isArray(piece.panels) ? piece.panels : (Array.isArray(piece.faces) ? piece.faces : []);
+    if (panels.length === 0) return false;
+
+    const d = Math.max(0.1, Number(boardThickness || 0.5));
+    const hTol = options.hTolMM !== undefined ? options.hTolMM : Math.max(2.0, d * 2.5);
+
+    const hasFloor = panels.some((p) => {
+      if (p.role === 'floor') return true;
+      if (p.isFloor === true) return true;
+      if (p.normal && Math.abs(p.normal[1]) >= 0.7 && p.isBottom === true) return true;
+      return false;
+    });
+    if (!hasFloor) return false;
+
+    const hasWallAtH = panels.some((p) => {
+      const isWall = p.role === 'wall' || p.isWall === true || (p.normal && Math.abs(p.normal[1]) <= 0.45);
+      if (!isWall) return false;
+      const wallH = Number(p.height !== undefined ? p.height : (p.bmax && p.bmin ? (p.bmax[1] - p.bmin[1]) : NaN));
+      if (!Number.isFinite(wallH)) return false;
+      if (Math.abs(wallH - declaredH) <= hTol) return true;
+      // Also allow exact k*d board-grid wall height
+      const diff = declaredH - wallH;
+      const k = Math.round(diff / d);
+      return diff > 0 && k >= 1 && Math.abs(diff - k * d) <= 0.02;
+    });
+    return hasWallAtH;
+  }
+
+  function pieceEnvelope(piece) {
+    if (piece.envelope && Number.isFinite(piece.envelope.L) && Number.isFinite(piece.envelope.W) && Number.isFinite(piece.envelope.H)) {
+      return { L: piece.envelope.L, W: piece.envelope.W, H: piece.envelope.H };
+    }
+    if (piece.bmin && piece.bmax) {
+      return {
+        L: Math.abs(piece.bmax[0] - piece.bmin[0]),
+        W: Math.abs(piece.bmax[2] - piece.bmin[2]),
+        H: Math.abs(piece.bmax[1] - piece.bmin[1]),
+      };
+    }
+    const panels = Array.isArray(piece.panels) ? piece.panels : (Array.isArray(piece.faces) ? piece.faces : []);
+    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity, minZ = Infinity, maxZ = -Infinity;
+    for (const p of panels) {
+      if (p.bmin && p.bmax) {
+        if (p.bmin[0] < minX) minX = p.bmin[0];
+        if (p.bmax[0] > maxX) maxX = p.bmax[0];
+        if (p.bmin[1] < minY) minY = p.bmin[1];
+        if (p.bmax[1] > maxY) maxY = p.bmax[1];
+        if (p.bmin[2] < minZ) minZ = p.bmin[2];
+        if (p.bmax[2] > maxZ) maxZ = p.bmax[2];
+      }
+    }
+    if (!Number.isFinite(minX)) return null;
+    return { L: maxX - minX, W: maxZ - minZ, H: maxY - minY, bmin: [minX, minY, minZ], bmax: [maxX, maxY, maxZ] };
+  }
+
+  function footprintResidualMM(env, declaredABH) {
+    if (!env || !declaredABH) return Infinity;
+    const A = Number(declaredABH.A), B = Number(declaredABH.B), H = Number(declaredABH.H);
+    const errDirect = Math.max(Math.abs(env.L - A), Math.abs(env.W - B), Math.abs(env.H - H));
+    const errSwap = Math.max(Math.abs(env.L - B), Math.abs(env.W - A), Math.abs(env.H - H));
+    return Math.min(errDirect, errSwap);
+  }
+
+  /**
+   * Section 4.1–4.5: Compare declared A x B x H against the box piece that carries it.
+   * - Excludes floor-less accessories (reinforcements, inserts, dividers).
+   * - Never picks "the box piece" by largest piece.
+   * - Uses assembled envelope of box pieces ONLY when no single box piece carries the footprint.
+   * - Returns 'not-applicable' (NOT counted as pass or in denominator) when no box piece exists
+   *   or when declared A/B/H does not apply to the construction.
+   */
+  function compareFootprintByBoxPieces(pieces, declaredABH, options = {}) {
+    if (!declaredABH || !Number.isFinite(declaredABH.A) || !Number.isFinite(declaredABH.B) || !Number.isFinite(declaredABH.H)) {
+      return {
+        status: 'not-applicable',
+        label: 'NOT APPLICABLE',
+        reason: 'Declared A x B x H dimensions are incomplete for footprint comparison.',
+        judgedBy: null,
+        boxPieceIds: [],
+        excludedAccessoryIds: [],
+      };
+    }
+
+    const list = Array.isArray(pieces) ? pieces : [];
+    const d = Math.max(0.1, Number(options.boardThickness || 0.5));
+    const maxDim = Math.max(declaredABH.A, declaredABH.B, declaredABH.H);
+    const tolMM = options.tolMM !== undefined ? options.tolMM : Math.max(3.0, d * 4.0, maxDim * 0.03);
+
+    const boxPieces = [];
+    const accessories = [];
+    for (let i = 0; i < list.length; i++) {
+      const p = list[i];
+      const pid = p.id !== undefined ? p.id : `piece_${i}`;
+      if (isBoxPiece(p, declaredABH.H, d, options)) {
+        boxPieces.push({ id: pid, piece: p, env: pieceEnvelope(p) });
+      } else {
+        accessories.push({ id: pid, piece: p, reason: 'no floor panel + wall standing at H' });
+      }
+    }
+
+    if (boxPieces.length === 0) {
+      return {
+        status: 'not-applicable',
+        label: 'NOT APPLICABLE',
+        reason: 'Construction has no box piece carrying both a floor panel and a wall standing at H.',
+        judgedBy: null,
+        boxPieceIds: [],
+        excludedAccessoryIds: accessories.map((a) => a.id),
+      };
+    }
+
+    // Section 4.3: If a single box piece carries the declared footprint, THAT piece is the judge
+    // (never select by largest piece!).
+    const carryingPieces = boxPieces
+      .map((bp) => ({ ...bp, residualMM: footprintResidualMM(bp.env, declaredABH) }))
+      .filter((bp) => bp.residualMM <= tolMM)
+      .sort((a, b) => a.residualMM - b.residualMM);
+
+    if (carryingPieces.length > 0) {
+      const judge = carryingPieces[0];
+      return {
+        status: 'pass',
+        label: 'PASS',
+        judgedBy: 'single-box-piece',
+        judgePieceId: judge.id,
+        measured: judge.env,
+        declared: { A: declaredABH.A, B: declaredABH.B, H: declaredABH.H },
+        residualMM: Math.round(judge.residualMM * 1000) / 1000,
+        tolMM,
+        boxPieceIds: boxPieces.map((b) => b.id),
+        excludedAccessoryIds: accessories.map((a) => a.id),
+      };
+    }
+
+    // If only 1 box piece exists and it did not match -> fail against that single box piece
+    if (boxPieces.length === 1) {
+      const bp = boxPieces[0];
+      const res = footprintResidualMM(bp.env, declaredABH);
+      return {
+        status: 'fail',
+        label: 'FAIL',
+        judgedBy: 'single-box-piece',
+        judgePieceId: bp.id,
+        measured: bp.env,
+        declared: { A: declaredABH.A, B: declaredABH.B, H: declaredABH.H },
+        residualMM: Math.round(res * 1000) / 1000,
+        tolMM,
+        reason: `Box piece "${bp.id}" deviates ${res.toFixed(2)} mm from declared ${declaredABH.A}x${declaredABH.B}x${declaredABH.H} mm.`,
+        boxPieceIds: [bp.id],
+        excludedAccessoryIds: accessories.map((a) => a.id),
+      };
+    }
+
+    // Section 4.3: ONLY when no single box piece carries the footprint, use assembled envelope of box pieces
+    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity, minZ = Infinity, maxZ = -Infinity;
+    let hasBounds = true;
+    for (const bp of boxPieces) {
+      const bmin = bp.piece.bmin || (bp.env && bp.env.bmin);
+      const bmax = bp.piece.bmax || (bp.env && bp.env.bmax);
+      if (bmin && bmax) {
+        if (bmin[0] < minX) minX = bmin[0];
+        if (bmax[0] > maxX) maxX = bmax[0];
+        if (bmin[1] < minY) minY = bmin[1];
+        if (bmax[1] > maxY) maxY = bmax[1];
+        if (bmin[2] < minZ) minZ = bmin[2];
+        if (bmax[2] > maxZ) maxZ = bmax[2];
+      } else {
+        hasBounds = false;
+      }
+    }
+    const assembledEnv = hasBounds && Number.isFinite(minX)
+      ? { L: maxX - minX, W: maxZ - minZ, H: maxY - minY }
+      : {
+          L: Math.max(...boxPieces.map((b) => (b.env ? b.env.L : 0))),
+          W: Math.max(...boxPieces.map((b) => (b.env ? b.env.W : 0))),
+          H: Math.max(...boxPieces.map((b) => (b.env ? b.env.H : 0))),
+        };
+
+    const assembledRes = footprintResidualMM(assembledEnv, declaredABH);
+    const pass = assembledRes <= tolMM;
+    return {
+      status: pass ? 'pass' : 'fail',
+      label: pass ? 'PASS' : 'FAIL',
+      judgedBy: 'assembled-box-pieces',
+      judgePieceId: null,
+      measured: assembledEnv,
+      declared: { A: declaredABH.A, B: declaredABH.B, H: declaredABH.H },
+      residualMM: Math.round(assembledRes * 1000) / 1000,
+      tolMM,
+      reason: pass
+        ? 'Assembled envelope of box pieces carries declared footprint (accessories excluded).'
+        : `Assembled envelope of box pieces deviates ${assembledRes.toFixed(2)} mm from declared footprint.`,
+      boxPieceIds: boxPieces.map((b) => b.id),
+      excludedAccessoryIds: accessories.map((a) => a.id),
+    };
+  }
+
+  // ---------------------------------------------------------------------------
+  // SECTION 5: Frame Selection — Board-Grid (k * d) Fallback & Verdict Reporting
+  // ---------------------------------------------------------------------------
+  /**
+   * Section 5.1: Accept a frame panel shorter than H by an exact whole multiple k >= 1
+   * of board thickness d within 0.02 mm: |H - panelLen - k * d| <= 0.02.
+   */
+  function findBoardGridFrame(panels, declaredH, boardThickness, tolMM = 0.02) {
+    if (!Array.isArray(panels) || !Number.isFinite(declaredH) || !Number.isFinite(boardThickness) || boardThickness <= 0) {
+      return null;
+    }
+    let best = null;
+    for (const panel of panels) {
+      const len = Number(panel.height !== undefined ? panel.height : (panel.len !== undefined ? panel.len : panel.length));
+      if (!Number.isFinite(len) || len <= 0) continue;
+      const diff = declaredH - len;
+      if (diff <= 0) continue;
+      const k = Math.round(diff / boardThickness);
+      if (k < 1) continue;
+      const gridOffsetMM = k * boardThickness;
+      const residualMM = Math.abs(diff - gridOffsetMM);
+      if (residualMM <= tolMM) {
+        if (!best || k < best.k || (k === best.k && residualMM < best.residualMM)) {
+          best = {
+            panel,
+            panelLen: len,
+            declaredH,
+            boardThickness,
+            k,
+            gridOffsetMM: Math.round(gridOffsetMM * 10000) / 10000,
+            residualMM: Math.round(residualMM * 10000) / 10000,
+          };
+        }
+      }
+    }
+    return best;
+  }
+
+  /**
+   * Section 5.2: Run strict search, then loose search; ONLY after both fail, try board-grid fallback.
+   * Files that already find a frame via strict or loose NEVER change.
+   */
+  function selectFrameWithBoardGridFallback(panels, declaredH, boardThickness, strictSearchFn, looseSearchFn, options = {}) {
+    const strictRes = typeof strictSearchFn === 'function' ? strictSearchFn(panels, declaredH, boardThickness) : null;
+    if (strictRes) {
+      return { frame: strictRes, method: 'strict', fallbackUsed: false };
+    }
+    const looseRes = typeof looseSearchFn === 'function' ? looseSearchFn(panels, declaredH, boardThickness) : null;
+    if (looseRes) {
+      return { frame: looseRes, method: 'loose', fallbackUsed: false };
+    }
+    const gridTol = options.tolMM !== undefined ? options.tolMM : 0.02;
+    const gridRes = findBoardGridFrame(panels, declaredH, boardThickness, gridTol);
+    if (gridRes) {
+      return {
+        frame: gridRes.panel,
+        method: 'board-grid',
+        fallbackUsed: true,
+        k: gridRes.k,
+        gridOffsetMM: gridRes.gridOffsetMM,
+        residualMM: gridRes.residualMM,
+      };
+    }
+    return { frame: null, method: 'none', fallbackUsed: false };
+  }
+
+  /**
+   * Section 5.3: Re-measure EVERY check when a file gains a frame via board-grid fallback,
+   * and report every check whose verdict changed by name.
+   */
+  function evaluateWithBoardGridFallback(fileSpec, evaluateAllChecksFn) {
+    const { fileName, panels, declaredH, boardThickness, strictSearchFn, looseSearchFn } = fileSpec;
+    const baselineFrame = selectFrameWithBoardGridFallback(panels, declaredH, boardThickness, strictSearchFn, looseSearchFn, { tolMM: -1 });
+    const beforeVerdicts = evaluateAllChecksFn(fileSpec, baselineFrame.frame);
+
+    const finalSelection = selectFrameWithBoardGridFallback(panels, declaredH, boardThickness, strictSearchFn, looseSearchFn, { tolMM: 0.02 });
+    if (!finalSelection.fallbackUsed) {
+      return {
+        fileName: fileName || 'unnamed',
+        frameSelection: finalSelection,
+        beforeVerdicts,
+        afterVerdicts: beforeVerdicts,
+        verdictChanges: [],
+      };
+    }
+
+    const afterVerdicts = evaluateAllChecksFn(fileSpec, finalSelection.frame);
+    const verdictChanges = [];
+    const allNames = new Set([...Object.keys(beforeVerdicts || {}), ...Object.keys(afterVerdicts || {})]);
+    for (const checkName of allNames) {
+      const before = beforeVerdicts ? beforeVerdicts[checkName] : undefined;
+      const after = afterVerdicts ? afterVerdicts[checkName] : undefined;
+      if (before !== after) {
+        verdictChanges.push({
+          fileName: fileName || 'unnamed',
+          checkName,
+          before,
+          after,
+          method: 'board-grid',
+          k: finalSelection.k,
+          gridOffsetMM: finalSelection.gridOffsetMM,
+        });
+      }
+    }
+    return {
+      fileName: fileName || 'unnamed',
+      frameSelection: finalSelection,
+      beforeVerdicts,
+      afterVerdicts,
+      verdictChanges,
+    };
+  }
+
   const api = {
-    version: '2026.12.25-engine-fixes',
+    version: '2026.12.26-engine-spec-v2',
+    classifyOpeningType,
     classifyHoleKind,
     extractEvdContourRecord,
     extractClosedCutLoops,
@@ -1756,9 +2313,19 @@
     checkConnectedBodies3D,
     measureFaceWorld3D,
     getWorldHolesForFace,
+    pairEarToOpeningGeometric,
     computeNominalPanelRoles,
     getPanelRole,
     verifyClosure3D,
+    strictSegmentsCollinearOverlap,
+    lineStyleSignature,
+    classifyDuplicateCollinear,
+    summarizeCheckOutcomes,
+    isBoxPiece,
+    compareFootprintByBoxPieces,
+    findBoardGridFrame,
+    selectFrameWithBoardGridFallback,
+    evaluateWithBoardGridFallback,
   };
 
   if (typeof root !== 'undefined') {

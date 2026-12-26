@@ -79,14 +79,18 @@ function makePermanentBoxFixture(mutator) {
     holeMeta: [{
       id: 'hole_f2_0',
       panelId: 2,
-      kind: 'lock-slot',
-      bounds: { minX: 37, maxX: 83, minY: 122, maxY: 125, width: 46, height: 3 },
+      openingType: 'slit',
+      kind: 'slit',
+      x0: 37, y0: 122, x1: 83, y1: 125,
+      bounds: { x0: 37, y0: 122, x1: 83, y1: 125, minX: 37, maxX: 83, minY: 122, maxY: 125, width: 46, height: 3 },
       area: 138,
     }],
     worldHoles: [{
       id: 'hole_f2_0',
       panelId: 2,
-      kind: 'lock-slot',
+      openingType: 'slit',
+      kind: 'slit',
+      x0: 37, y0: 42, x1: 83, y1: 45,
       worldPoly: slotWorldPoly,
       area: 138,
     }],
@@ -128,14 +132,15 @@ function makePermanentBoxFixture(mutator) {
     holes: [],
     holeMeta: [],
   };
-  // Lock ear / tongue head lands directly inside front wall slot hole_f2_0 (x in [45,75], y in [42.5,44.5], crossing z=80)
+  // Lock ear / tongue folded parallel within board thickness d=0.5 mm of front wall f2 (z=79.75)
+  // landing squarely inside slot hole_f2_0 bounds (x in [37..83], y in [42..45])
   const f7 = {
     id: 7,
-    area: 30 * 10,
+    area: 30 * 2,
     isLockOrTab: true,
     poly: [[45, -168], [75, -168], [75, -158], [45, -158]],
-    worldPoly: [[45, 43.5, 76], [75, 43.5, 76], [75, 43.5, 82], [45, 43.5, 82]],
-    worldNormal: [0, 1, 0],
+    worldPoly: [[45, 42.5, 79.75], [75, 42.5, 79.75], [75, 44.5, 79.75], [45, 44.5, 79.75]],
+    worldNormal: [0, 0, -1],
     holes: [],
     holeMeta: [],
   };
@@ -162,14 +167,14 @@ function makePermanentBoxFixture(mutator) {
   };
 
   // Compute immutable nominal panel roles ONCE in closed state (Defect 5)
-  fixes.computeNominalPanelRoles(rig, { skipUpdateFold: true });
+  fixes.computeNominalPanelRoles(rig, { skipUpdateFold: true, boardThickness: 0.5 });
 
   // Apply fixture-specific mutation AFTER nominal roles are frozen
   if (mutator) mutator(rig);
   return rig;
 }
 
-console.log('\n=== MidoSemsemCAD Engine & EVD Importer Audit Suite ===\n');
+console.log('\n=== MidoSemsemCAD Engine, Verifier & EVD Importer Audit Suite ===\n');
 
 // ---------------------------------------------------------------------------
 // 1. FOUR PERMANENT FIXTURES
@@ -195,6 +200,7 @@ test('Fixture 2: Open tongue / lock ear -> FAIL naming moved tongue face (f7)', 
     const tongue = r.faces.find((f) => f.id === 7);
     // Swing tongue out in front of box (z in [90, 102], y = 55) — misses slot on wall f2
     tongue.worldPoly = [[45, 55, 90], [75, 55, 90], [75, 55, 102], [45, 55, 102]];
+    tongue.worldNormal = [0, 1, 0];
   });
   const res = fixes.verifyClosure3D(rig, { boardThickness: 0.5 });
   assert.equal(res.passed, false, 'Expected FAIL for open tongue');
@@ -215,6 +221,7 @@ test('Fixture 3: Open lid -> FAIL naming moved lid (f5) & tuck (f6), roles stay 
     tuck.worldPoly = tuck.worldPoly.map((p) => rotXAround(p, 60, 0, -45));
     tuck.worldNormal = [0, Math.sin(Math.PI / 4), -Math.cos(Math.PI / 4)];
     ear.worldPoly = ear.worldPoly.map((p) => rotXAround(p, 60, 0, -45));
+    ear.worldNormal = [0, Math.sin(Math.PI / 4), -Math.cos(Math.PI / 4)];
   });
   // Defect 5 invariant: opening the lid MUST NOT change stored nominal roles!
   assert.equal(fixes.getPanelRole(rig, 5), 'lid');
@@ -252,7 +259,7 @@ test('Fixture 4: Displaced wall -> FAIL naming displaced wall face (f2)', () => 
 // ---------------------------------------------------------------------------
 // 2. DEFECTS 1–7 TARGETED UNIT TESTS
 // ---------------------------------------------------------------------------
-test('Defect 1A: EVD single-record contour parser recovers 46.0 x 3.0 mm lock slot', () => {
+test('Defect 1A + Section 3.1/3.2: EVD contour parser recovers 46.0 x 3.0 mm as slit with all 4 bounds (x0,y0,x1,y1) & area', () => {
   // Construct a binary EVD payload with 4 (x, y, 0) float64 vertices in inches for a 46 x 3 mm slot
   const ptsMM = [[10, 20], [56, 20], [56, 23], [10, 23], [10, 20]];
   const buf = new Uint8Array(ptsMM.length * 24);
@@ -264,13 +271,19 @@ test('Defect 1A: EVD single-record contour parser recovers 46.0 x 3.0 mm lock sl
   });
   const rec = fixes.extractEvdContourRecord(buf, 0, buf.length, 'Cutting', 'Slot1', 'cut', INCH);
   assert.ok(rec, 'Expected contour record to be parsed');
-  assert.equal(rec.kind, 'lock-slot');
+  assert.equal(rec.openingType, 'slit', '46 x 3 mm (< 6 mm width) must be classified as slit, never hole');
+  assert.equal(rec.kind, 'slit');
+  assert.ok(Math.abs(rec.x0 - 10) < 0.01);
+  assert.ok(Math.abs(rec.y0 - 20) < 0.01);
+  assert.ok(Math.abs(rec.x1 - 56) < 0.01);
+  assert.ok(Math.abs(rec.y1 - 23) < 0.01);
   assert.ok(Math.abs(rec.bounds.width - 46.0) < 0.01);
   assert.ok(Math.abs(rec.bounds.height - 3.0) < 0.01);
+  assert.ok(Math.abs(rec.area - 138.0) < 0.1);
   assert.equal(rec.segments.length, 4);
 });
 
-test('Defect 1B: Four 46.0 x 3.0 mm internal slots attach to panels with persistent IDs', () => {
+test('Defect 1B + Section 3.1/3.2: Four 46.0 x 3.0 mm slots attach as slits with (x0,y0,x1,y1) & area; 10x10 mm attaches as hole', () => {
   const faces = [
     { id: 0, poly: [[0, 0], [200, 0], [200, 120], [0, 120]], area: 24000, minX: 0, maxX: 200, minY: 0, maxY: 120, cx: 100, cy: 60, holes: [] },
   ];
@@ -279,6 +292,7 @@ test('Defect 1B: Four 46.0 x 3.0 mm internal slots attach to panels with persist
     [[144, 10], [190, 10], [190, 13], [144, 13]],
     [[10, 107], [56, 107], [56, 110], [10, 110]],
     [[144, 107], [190, 107], [190, 110], [144, 110]],
+    [[95, 55], [105, 55], [105, 65], [95, 65]], // 10 x 10 mm genuine hole (>= 6 mm both directions)
   ];
   const rawCutSegs = [];
   for (const s of slots) {
@@ -288,20 +302,25 @@ test('Defect 1B: Four 46.0 x 3.0 mm internal slots attach to panels with persist
     }
   }
   const holeMeta = fixes.attachInternalHolesToFaces(faces, rawCutSegs, [], 0.5);
-  assert.equal(holeMeta.length, 4);
-  assert.equal(faces[0].holes.length, 4);
-  assert.equal(faces[0].holeMeta.length, 4);
-  for (const h of faces[0].holeMeta) {
-    assert.equal(h.kind, 'lock-slot');
+  assert.equal(holeMeta.length, 5);
+  assert.equal(faces[0].holes.length, 5);
+  assert.equal(faces[0].holeMeta.length, 5);
+  const slits = faces[0].holeMeta.filter((h) => h.openingType === 'slit');
+  const holes = faces[0].holeMeta.filter((h) => h.openingType === 'hole');
+  assert.equal(slits.length, 4);
+  assert.equal(holes.length, 1);
+  for (const h of slits) {
     assert.equal(h.panelId, 0);
-    assert.ok(Math.abs(h.bounds.width - 46) < 0.01);
-    assert.ok(Math.abs(h.bounds.height - 3) < 0.01);
+    assert.ok(Number.isFinite(h.x0) && Number.isFinite(h.y0) && Number.isFinite(h.x1) && Number.isFinite(h.y1));
+    assert.ok(Math.abs((h.x1 - h.x0) - 46) < 0.01);
+    assert.ok(Math.abs((h.y1 - h.y0) - 3) < 0.01);
     assert.match(h.id, /^hole_f0_\d+$/);
   }
+  assert.ok(Math.abs(holes[0].x0 - 95) < 0.01 && Math.abs(holes[0].x1 - 105) < 0.01);
+  assert.ok(Math.abs(holes[0].y0 - 55) < 0.01 && Math.abs(holes[0].y1 - 65) < 0.01);
 });
 
 test('Defect 2: Single-piece blank bridges orphan touching face & flags detached bodies as hard error', () => {
-  // Part A: Bridging a face whose shared edge is < 66% of its longest edge
   const fA = { id: 0, poly: [[0, 0], [100, 0], [100, 80], [0, 80]], area: 8000, minX: 0, maxX: 100, minY: 0, maxY: 80, cx: 50, cy: 40 };
   const fB = { id: 1, poly: [[100, 0], [150, 0], [150, 80], [100, 80]], area: 4000, minX: 100, maxX: 150, minY: 0, maxY: 80, cx: 125, cy: 40 };
   const fC = { id: 2, poly: [[150, 10], [170, 10], [170, 30], [150, 30]], area: 400, minX: 150, maxX: 170, minY: 10, maxY: 30, cx: 160, cy: 20 };
@@ -311,7 +330,6 @@ test('Defect 2: Single-piece blank bridges orphan touching face & flags detached
   assert.equal(br.bridged.length, 1);
   assert.equal(foldLinks.length, 2);
 
-  // Part B: Detached floating faces (f21, f22) produce a hard error naming both faces
   const detachedRig = {
     boxType: 'fries-packet',
     faces: [{ id: 0, area: 5000 }, { id: 1, area: 3000 }, { id: 21, area: 200 }, { id: 22, area: 200 }],
@@ -339,7 +357,6 @@ test('Defect 3: Touching floor faces without a crease link are recorded in faceA
 });
 
 test('Defect 4: Rounded-corner closed outline (with 4 corner arcs + small fillet) reads as 1 component with 0 free ends', () => {
-  // 100 x 60 mm rectangle with 4 rounded corners (R=8 mm) + tiny R=0.35 mm micro-fillet
   const R = 8;
   const segs = [];
   let id = 0;
@@ -378,7 +395,6 @@ test('Defect 4: Rounded-corner closed outline (with 4 corner arcs + small fillet
 test('Defect 7: Tuck flap sitting outside its paired wall fails naming the tuck-flap face', () => {
   const rig = makePermanentBoxFixture((r) => {
     const tuck = r.faces.find((f) => f.id === 6);
-    // Place tuck flap OUTSIDE front wall (z = 83 instead of 78.5 inside)
     tuck.worldPoly = [[10, 60, 83], [110, 60, 83], [110, 42, 83], [10, 42, 83]];
   });
   const res = fixes.verifyClosure3D(rig, { boardThickness: 0.5 });
@@ -389,5 +405,220 @@ test('Defect 7: Tuck flap sitting outside its paired wall fails naming the tuck-
   assert.equal(tuckErr.pairedWallId, 2);
 });
 
+// ---------------------------------------------------------------------------
+// 3. 2026-12-26 SPECIFICATION SECTIONS 1–5 UNIT TESTS
+// ---------------------------------------------------------------------------
+test('Section 1 & 4.5: Sourced vs Reading basis separation, green badge with reading notes, N/A excluded from denominator', () => {
+  const checks = [
+    { id: 'closed-loop', basis: 'sourced', status: 'pass' },
+    { id: 'outline-connectivity', basis: 'sourced', status: 'pass' },
+    { id: 'crease-association', basis: 'sourced', status: 'not-applicable' },
+    { id: 'no-overlaps', basis: 'sourced', status: 'pass' },
+    { id: 'crease-relief-reading', basis: 'reading', status: 'info' },
+    { id: 'cut-crosses-crease-reading', basis: 'reading', status: 'info' },
+  ];
+  const issues = [
+    { checkId: 'crease-relief-reading', basis: 'reading', severity: 'info', detail: 'CREASE_RELIEF_TOL 3.2 mm note' },
+    { checkId: 'cut-crosses-crease-reading', basis: 'reading', severity: 'info', detail: 'cut crosses crease - the die maker breaks the path at the crossing.' },
+  ];
+  const summary = fixes.summarizeCheckOutcomes(checks, issues);
+  assert.equal(summary.overallStatus, 'pass');
+  assert.equal(summary.badgeGreen, true, 'Badge must stay green when 0 sourced findings exist even with reading notes');
+  assert.equal(summary.sourcedFindingCount, 0);
+  assert.equal(summary.applicableDenominator, 3, 'N/A sourced check must be excluded from denominator');
+  assert.equal(summary.passedCount, 3);
+  assert.equal(summary.notApplicableCount, 1);
+  assert.equal(summary.readingNotesCount, 2);
+});
+
+test('Section 2.2: Parallel double creases (DC = 0.5 mm / 1.5 mm) are parallel, NOT collinear; duplicate style rules', () => {
+  // Parallel double creases separated by DC = 0.5 mm (duplex) and 1.5 mm (corrugated)
+  const c1 = { type: 'crease', layer: 'Creasing', p1: { x: 0, y: 10 }, p2: { x: 100, y: 10 } };
+  const c2_05 = { type: 'crease', layer: 'Creasing', p1: { x: 0, y: 10.5 }, p2: { x: 100, y: 10.5 } };
+  const c2_15 = { type: 'crease', layer: 'Creasing', p1: { x: 0, y: 11.5 }, p2: { x: 100, y: 11.5 } };
+  assert.equal(fixes.strictSegmentsCollinearOverlap(c1, c2_05).kind, 'none', 'DC=0.5 mm parallel crease must NOT be collinear');
+  assert.equal(fixes.strictSegmentsCollinearOverlap(c1, c2_15).kind, 'none', 'DC=1.5 mm parallel crease must NOT be collinear');
+
+  // Collinear overlapping lines: same style -> reading info; differing style -> sourced fail
+  const cDupSame = { type: 'crease', layer: 'Creasing', p1: { x: 20, y: 10 }, p2: { x: 80, y: 10 } };
+  const ovSame = fixes.strictSegmentsCollinearOverlap(c1, cDupSame);
+  assert.equal(ovSame.kind, 'overlap');
+  const clsSame = fixes.classifyDuplicateCollinear(c1, cDupSame, ovSame);
+  assert.equal(clsSame.basis, 'reading');
+  assert.equal(clsSame.severity, 'info');
+
+  const cutCollinear = { type: 'cut', layer: 'Cutting', p1: { x: 20, y: 10 }, p2: { x: 80, y: 10 } };
+  const ovDiff = fixes.strictSegmentsCollinearOverlap(c1, cutCollinear);
+  assert.equal(ovDiff.kind, 'overlap');
+  const clsDiff = fixes.classifyDuplicateCollinear(c1, cutCollinear, ovDiff);
+  assert.equal(clsDiff.basis, 'sourced');
+  assert.equal(clsDiff.severity, 'fail');
+});
+
+test('Section 3.2 & 3.3: Opening classification (1mm/3mm = slit, >=6x6 = hole) & strict geometric ear-to-opening pairing', () => {
+  assert.equal(fixes.classifyOpeningType({ width: 1, height: 20 }), 'slit', '1 mm wide cut must be slit, never hole');
+  assert.equal(fixes.classifyOpeningType({ width: 46, height: 3 }), 'slit', '46 x 3 mm slot must be slit, never hole');
+  assert.equal(fixes.classifyOpeningType({ width: 5.9, height: 12 }), 'slit', '< 6 mm in either direction is slit');
+  assert.equal(fixes.classifyOpeningType({ width: 6, height: 6 }), 'hole', '6 x 6 mm is hole');
+  assert.equal(fixes.classifyOpeningType({ width: 18, height: 12 }), 'hole', '18 x 12 mm is hole');
+
+  const wall = {
+    faceId: 2,
+    center: [60, 30, 80],
+    normal: [0, 0, -1],
+  };
+  const opening = {
+    id: 'hole_f2_0',
+    panelId: 2,
+    openingType: 'slit',
+    x0: 37, y0: 42, x1: 83, y1: 45,
+    worldPoly: [[37, 42, 80], [83, 42, 80], [83, 45, 80], [37, 45, 80]],
+    center: [60, 43.5, 80],
+  };
+
+  // Valid: parallel within d=0.5 mm (z=79.75) and inside (37..83, 42..45)
+  const earValid = {
+    center: [60, 43.5, 79.75],
+    normal: [0, 0, -1],
+    worldPts: [[45, 42.5, 79.75], [75, 42.5, 79.75], [75, 44.5, 79.75], [45, 44.5, 79.75]],
+  };
+  assert.equal(fixes.pairEarToOpeningGeometric(earValid, opening, wall, 0.5).paired, true);
+
+  // Reject 1: Perpendicular ear even if centered right on the opening
+  const earPerp = {
+    center: [60, 43.5, 80],
+    normal: [0, 1, 0],
+    worldPts: [[45, 43.5, 78], [75, 43.5, 78], [75, 43.5, 82], [45, 43.5, 82]],
+  };
+  const rPerp = fixes.pairEarToOpeningGeometric(earPerp, opening, wall, 0.5);
+  assert.equal(rPerp.paired, false);
+  assert.match(rPerp.reason, /not parallel/i);
+
+  // Reject 2: Parallel ear offset > d (1.2 mm > 0.5 mm)
+  const earFarPlane = {
+    center: [60, 43.5, 78.8],
+    normal: [0, 0, -1],
+    worldPts: [[45, 42.5, 78.8], [75, 42.5, 78.8], [75, 44.5, 78.8], [45, 44.5, 78.8]],
+  };
+  const rFar = fixes.pairEarToOpeningGeometric(earFarPlane, opening, wall, 0.5);
+  assert.equal(rFar.paired, false);
+  assert.match(rFar.reason, /exceeds board thickness/i);
+
+  // Reject 3: Parallel within d, but outside (x0..x1, y0..y1) — NEVER pair by proximity or order!
+  const earOutOfBounds = {
+    center: [100, 43.5, 79.8],
+    normal: [0, 0, -1],
+    worldPts: [[90, 42.5, 79.8], [110, 42.5, 79.8], [110, 44.5, 79.8], [90, 44.5, 79.8]],
+  };
+  const rOut = fixes.pairEarToOpeningGeometric(earOutOfBounds, opening, wall, 0.5);
+  assert.equal(rOut.paired, false);
+  assert.match(rOut.reason, /outside opening bounds/i);
+});
+
+test('Section 4: Footprint comparison — box piece decides, excludes floor-less accessories, never picks largest, supports NOT APPLICABLE', () => {
+  const declared = { A: 120, B: 80, H: 60 };
+
+  // Large floor-less divider/reinforcement (200 x 150 x 60) + actual box piece (120 x 80 x 60)
+  const giantDivider = {
+    id: 'divider_large',
+    envelope: { L: 200, W: 150, H: 60 },
+    panels: [
+      { role: 'wall', height: 60 },
+      { role: 'wall', height: 60 },
+    ],
+  };
+  const realBox = {
+    id: 'box_main',
+    envelope: { L: 120, W: 80, H: 60 },
+    panels: [
+      { role: 'floor' },
+      { role: 'wall', height: 60 },
+    ],
+  };
+  assert.equal(fixes.isBoxPiece(giantDivider, 60, 0.5), false, 'Floor-less accessory must not be a box piece');
+  assert.equal(fixes.isBoxPiece(realBox, 60, 0.5), true);
+
+  const cmp1 = fixes.compareFootprintByBoxPieces([giantDivider, realBox], declared, { boardThickness: 0.5 });
+  assert.equal(cmp1.status, 'pass');
+  assert.equal(cmp1.judgedBy, 'single-box-piece');
+  assert.equal(cmp1.judgePieceId, 'box_main');
+  assert.deepEqual(cmp1.excludedAccessoryIds, ['divider_large']);
+
+  // Two box pieces where no single piece carries A=120 -> assembled envelope of box pieces decides
+  const leftHalf = {
+    id: 'half_L',
+    bmin: [0, 0, 0], bmax: [60, 60, 80],
+    panels: [{ role: 'floor' }, { role: 'wall', height: 60 }],
+  };
+  const rightHalf = {
+    id: 'half_R',
+    bmin: [60, 0, 0], bmax: [120, 60, 80],
+    panels: [{ role: 'floor' }, { role: 'wall', height: 60 }],
+  };
+  const cmp2 = fixes.compareFootprintByBoxPieces([giantDivider, leftHalf, rightHalf], declared, { boardThickness: 0.5 });
+  assert.equal(cmp2.status, 'pass');
+  assert.equal(cmp2.judgedBy, 'assembled-box-pieces');
+  assert.deepEqual(cmp2.boxPieceIds, ['half_L', 'half_R']);
+  assert.deepEqual(cmp2.excludedAccessoryIds, ['divider_large']);
+
+  // Only floor-less accessories -> NOT APPLICABLE (not pass!)
+  const cmpNA = fixes.compareFootprintByBoxPieces([giantDivider], declared, { boardThickness: 0.5 });
+  assert.equal(cmpNA.status, 'not-applicable');
+  assert.equal(cmpNA.label, 'NOT APPLICABLE');
+});
+
+test('Section 5: Frame selection — strict -> loose -> board-grid (k*d within 0.02 mm) fallback + full verdict change report', () => {
+  const strictFn = (panels, H) => panels.find((p) => Math.abs(p.height - H) <= 0.05) || null;
+  const looseFn = (panels, H) => panels.find((p) => Math.abs(p.height - H) <= 0.3) || null;
+
+  // Case A: File with existing strict frame NEVER triggers board-grid fallback
+  const strictPanels = [{ id: 'p_exact', height: 60.0 }, { id: 'p_grid', height: 59.0 }];
+  const selA = fixes.selectFrameWithBoardGridFallback(strictPanels, 60, 0.5, strictFn, looseFn);
+  assert.equal(selA.method, 'strict');
+  assert.equal(selA.fallbackUsed, false);
+  assert.equal(selA.frame.id, 'p_exact');
+
+  // Case B: Strict & loose both fail, panel is shorter by exactly k=2 * d (1.0 mm, d=0.5 mm -> 59.01 mm, residual 0.01 <= 0.02 mm)
+  const gridPanels = [{ id: 'p_off', height: 58.3 }, { id: 'p_grid_2d', height: 59.01 }];
+  const selB = fixes.selectFrameWithBoardGridFallback(gridPanels, 60, 0.5, strictFn, looseFn);
+  assert.equal(selB.method, 'board-grid');
+  assert.equal(selB.fallbackUsed, true);
+  assert.equal(selB.frame.id, 'p_grid_2d');
+  assert.equal(selB.k, 2);
+  assert.ok(selB.residualMM <= 0.02);
+
+  // Case C: Panel shorter by non-multiple (59.25 mm for d=0.5 mm, residual 0.25 > 0.02 mm) is rejected
+  const badPanels = [{ id: 'p_bad', height: 59.25 }];
+  const selC = fixes.selectFrameWithBoardGridFallback(badPanels, 60, 0.5, strictFn, looseFn);
+  assert.equal(selC.method, 'none');
+  assert.equal(selC.frame, null);
+
+  // Case D: evaluateWithBoardGridFallback re-measures every check and reports changed verdicts by check name
+  const evalReport = fixes.evaluateWithBoardGridFallback(
+    {
+      fileName: 'CorrugatedTray-2d.evd',
+      panels: [{ id: 'wall_grid', height: 57.0 }], // H=60, d=1.5 -> k=2*d=3.0 mm exact
+      declaredH: 60,
+      boardThickness: 1.5,
+      strictSearchFn: strictFn,
+      looseSearchFn: looseFn,
+    },
+    (spec, frame) => ({
+      frameFound: frame ? 'pass' : 'fail',
+      footprint: frame ? 'pass' : 'not-applicable',
+      closure3D: frame ? 'pass' : 'fail',
+      closedLoop: 'pass', // unchanged
+    })
+  );
+  assert.equal(evalReport.frameSelection.method, 'board-grid');
+  assert.equal(evalReport.frameSelection.k, 2);
+  assert.equal(evalReport.verdictChanges.length, 3);
+  assert.deepEqual(
+    evalReport.verdictChanges.map((c) => c.checkName).sort(),
+    ['closure3D', 'footprint', 'frameFound']
+  );
+});
+
 console.log(`\nSummary: ${passed} tests passed.`);
 if (process.exitCode) process.exit(process.exitCode);
+
