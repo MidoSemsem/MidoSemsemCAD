@@ -2313,8 +2313,479 @@
     };
   }
 
+  // ---------------------------------------------------------------------------
+  // NESTING OPTIMIZATION & WORK ORDER #2 (0 mm OR 3 mm / 5 mm, NEVER IN BETWEEN)
+  // Pure geometry & board thickness — never reads or branches on boxType!
+  // ---------------------------------------------------------------------------
+  function minStrippingGapMM(boardThickness) {
+    return (Number(boardThickness) || 0.5) >= 1.5 ? 5.0 : 3.0;
+  }
+
+  /**
+   * Enforces Work Order #2 strictly from board thickness & gutter mode (never boxType):
+   *   - common-knife -> 0 mm (unless registration offset forces >= minSep)
+   *   - auto-stripping -> 3.0 mm (paper/carton, d < 1.5) or 5.0 mm (corrugated, d >= 1.5)
+   *   - custom -> 0 mm if <= 0.05 mm, else >= minSep (never inside the forbidden (0, minSep) band)
+   */
+  function enforceKnifeGapRule(boardThickness, gutterMode, customGutter, regOffsetMM = 0) {
+    const minSep = minStrippingGapMM(boardThickness);
+    const reg = Math.max(0, Number(regOffsetMM) || 0);
+    let base = 0;
+    if (gutterMode === 'common-knife') {
+      base = 0;
+    } else if (gutterMode === 'custom') {
+      const c = Math.max(0, Number(customGutter) || 0);
+      base = c <= 0.05 ? 0 : Math.max(minSep, c);
+    } else {
+      base = minSep;
+    }
+    const total = base + reg;
+    if (total <= 0.05) return 0;
+    return total < minSep ? minSep : total;
+  }
+
+  /**
+   * Binary-searches the tightest polygon-legal pitch between two placed blanks
+   * honoring both exact polygon non-overlap AND the Work Order #2 forbidden-band
+   * rule (0 mm or >= minSep, never in between).
+   */
+  function binarySearchTightPitch(pA, makeB, low, high, checkPairOverlap, checkBand, requireNoContact, maxIter = 6) {
+    if (!(high > low + 1.0)) return high;
+    const isLegal = (step) => {
+      const pB = makeB(step);
+      if (checkPairOverlap(pA, pB)) return false;
+      const bandState = checkBand([pA, pB]);
+      if (bandState === 'band') return false;
+      if (requireNoContact && bandState === 'contact0') return false;
+      return true;
+    };
+    // Fast early-out: if pulling 2.0 mm tighter than bounding-box pitch is already illegal,
+    // no useful interlock exists for this (orientation, stagger) pair.
+    const probe = Math.max(low, high - 2.0);
+    if (!isLegal(probe)) return high;
+    let lo = low;
+    let hi = probe;
+    for (let iter = 0; iter < maxIter; iter++) {
+      if (hi - lo <= 1.0) break;
+      const mid = (lo + hi) * 0.5;
+      if (isLegal(mid)) hi = mid;
+      else lo = mid;
+    }
+    return Math.ceil(hi);
+  }
+
+  const _interlockPitchCache = new WeakMap();
+
+  /**
+   * Pure-geometry nesting optimizer invoked inside S7() before full-sheet polygon
+   * verification W7(de). Generates:
+   *   1. Binary-search polygon-tightened 180° interlocks across all 4 axes
+   *      (0°/180° H & V, plus 90°/270° H & V) — cached per blank+gap across all sheets!
+   *   2. All 4 mixed 0°+90° / 90°+0° guillotine strip layouts (right & top splits).
+   *   3. Hybrid interlocked-primary + rotated-90°-remainder strip layouts.
+   */
+  function generateOptimizedNestCandidates(ctx) {
+    const {
+      A, j, D, O, y, S, H, d, o, cutSegCount,
+      allowRotation90, allowInterlock180, mode, forcedGrid,
+      checkFits, checkPairOverlap, checkBand, buildGrid, round2, computeOverhang,
+    } = ctx;
+
+    const out = [];
+    if (forcedGrid) return out;
+    const minSep = minStrippingGapMM(d);
+    const gap = H <= 0.05 ? 0 : Math.max(minSep, H);
+    const requireNoContact = gap > 0.05;
+    const isAuto = mode === 'auto';
+    const isMixedMode = mode === 'mixed-combo';
+    if (!isAuto && !isMixedMode && mode !== 'regular' && mode !== 'standard') return out;
+
+    const evalCount = (span, piece, s1, s2) => {
+      if (span + 1e-6 < piece || s1 <= 0.5 || s2 <= 0.5) return { count: 0, usedSpan: 0 };
+      let n = 1;
+      let used = piece;
+      while (n < 60) {
+        const nextStep = n % 2 === 1 ? s1 : s2;
+        if (used + nextStep > span + 0.1) break;
+        used += nextStep;
+        n++;
+      }
+      return { count: n, usedSpan: round2(used) };
+    };
+
+    const bestInterlocks = [];
+    const segs = Number(cutSegCount) || 0;
+    const bsMaxIter = segs > 120 ? 5 : 6;
+    const staggers = segs > 100 ? [0, 0.5] : [0, 0.25, -0.25, 0.5];
+
+    // 1. Binary-search exact polygon pitch refinement for 180° interlocks (0°/180° AND 90°/270°)
+    // Cached per blank object `o` + gap so all 20 press sheets reuse the exact pitch in O(1)!
+    if (allowInterlock180 && checkPairOverlap && checkBand && (isAuto || mode === 'regular' || mode === 'standard')) {
+      const orientations = [
+        { strat: 'interlock-180-h', rot90: false, axis: 'h', pw: A, ph: j, rotA: 0, rotB: 180 },
+        { strat: 'interlock-180-v', rot90: false, axis: 'v', pw: A, ph: j, rotA: 0, rotB: 180 },
+      ];
+      if (allowRotation90) {
+        orientations.push(
+          { strat: 'interlock-180-h-90', rot90: true, axis: 'h', pw: j, ph: A, rotA: 90, rotB: 270 },
+          { strat: 'interlock-180-v-90', rot90: true, axis: 'v', pw: j, ph: A, rotA: 90, rotB: 270 }
+        );
+      }
+
+      let blankMap = o && typeof o === 'object' ? _interlockPitchCache.get(o) : null;
+      if (o && typeof o === 'object' && !blankMap) {
+        blankMap = new Map();
+        _interlockPitchCache.set(o, blankMap);
+      }
+
+      for (const ori of orientations) {
+        const { strat, rot90, axis, pw, ph, rotA, rotB } = ori;
+        let bestForOri = null;
+        for (const sf of staggers) {
+          const stag = round2(sf * (axis === 'h' ? ph : pw));
+          const absStag = Math.abs(stag);
+          const availX = axis === 'v' ? D - absStag : D;
+          const availY = axis === 'h' ? O - absStag : O;
+          if (availX + 1e-6 < pw || availY + 1e-6 < ph) continue;
+
+          const pKey = `${strat}|${gap.toFixed(2)}|${minSep}|${sf}`;
+          let cached = blankMap ? blankMap.get(pKey) : null;
+          if (!cached) {
+            if (axis === 'h') {
+              const pA = { index: 0, col: 0, row: 0, x: 0, y: 0, rotationDeg: rotA, width: pw, height: ph };
+              const s1 = binarySearchTightPitch(
+                pA,
+                (step) => ({ index: 1, col: 1, row: 0, x: step, y: stag, rotationDeg: rotB, width: pw, height: ph }),
+                pw * 0.3,
+                pw + gap,
+                checkPairOverlap,
+                checkBand,
+                requireNoContact,
+                bsMaxIter
+              );
+              let s2 = pw + gap;
+              if (s1 < pw + gap - 1.5) {
+                const pB = { index: 1, col: 1, row: 0, x: s1, y: stag, rotationDeg: rotB, width: pw, height: ph };
+                s2 = binarySearchTightPitch(
+                  pB,
+                  (step) => ({ index: 2, col: 2, row: 0, x: s1 + step, y: 0, rotationDeg: rotA, width: pw, height: ph }),
+                  pw * 0.3,
+                  pw + gap,
+                  checkPairOverlap,
+                  checkBand,
+                  requireNoContact,
+                  bsMaxIter
+                );
+              }
+              cached = { s1, s2, sy1: ph + gap, sy2: ph + gap };
+            } else {
+              const pA = { index: 0, col: 0, row: 0, x: 0, y: 0, rotationDeg: rotA, width: pw, height: ph };
+              const s1 = binarySearchTightPitch(
+                pA,
+                (step) => ({ index: 1, col: 0, row: 1, x: stag, y: step, rotationDeg: rotB, width: pw, height: ph }),
+                ph * 0.3,
+                ph + gap,
+                checkPairOverlap,
+                checkBand,
+                requireNoContact,
+                bsMaxIter
+              );
+              let s2 = ph + gap;
+              if (s1 < ph + gap - 1.5) {
+                const pB = { index: 1, col: 0, row: 1, x: stag, y: s1, rotationDeg: rotB, width: pw, height: ph };
+                s2 = binarySearchTightPitch(
+                  pB,
+                  (step) => ({ index: 2, col: 0, row: 2, x: 0, y: s1 + step, rotationDeg: rotA, width: pw, height: ph }),
+                  ph * 0.3,
+                  ph + gap,
+                  checkPairOverlap,
+                  checkBand,
+                  requireNoContact,
+                  bsMaxIter
+                );
+              }
+              cached = { s1: pw + gap, s2: pw + gap, sy1: s1, sy2: s2 };
+            }
+            if (blankMap) blankMap.set(pKey, cached);
+          }
+
+          const { s1, s2, sy1, sy2 } = cached;
+          const cx = evalCount(availX, pw, s1, s2);
+          const cy = evalCount(availY, ph, sy1, sy2);
+          const totalUp = cx.count * cy.count;
+          const minAxisOk = axis === 'h' ? cx.count >= 2 : cy.count >= 2;
+          if (minAxisOk && totalUp >= 2) {
+            const blockW = axis === 'v' ? round2(cx.usedSpan + (cy.count >= 2 ? absStag : 0)) : cx.usedSpan;
+            const blockH = axis === 'h' ? round2(cy.usedSpan + (cx.count >= 2 ? absStag : 0)) : cy.usedSpan;
+            if (blockW <= D + 0.1 && blockH <= O + 0.1 && checkFits(blockW, blockH, totalUp)) {
+              const cand = { strat, rot90, axis, stag, pw, ph, s1, s2, sy1, sy2, cols: cx.count, rows: cy.count, totalUp, blockW, blockH };
+              if (!bestForOri || cand.totalUp > bestForOri.totalUp || (cand.totalUp === bestForOri.totalUp && cand.blockW * cand.blockH < bestForOri.blockW * bestForOri.blockH)) {
+                bestForOri = cand;
+              }
+            }
+          }
+        }
+        if (bestForOri) {
+          bestInterlocks.push(bestForOri);
+          const ox = y + (D - bestForOri.blockW) * 0.5;
+          const oy = S + (O - bestForOri.blockH) * 0.5;
+          const placements = buildGrid(
+            bestForOri.cols, bestForOri.rows, bestForOri.rot90, bestForOri.axis, false,
+            bestForOri.stag, bestForOri.pw, bestForOri.ph,
+            bestForOri.s1, bestForOri.s2, bestForOri.sy1, bestForOri.sy2, ox, oy, false, false
+          );
+          out.push({
+            strategy: bestForOri.strat,
+            modeTag: 'auto',
+            cols: bestForOri.cols,
+            rows: bestForOri.rows,
+            totalUp: bestForOri.totalUp,
+            interlock180: true,
+            rotated90: bestForOri.rot90,
+            interlockAxis: bestForOri.axis,
+            startFlipped: false,
+            staggerMM: bestForOri.stag,
+            pieceW: bestForOri.pw,
+            pieceH: bestForOri.ph,
+            stepX1: bestForOri.s1,
+            stepX2: bestForOri.s2,
+            stepY1: bestForOri.sy1,
+            stepY2: bestForOri.sy2,
+            blockW: bestForOri.blockW,
+            blockH: bestForOri.blockH,
+            interlockSavedMM: round2(
+              bestForOri.axis === 'h'
+                ? Math.max(0, bestForOri.cols * bestForOri.pw + (bestForOri.cols - 1) * gap - bestForOri.blockW)
+                : Math.max(0, bestForOri.rows * bestForOri.ph + (bestForOri.rows - 1) * gap - bestForOri.blockH)
+            ),
+            originFlapOverhangMM: computeOverhang(bestForOri.rot90 ? 90 : 0, false),
+            isTightFit: gap <= 0.1,
+            placements,
+          });
+        }
+      }
+    }
+
+    // 2. All 4 Mixed 0° + 90° and 90° + 0° Guillotine Strip Layouts (Right & Top splits)
+    if (allowRotation90 && (isAuto || isMixedMode)) {
+      const pushMixedGrid = (pRot, sRot, pw1, ph1, pw2, ph2, c1, r1, c2, r2, side) => {
+        if (c1 <= 0 || r1 <= 0 || c2 <= 0 || r2 <= 0) return;
+        const w1 = c1 * pw1 + (c1 - 1) * gap;
+        const h1 = r1 * ph1 + (r1 - 1) * gap;
+        const w2 = c2 * pw2 + (c2 - 1) * gap;
+        const h2 = r2 * ph2 + (r2 - 1) * gap;
+        const bw = side === 'right' ? w1 + gap + w2 : Math.max(w1, w2);
+        const bh = side === 'right' ? Math.max(h1, h2) : h1 + gap + h2;
+        const up = c1 * r1 + c2 * r2;
+        if (bw > D + 0.1 || bh > O + 0.1 || !checkFits(bw, bh, up)) return;
+        const ox = y + (D - bw) * 0.5;
+        const oy = S + (O - bh) * 0.5;
+        const placements = [];
+        let idx = 0;
+        for (let r = 0; r < r1; r++) {
+          for (let c = 0; c < c1; c++) {
+            placements.push({
+              index: idx++, col: c, row: r,
+              x: round2(ox + c * (pw1 + gap)), y: round2(oy + r * (ph1 + gap)),
+              rotationDeg: pRot, width: pw1, height: ph1,
+            });
+          }
+        }
+        const sx = side === 'right' ? ox + w1 + gap : ox;
+        const sy = side === 'right' ? oy : oy + h1 + gap;
+        for (let r = 0; r < r2; r++) {
+          for (let c = 0; c < c2; c++) {
+            placements.push({
+              index: idx++, col: side === 'right' ? c1 + c : c, row: side === 'right' ? r : r1 + r,
+              x: round2(sx + c * (pw2 + gap)), y: round2(sy + r * (ph2 + gap)),
+              rotationDeg: sRot, width: pw2, height: ph2,
+            });
+          }
+        }
+        out.push({
+          strategy: 'mixed-0-90',
+          modeTag: isMixedMode ? 'mixed-combo' : 'auto',
+          cols: side === 'right' ? c1 + c2 : Math.max(c1, c2),
+          rows: side === 'right' ? Math.max(r1, r2) : r1 + r2,
+          totalUp: up,
+          interlock180: false,
+          rotated90: true,
+          interlockAxis: 'none',
+          startFlipped: false,
+          staggerMM: 0,
+          pieceW: pw1,
+          pieceH: ph1,
+          stepX1: pw1 + gap,
+          stepX2: pw1 + gap,
+          stepY1: ph1 + gap,
+          stepY2: ph1 + gap,
+          blockW: round2(bw),
+          blockH: round2(bh),
+          interlockSavedMM: 0,
+          originFlapOverhangMM: computeOverhang(pRot, false),
+          isTightFit: gap <= 0.1,
+          placements,
+        });
+      };
+
+      const combos = [
+        [0, 90, A, j, j, A],
+        [90, 0, j, A, A, j],
+      ];
+      for (const [pRot, sRot, pw1, ph1, pw2, ph2] of combos) {
+        const maxC1 = Math.floor((D + gap + 0.05) / (pw1 + gap));
+        const maxR1 = Math.floor((O + gap + 0.05) / (ph1 + gap));
+        for (let c1 = 1; c1 <= maxC1; c1++) {
+          const remW = D - (c1 * pw1 + (c1 - 1) * gap) - gap;
+          if (remW < pw2 - 0.05) continue;
+          const c2 = Math.floor((remW + gap + 0.05) / (pw2 + gap));
+          const r2 = Math.floor((O + gap + 0.05) / (ph2 + gap));
+          if (c2 > 0 && r2 > 0 && maxR1 > 0) {
+            pushMixedGrid(pRot, sRot, pw1, ph1, pw2, ph2, c1, maxR1, c2, r2, 'right');
+          }
+        }
+        for (let r1 = 1; r1 <= maxR1; r1++) {
+          const remH = O - (r1 * ph1 + (r1 - 1) * gap) - gap;
+          if (remH < ph2 - 0.05) continue;
+          const r2 = Math.floor((remH + gap + 0.05) / (ph2 + gap));
+          const c2 = Math.floor((D + gap + 0.05) / (pw2 + gap));
+          if (c2 > 0 && r2 > 0 && maxC1 > 0) {
+            pushMixedGrid(pRot, sRot, pw1, ph1, pw2, ph2, maxC1, r1, c2, r2, 'top');
+          }
+        }
+      }
+    }
+
+    // 3. Hybrid Interlocked Primary Block + Rotated 90° Remainder Strip
+    if (allowRotation90 && allowInterlock180 && (isAuto || isMixedMode) && bestInterlocks.length > 0) {
+      for (const bi of bestInterlocks) {
+        const remRot = bi.rot90 ? 0 : 90;
+        const remW = bi.rot90 ? A : j;
+        const remH = bi.rot90 ? j : A;
+
+        for (let k = bi.cols; k >= Math.max(1, bi.cols - 2); k--) {
+          const bw1 = round2(bi.pw + Math.ceil((k - 1) / 2) * bi.s1 + Math.floor((k - 1) / 2) * bi.s2 + (bi.axis === 'v' && bi.rows >= 2 ? Math.abs(bi.stag) : 0));
+          const leftW = D - bw1 - gap;
+          if (leftW < remW - 0.05) continue;
+          const c2 = Math.floor((leftW + gap + 0.05) / (remW + gap));
+          const r2 = Math.floor((O + gap + 0.05) / (remH + gap));
+          if (c2 <= 0 || r2 <= 0) continue;
+          const up = k * bi.rows + c2 * r2;
+          if (up <= bi.totalUp) continue;
+          const bw2 = c2 * remW + (c2 - 1) * gap;
+          const bh2 = r2 * remH + (r2 - 1) * gap;
+          const bw = round2(bw1 + gap + bw2);
+          const bh = round2(Math.max(bi.blockH, bh2));
+          if (bw > D + 0.1 || bh > O + 0.1 || !checkFits(bw, bh, up)) continue;
+          const ox = y + (D - bw) * 0.5;
+          const oy = S + (O - bh) * 0.5;
+          const primary = buildGrid(
+            k, bi.rows, bi.rot90, bi.axis, false, bi.stag, bi.pw, bi.ph,
+            bi.s1, bi.s2, bi.sy1, bi.sy2, ox, oy, false, false
+          );
+          const placements = [...primary];
+          let idx = placements.length;
+          const sx = ox + bw1 + gap;
+          for (let r = 0; r < r2; r++) {
+            for (let c = 0; c < c2; c++) {
+              placements.push({
+                index: idx++, col: k + c, row: r,
+                x: round2(sx + c * (remW + gap)), y: round2(oy + r * (remH + gap)),
+                rotationDeg: remRot, width: remW, height: remH,
+              });
+            }
+          }
+          out.push({
+            strategy: 'interlock-mixed',
+            modeTag: isMixedMode ? 'mixed-combo' : 'auto',
+            cols: k + c2,
+            rows: Math.max(bi.rows, r2),
+            totalUp: up,
+            interlock180: true,
+            rotated90: true,
+            interlockAxis: bi.axis,
+            startFlipped: false,
+            staggerMM: bi.stag,
+            pieceW: bi.pw,
+            pieceH: bi.ph,
+            stepX1: bi.s1,
+            stepX2: bi.s2,
+            stepY1: bi.sy1,
+            stepY2: bi.sy2,
+            blockW: bw,
+            blockH: bh,
+            interlockSavedMM: 0,
+            originFlapOverhangMM: computeOverhang(bi.rot90 ? 90 : 0, false),
+            isTightFit: gap <= 0.1,
+            placements,
+          });
+        }
+
+        for (let k = bi.rows; k >= Math.max(1, bi.rows - 2); k--) {
+          const bh1 = round2(bi.ph + Math.ceil((k - 1) / 2) * bi.sy1 + Math.floor((k - 1) / 2) * bi.sy2 + (bi.axis === 'h' && bi.cols >= 2 ? Math.abs(bi.stag) : 0));
+          const leftH = O - bh1 - gap;
+          if (leftH < remH - 0.05) continue;
+          const c2 = Math.floor((D + gap + 0.05) / (remW + gap));
+          const r2 = Math.floor((leftH + gap + 0.05) / (remH + gap));
+          if (c2 <= 0 || r2 <= 0) continue;
+          const up = bi.cols * k + c2 * r2;
+          if (up <= bi.totalUp) continue;
+          const bw2 = c2 * remW + (c2 - 1) * gap;
+          const bh2 = r2 * remH + (r2 - 1) * gap;
+          const bw = round2(Math.max(bi.blockW, bw2));
+          const bh = round2(bh1 + gap + bh2);
+          if (bw > D + 0.1 || bh > O + 0.1 || !checkFits(bw, bh, up)) continue;
+          const ox = y + (D - bw) * 0.5;
+          const oy = S + (O - bh) * 0.5;
+          const primary = buildGrid(
+            bi.cols, k, bi.rot90, bi.axis, false, bi.stag, bi.pw, bi.ph,
+            bi.s1, bi.s2, bi.sy1, bi.sy2, ox, oy, false, false
+          );
+          const placements = [...primary];
+          let idx = placements.length;
+          const sy = oy + bh1 + gap;
+          for (let r = 0; r < r2; r++) {
+            for (let c = 0; c < c2; c++) {
+              placements.push({
+                index: idx++, col: c, row: k + r,
+                x: round2(ox + c * (remW + gap)), y: round2(sy + r * (remH + gap)),
+                rotationDeg: remRot, width: remW, height: remH,
+              });
+            }
+          }
+          out.push({
+            strategy: 'interlock-mixed',
+            modeTag: isMixedMode ? 'mixed-combo' : 'auto',
+            cols: Math.max(bi.cols, c2),
+            rows: k + r2,
+            totalUp: up,
+            interlock180: true,
+            rotated90: true,
+            interlockAxis: bi.axis,
+            startFlipped: false,
+            staggerMM: bi.stag,
+            pieceW: bi.pw,
+            pieceH: bi.ph,
+            stepX1: bi.s1,
+            stepX2: bi.s2,
+            stepY1: bi.sy1,
+            stepY2: bi.sy2,
+            blockW: bw,
+            blockH: bh,
+            interlockSavedMM: 0,
+            originFlapOverhangMM: computeOverhang(bi.rot90 ? 90 : 0, false),
+            isTightFit: gap <= 0.1,
+            placements,
+          });
+        }
+      }
+    }
+
+    return out;
+  }
+
   const api = {
-    version: '2026.12.26-engine-spec-v2',
+    version: '2026.12.26-engine-spec-v3',
     classifyOpeningType,
     classifyHoleKind,
     extractEvdContourRecord,
@@ -2342,6 +2813,10 @@
     findBoardGridFrame,
     selectFrameWithBoardGridFallback,
     evaluateWithBoardGridFallback,
+    minStrippingGapMM,
+    enforceKnifeGapRule,
+    binarySearchTightPitch,
+    generateOptimizedNestCandidates,
   };
 
   if (typeof root !== 'undefined') {
@@ -2351,3 +2826,4 @@
     module.exports = api;
   }
 })(typeof globalThis !== 'undefined' ? globalThis : (typeof window !== 'undefined' ? window : this));
+

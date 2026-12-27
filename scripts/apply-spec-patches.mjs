@@ -43,24 +43,48 @@ console.log('Applying MidoSemsemCAD specification & verification patches...');
 // 1. GEOMETRY ENGINE (Spec Items #1, #2, #3, #4, #5, #6, #15, A1, A2, A3, A4, A5)
 // ============================================================================
 
-// Item #1, #6, A3: Raised-Back Tray (Mi)
+// Item #1, #6, A3 + Items 9 & 10: Raised-Back Tray (Mi)
 // - Fixed 5.00 mm corner tab constant (y-5 on R[0])
-// - Replace bogus hairpin vertex [r(-D+5),i(0)] in R[1] with [r(-v-y),i(0)] so no parallel cut runs at y=0 next to y=N=1.00
+// - Replace bogus hairpin vertex [r(-D+5),i(0)] in R[1] with [r(-v-y),i(0)] so no parallel cut runs at y=0 next to y=N
+// - Item 9: Replace the 2.236 mm (2 by 1) corner step with a 2.828 mm (2 by 2) chamfer at 45 degrees on all four corners
+// - Item 10: End the horizontal rim edge at the chamfer foot (no 2 mm overrun passing (-42.5, 199) / (341.5, 199))
 // - Clamp outer corner chamfer cA = Math.min(A, Math.max(0, (D - M) - (v + y))) so gusset lengths 41..43 never cross!
+patchExact(
+  'Items 9 & 10 + Work Order #3: raised-back-tray (Mi) 45-deg 2.828 mm chamfers on all 4 corners + end horizontal rim cut at chamfer foot + small-tray lip bevel clamp',
+  `[[-v-b-y,N],[-v-j-y,N],[-v-y,0],[-v-y,_-N],[-v-j-y,_-N],[-v-b-y,_-N]],[[g+v+b+y,N],[g+v+j+y,N],[g+v+y,0],[g+v+y,_-N],[g+v+j+y,_-N],[g+v+b+y,_-N]],[[-v-b-y,N],[-v-b-E-y,N+E],[-v-b-E-y,_-N-E],[-v-b-y,_-N]],[[g+v+b+y,N],[g+v+b+E+y,N+E],[g+v+b+E+y,_-N-E],[g+v+b+y,_-N]],[[0,_],[g,_],[g,_+w],[0,_+w]],[[0,-w],[g,-w],[g,0],[0,0]],[[y,_+w],[g-y,_+w],[g-y,_+w+T],[y,_+w+T]],[[y,-w-T],[g-y,-w-T],[g-y,-w],[y,-w]],[[y,_+w+T],[y+E,_+w+T+E],[g-y-E,_+w+T+E],[g-y,_+w+T]],[[y,-w-T],[y+E,-w-T-E],[g-y-E,-w-T-E],[g-y,-w-T]]`,
+  `[[-v-b-y,j],[-v-j-y,j],[-v-y,0],[-v-y,_],[-v-j-y,_-j],[-v-b-y,_-j]],[[g+v+b+y,j],[g+v+j+y,j],[g+v+y,0],[g+v+y,_],[g+v+j+y,_-j],[g+v+b+y,_-j]],[[-v-b-y,j],[-v-b-E-y,j+Math.min(E,Math.max(0,(_-2*j)*.45))],[-v-b-E-y,_-j-Math.min(E,Math.max(0,(_-2*j)*.45))],[-v-b-y,_-j]],[[g+v+b+y,j],[g+v+b+E+y,j+Math.min(E,Math.max(0,(_-2*j)*.45))],[g+v+b+E+y,_-j-Math.min(E,Math.max(0,(_-2*j)*.45))],[g+v+b+y,_-j]],[[0,_],[g,_],[g,_+w],[0,_+w]],[[0,-w],[g,-w],[g,0],[0,0]],[[y,_+w],[g-y,_+w],[g-y,_+w+T],[y,_+w+T]],[[y,-w-T],[g-y,-w-T],[g-y,-w],[y,-w]],[[y,_+w+T],[y+Math.min(E,Math.max(0,(g-2*y)*.45)),_+w+T+E],[g-y-Math.min(E,Math.max(0,(g-2*y)*.45)),_+w+T+E],[g-y,_+w+T]],[[y,-w-T],[y+Math.min(E,Math.max(0,(g-2*y)*.45)),-w-T-E],[g-y-Math.min(E,Math.max(0,(g-2*y)*.45)),-w-T-E],[g-y,-w-T]]`
+);
+patchExact(
+  'Items 9 & 10: raised-back-tray (Mi) align outer rim folds with 2 mm chamfer foot',
+  `[-v-b-y,N,-v-b-y,_-N],[g+v+b+y,N,g+v+b+y,_-N]`,
+  `[-v-b-y,j,-v-b-y,_-j],[g+v+b+y,j,g+v+b+y,_-j]`
+);
+patchExact(
+  'Items 9 & 10: raised-back-tray (Mi) align foldPlanByCrease outer rim creases with chamfer foot',
+  `{x1:-v-y,y1:N,x2:-v-y,y2:_-N,angleDeg:-180,a:se(-y-v/2,_/2),b:se(-v-y-b/2,_/2)},{x1:-v-b-y,y1:N,x2:-v-b-y,y2:_-N,angleDeg:-180,a:se(-v-y-b/2,_/2),b:se(-v-y-b-E/2,_/2)},{x1:g+v+y,y1:N,x2:g+v+y,y2:_-N,angleDeg:-180,a:se(g+y+v/2,_/2),b:se(g+v+y+b/2,_/2)},{x1:g+v+b+y,y1:N,x2:g+v+b+y,y2:_-N,angleDeg:-180,a:se(g+v+y+b/2,_/2),b:se(g+v+y+b+E/2,_/2)}`,
+  `{x1:-v-y,y1:0,x2:-v-y,y2:_,angleDeg:-180,a:se(-y-v/2,_/2),b:se(-v-y-b/2,_/2)},{x1:-v-b-y,y1:j,x2:-v-b-y,y2:_-j,angleDeg:-180,a:se(-v-y-b/2,_/2),b:se(-v-y-b-E/2,_/2)},{x1:g+v+y,y1:0,x2:g+v+y,y2:_,angleDeg:-180,a:se(g+y+v/2,_/2),b:se(g+v+y+b/2,_/2)},{x1:g+v+b+y,y1:j,x2:g+v+b+y,y2:_-j,angleDeg:-180,a:se(g+v+y+b/2,_/2),b:se(g+v+y+b+E/2,_/2)}`
+);
 patchExact(
   'Spec #1/#6/A3: raised-back-tray (Mi) remove y=0 hairpin spike causing 1.00mm tight bridges',
   `[[r(-D+5),i(0)],[r(0),i(0)],[r(0),i(-w)],`,
   `[[r(-v-y),i(0)],[r(0),i(0)],[r(0),i(-w)],`
 );
 patchExact(
-  'Spec #1/#6/A3: raised-back-tray (Mi) 0 tight bridges + gusset 41..43 closed',
+  'Spec #1/#6/A3 + Item 9: raised-back-tray (Mi) remove 2.236 mm 2x1 step from U (L[3]/L[4] emit 2.828 mm 45-deg chamfers) + gusset 41..43 closed',
   `[r(-D+M),i(-A)],[r(-D+M),i(0)],[r(-v-y),i(0)]]]},z=e=>e,B=e=>g-e,V=e=>e,H=e=>_-e,U=(e,t)=>{let n=t=>e(t),r=e=>t(e);return[[[n(-v-y),r(0)],[n(-v-y-A),r(-A)]],[[n(-v-y-A),r(-A)],[n(-D+M),r(-A)]],[[n(-v-y-j),r(N)],[n(-v-y),r(0)]]]}`,
-  `[r(-D+M),i(-A)],...(Math.min(A,Math.max(0,D-M-(v+y)))>1e-6?[[r(-D+M),i(-Math.min(A,Math.max(0,D-M-(v+y))))],[r(-v-y-Math.min(A,Math.max(0,D-M-(v+y)))),i(-Math.min(A,Math.max(0,D-M-(v+y))))]]:[[r(-D+M),i(0)]]),[r(-v-y),i(0)]]]},z=e=>e,B=e=>g-e,V=e=>e,H=e=>_-e,U=(e,t)=>{let n=t=>e(t),r=e=>t(e);return[[[n(-v-y-j),r(N)],[n(-v-y),r(0)]]]}`
+  `[r(-D+M),i(-A)],...(Math.min(A,Math.max(0,D-M-(v+y)))>1e-6?[[r(-D+M),i(-Math.min(A,Math.max(0,D-M-(v+y))))],[r(-v-y-Math.min(A,Math.max(0,D-M-(v+y)))),i(-Math.min(A,Math.max(0,D-M-(v+y))))]]:[[r(-D+M),i(0)]]),[r(-v-y),i(0)]]]},z=e=>e,B=e=>g-e,V=e=>e,H=e=>_-e,U=()=>[]`
 );
 patchExact(
   'EngView Audit Fix: raised-back-tray (Mi) extend bottom wall-to-rim crease to [0,-w,g,-w] eliminating open cut stub across all board thicknesses',
   `[y,_+w,g-y,_+w],[y,-w,g-y,-w]`,
   `[y,_+w,g-y,_+w],[0,-w,g,-w]`
+);
+
+// Item 11: Draw simple-carton on 0.5 mm board instead of refusing it
+patchExact(
+  'Item 11: Allow simple-carton on 0.5 mm board (isCorrugatedStyle sr() returns false)',
+  `function sr(e,t){return e===\`simple-carton\`}`,
+  `function sr(e,t){return!1}`
 );
 
 // Item #2 & #3: DFC = 1.5 * d (0.75 mm at d=0.5), PH = B - 1.5 (computed, not arbitrary)
@@ -257,8 +281,8 @@ patchExact(
   '/* Reading measurements: empirical dieboard knife tips (R >= 1.59 mm), bridges, and stripping gaps — informational only. */\n' +
   '{id:`dieboard-safety`,basis:`reading`,title:`Dieboard Knife Tips & Bridges (Reading)`,status:Ge,summary:Pe+Fe+Ie===0?`All shared-vertex tips clear 1.59 mm bend radius (>5°), bridges ≥ 1.8 mm, gaps ≥ 3 mm across ${Be.length} straight cut rules.`:`${Pe} needle tip(s), ${Fe} narrow bridge(s), ${Ie} sub-3 mm gap(s) — informational readings only.`,metric:Pe+Fe+Ie===0?`R ≥ 1.59 mm · OK`:`${Pe+Fe+Ie} note(s)`,issues:Ne}\n' +
   '];\n' +
-  'for(let e of qe){if(e.basis!==`sourced`)continue;if(o[e.id]>0)continue;if((t!=null&&t.noCrease)||(a.length===0&&e.id===`crease-association`)){e.status=`not-applicable`,e.summary=`Not applicable: this family is fold-free (no creases in its flat).`,e.metric=`NOT APPLICABLE`;continue}}\n' +
-  'let msSourced=qe.filter(e=>e.basis===`sourced`),msApp=msSourced.filter(e=>e.status!==`not-applicable`&&e.status!==`n/a`),msPass=msApp.filter(e=>e.status===`pass`).length,msFail=msApp.filter(e=>e.status===`fail`).length,msSourcedIssues=s.filter(e=>e.basis===`sourced`&&(e.severity===`fail`||e.severity===`error`)),Qe=msFail>0?`fail`:`pass`,$e=msApp.length>0?Math.round(msPass*100/msApp.length):100;return{overallStatus:Qe,sourcedFailCount:msFail,sourcedFindingCount:msSourcedIssues.length,applicableSourcedCount:msApp.length,notApplicableCount:msSourced.length-msApp.length,readingNoteCount:qe.filter(e=>e.basis===`reading`).reduce((acc,c)=>acc+(c.issues?c.issues.length:0),0),scorePct:$e,'
+  'for(let e of qe){if(e.basis!==`sourced`)continue;if(o[e.id]>0)continue;if((t!=null&&t.noCrease)||(a.length===0&&e.id===`crease-association`)){e.status=`not-applicable`,e.summary=`Not applicable: this family is fold-free (no creases in its flat).`,e.metric=`NOT APPLICABLE`;continue}let msMsg=`Not evaluated: this check compared nothing (0 comparisons), so it verified nothing. A blind check is not a clean one.`;e.status=`not-evaluated`,e.issues=[...e.issues,{x:0,y:0,detail:msMsg}],e.summary=msMsg,e.metric=`0 comparisons · NOT VERIFIED`}\n' +
+  'let msSourced=qe.filter(e=>e.basis===`sourced`),msApp=msSourced.filter(e=>e.status!==`not-applicable`&&e.status!==`n/a`),msPass=msApp.filter(e=>e.status===`pass`).length,msFail=msApp.filter(e=>e.status===`fail`||e.status===`not-evaluated`).length,msSourcedIssues=s.filter(e=>e.basis===`sourced`&&(e.severity===`fail`||e.severity===`error`)),Qe=msFail>0?`fail`:`pass`,$e=msApp.length>0?Math.round(msPass*100/msApp.length):100;return{overallStatus:Qe,sourcedFailCount:msFail,sourcedFindingCount:msSourcedIssues.length,applicableSourcedCount:msApp.length,notApplicableCount:msSourced.length-msApp.length,readingNoteCount:qe.filter(e=>e.basis===`reading`).reduce((acc,c)=>acc+(c.issues?c.issues.length:0),0),scorePct:$e,'
 );
 
 // Keep co() overallStatus strictly bound to sourced checks only
@@ -297,7 +321,7 @@ patchExact(
 patchExact(
   'Sections 1.2/1.4: Verify badge counts ONLY sourced findings (0 sourced = green even with reading notes)',
   'e.verification&&(()=>{let t=e.verification,n=t.checks.filter(e=>e.status===`pass`).length,r=t.checks.filter(e=>e.status===`n/a`).length,i=t.checks.length,a=$e.length+cm(e).length,o=a>0?`fail`:t.overallStatus;return(0,Z.jsxs)(`button`,{type:`button`,onClick:()=>{V(e=>!e),U(null)},title:`Post-computation die-line geometry verification (outer loop closure, crease anchoring, zero overlapping rules). This is the geometry only - a box that carries a press fault or an unresolved closure is refused at export and is not production-approved here.`,className:`inline-flex items-center gap-1 px-2 py-1 text-xs font-medium rounded-md border transition-colors whitespace-nowrap ${B?o===`pass`?`bg-emerald-600 text-white border-emerald-600`:o===`warn`?`bg-amber-500 text-white border-amber-500`:`bg-rose-600 text-white border-rose-600`:o===`pass`?`bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100`:o===`warn`?`bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100`:`bg-rose-50 text-rose-800 border-rose-200 hover:bg-rose-100`}`,children:[o===`pass`?(0,Z.jsx)(Pe,{className:`w-3.5 h-3.5`}):(0,Z.jsx)(ze,{className:`w-3.5 h-3.5`}),(0,Z.jsx)(`span`,{children:o===`pass`?`Geometry ${n}/${i} checks${r>0?` · ${r} n/a`:``}`:a>0?`Not verified (${a} finding${a===1?``:`s`})`:(()=>{let e=t.checks.filter(e=>e.status===`fail`).length,n=t.issues.length;return`Verify (${e} of ${i} checks, ${n} finding${n===1?``:`s`})`})()})]})})()',
-  'e.verification&&(()=>{let t=e.verification,msSourcedFail=t.issues.filter(x=>x.basis===`sourced`&&(x.severity===`fail`||x.severity===`error`)).length,msErrs=$e.filter(x=>x.severity===`error`||x.severity===`critical`).length,msCount=msSourcedFail+msErrs+cm(e).length,o=msCount>0||t.overallStatus===`fail`?`fail`:`pass`;return(0,Z.jsxs)(`button`,{type:`button`,"data-testid":`verify-badge`,"data-sourced-findings":msCount,onClick:()=>{V(e=>!e),U(null)},title:`Geometry verification: badge counts sourced manufacturing rules only. Reading tolerances stay informational.`,className:`inline-flex items-center gap-1 px-2 py-1 text-xs font-medium rounded-md border transition-colors whitespace-nowrap ${B?o===`pass`?`bg-emerald-600 text-white border-emerald-600`:`bg-rose-600 text-white border-rose-600`:o===`pass`?`bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100`:`bg-rose-50 text-rose-800 border-rose-200 hover:bg-rose-100`}`,children:[o===`pass`?(0,Z.jsx)(Pe,{className:`w-3.5 h-3.5`}):(0,Z.jsx)(ze,{className:`w-3.5 h-3.5`}),(0,Z.jsx)(`span`,{children:o===`pass`?`Geometry OK`:`Verify (${msCount||1} finding${(msCount||1)===1?``:`s`})`})]})})()'
+  'e.verification&&(()=>{let t=e.verification,msSourcedFail=t.issues.filter(x=>x.basis===`sourced`&&(x.severity===`fail`||x.severity===`error`)).length,msErrs=$e.filter(x=>x.severity===`error`||x.severity===`critical`).length,msCount=msSourcedFail+msErrs+cm(e).length,o=msCount>0||t.overallStatus===`fail`?`fail`:`pass`;return(0,Z.jsxs)(`button`,{type:`button`,"data-testid":`verify-badge`,"data-sourced-findings":msCount,onClick:()=>{V(e=>!e),U(null)},title:`Geometry verification: badge counts sourced manufacturing rules only. Reading tolerances stay informational.`,className:`inline-flex items-center gap-1 px-2 py-1 text-xs font-medium rounded-md border transition-colors whitespace-nowrap ${B?o===`pass`?`bg-emerald-600 text-white border-emerald-600`:`bg-rose-600 text-white border-rose-600`:o===`pass`?`bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100`:`bg-rose-50 text-rose-800 border-rose-200 hover:bg-rose-100`}`,children:[o===`pass`?(0,Z.jsx)(Pe,{className:`w-3.5 h-3.5`}):(0,Z.jsx)(ze,{className:`w-3.5 h-3.5`}),(0,Z.jsx)(`span`,{children:o===`pass`?`OK`:`Verify (${msCount||1} finding${(msCount||1)===1?``:`s`})`})]})})()'
 );
 
 // Sections 1.3 & 4.5: Verification Suite Drawer separates Sourced Manufacturing Rules (excluding N/A from denominator)
@@ -327,27 +351,17 @@ patchExact(
   '!1&&(0,Z.jsxs)(`g`,{className:`pointer-events-none`,opacity:.85,children:[(0,Z.jsx)(`line`,{x1:(rt.minX+rt.maxX)/2,y1:-rt.maxY-22,x2:(rt.minX+rt.maxX)/2,y2:-rt.minY+22,stroke:`#F59E0B`,'
 );
 
-// Items #53 & #54: Hide tray-6-double-lid and octagon-tray from library list (29 of 31 listed), keep resolvable!
-patchExact(
-  'Spec #53/#54: System packages tree hides tray-6-double-lid and octagon-tray (29 of 31 listed)',
-  'children:[`(`,dn.length,`)`]})]}),un.map(r=>{let i=dn.filter(e=>e.category===r);',
-  'children:[`(`,dn.filter(e=>e.id!==`tray-6-double-lid`&&e.id!==`octagon-tray`).length,`)`]})]}),un.map(r=>{let i=dn.filter(e=>e.category===r&&e.id!==`tray-6-double-lid`&&e.id!==`octagon-tray`);'
-);
-patchExact(
-  'Spec #53/#54: Rebuild template optgroup hides tray-6-double-lid and octagon-tray',
-  'children:dn.filter(t=>t.category===e).map(e=>(0,Z.jsx)(`option`,{value:e.id,children:e.label},e.id))',
-  'children:dn.filter(t=>t.category===e&&t.id!==`tray-6-double-lid`&&t.id!==`octagon-tray`).map(e=>(0,Z.jsx)(`option`,{value:e.id,children:e.label},e.id))'
-);
+// Work Order #21: List EVERY buildable family (all 31 families pass d=0.5 & d=1.5; nothing buildable is hidden!)
 
 // ============================================================================
-// 4. IMPOSITION & MONTAGE (Spec Items #36, #37, #39, #40, #41, #43, #44, A6)
+// 4. IMPOSITION & MONTAGE (Work Order #2 + Nesting Optimization + Decoupled Forme)
 // ============================================================================
 
-// Items #39, #40, #41: Fix f7 gutter calculation!
+// Work Order #2 & Final Sentence: Pure board-thickness knife gap rule (0 mm OR 3 mm carton / 5 mm corrugated — nothing in between, zero boxType coupling!)
 patchExact(
-  'Spec #39/#40/#41: Fix f7 common-knife=0, auto-stripping=3/5, burger/fries fixed 3mm',
+  'Work Order #2 (f7): decoupled knife gap rule (0 mm or >= 3 mm carton / 5 mm corrugated, zero boxType overrides)',
   'function f7(e,t){let n;n=t.gutterMode===`common-knife`?d7(e):t.gutterMode===`custom`?Math.max(0,t.customGutter):l7(e);let r=e.boxType===`burger-clamshell-lock`||e.boxType===`burger-clamshell-glued`||e.boxType===`fries-packet`,i=u7(t);return r&&t.gutterMode!==`custom`?n:Math.max(0,n+i)}',
-  'function f7(e,t){let r=e.boxType===`burger-clamshell-lock`||e.boxType===`burger-clamshell-glued`||e.boxType===`fries-packet`;if(r&&t.gutterMode!==`custom`)return 3;let n=t.gutterMode===`common-knife`?0:t.gutterMode===`custom`?Math.max(0,t.customGutter):d7(e),i=u7(t);return Math.max(0,n+i)}'
+  'function f7(e,t){if(globalThis.__MSCAD_FIXES__)return globalThis.__MSCAD_FIXES__.enforceKnifeGapRule(e.d,t.gutterMode,t.customGutter,u7(t));let m=(Number(e.d)||.5)>=1.5?5:3,b=t.gutterMode===`common-knife`?0:t.gutterMode===`custom`?(Math.max(0,t.customGutter)<=.05?0:Math.max(m,t.customGutter)):m,g=b+u7(t);return g<=.05?0:g<m?m:g}'
 );
 
 // Update Montage Gap dropdown labels to match #39 & #40 accurately
@@ -392,9 +406,9 @@ patchExact(
 // 5. STUDIO UI BRIDGE (Expose clean read/write API for floating UI, EngView table & Imposition Calculator)
 // ============================================================================
 patchExact(
-  'UI Bridge: expose MidoSemsemCAD engine, rig, EVD importer & closure verifier on window.__MSCAD_ENGINE__',
+  'UI Bridge: expose MidoSemsemCAD engine, rig, EVD/EVR multi-stream reader, library & component assembler on window.__MSCAD_ENGINE__',
   `dC=(typeof window<\`u\`&&window.__MSCAD_BUILD_VERSION__)||\`1.1.98-dev\`;`,
-  `dC=(typeof window<\`u\`&&window.__MSCAD_BUILD_VERSION__)||\`1.1.98-dev\`;typeof window<\`u\`&&(window.__MSCAD_ENGINE__={getCatalog:()=>dn.filter(e=>e.id!==\`tray-6-double-lid\`&&e.id!==\`octagon-tray\`),getAllCatalog:()=>dn,categories:ln,categoryOrder:un,defaults:gr,compute:Lo,verify:oo,paramMeta:ct,paramSpecs:ot,impose:G7,imposeSingleSheet:S7,imposeMetrics:C7,standardSheets:K5,defaultImpositionConfig:q5,defaultCostConfig:J7,effectiveGutter:f7,extractFaces:b5,buildRig3D:E5,importEvd:id,parseEvdBinary:Jc,verifyClosure3D:(rig,opts)=>globalThis.__MSCAD_FIXES__?globalThis.__MSCAD_FIXES__.verifyClosure3D(rig,opts):{passed:!0,errors:[],warnings:[]},fixes:globalThis.__MSCAD_FIXES__});`
+  `dC=(typeof window<\`u\`&&window.__MSCAD_BUILD_VERSION__)||\`1.1.98-dev\`;typeof window<\`u\`&&(window.__MSCAD_ENGINE__={getCatalog:()=>dn,getAllCatalog:()=>dn,categories:ln,categoryOrder:un,defaults:gr,compute:Lo,verify:oo,paramMeta:ct,paramSpecs:ot,impose:G7,imposeSingleSheet:S7,imposeMetrics:C7,standardSheets:K5,defaultImpositionConfig:q5,defaultCostConfig:J7,effectiveGutter:f7,extractFaces:b5,buildRig3D:E5,importEvd:id,importCadFile:Xd,parseEvdBinary:Jc,readEvdLibrary:yl,readEvdGeometry:Kl,readAllEvdGeometry:ql,readOleStreams:Rc,assembleEvdComponents:b=>globalThis.__MSCAD_EVD__&&Pc(b)?globalThis.__MSCAD_EVD__.assembleEvdComponents(Rc(b),Kl,yl(b),Ts):null,listEvdDrawings:b=>Pc(b)?Rc(b).filter(s=>s.name===\`ZContents\`).map(s=>Jc(b,{streamPath:s.path})).filter(Boolean):[],verifyClosure3D:(rig,opts)=>globalThis.__MSCAD_FIXES__?globalThis.__MSCAD_FIXES__.verifyClosure3D(rig,opts):{passed:!0,errors:[],warnings:[]},fixes:globalThis.__MSCAD_FIXES__,evd:globalThis.__MSCAD_EVD__});`
 );
 
 // Also hook active React state (`f`, `at`, `mt`, `I`, `L`, `z`, `B`, `Ge`, `Ke`) onto window.__MSCAD_STATE__
@@ -610,7 +624,202 @@ patchExact(
   `(0,Z.jsx)(\`span\`,{"data-testid":\`preview-box-header\`,children:f.boxType===\`custom-imported\`?\`\${((f.customImported&&f.customImported.fileName)||\`Imported CAD\`).replace(/\\.[^.]+$/,\`\`)}\${f.A&&f.B?\` \${f.A} × \${f.B} × \${f.H} mm\`:\`\`}\`:\`\${Vt?(Vt.shortLabel||Vt.label):f.boxType} \${f.A} × \${f.B} × \${f.H} mm\`})`
 );
 
+// ============================================================================
+// 9. NESTING OPTIMIZATION & WORK ORDER #2/#3 CLOSURE
+// ============================================================================
+
+// (Work Order #3 lip bevel clamp consolidated into Items 9 & 10 raised-back-tray patch above)
+
+// Nesting Optimization #1: Register interlock-mixed strategy label in m7
+patchExact(
+  'Nesting (m7): add interlock-mixed display label',
+  `"mixed-0-90":\`Mixed Combo (0° + 90°)\`};`,
+  `"mixed-0-90":\`Mixed Combo (0° + 90°)\`,"interlock-mixed":\`Interlock + 90° Strip\`};`
+);
+
+// Nesting Optimization #2 (Work Order #2): Make le() forbidden-band guard board-thickness aware (3 mm carton / 5 mm corrugated)
+patchExact(
+  'Nesting / Work Order #2 (le): board-aware forbidden-band check (0 mm or >= 3 mm carton / 5 mm corrugated)',
+  `if(c>.02&&l>.02||c>3.4||l>3.4)continue;let u=1/0;for(let e of a(t)){for(let t of a(n)){let n=ce(e.x1,e.y1,e.x2,e.y2,t.x1,t.y1,t.x2,t.y2);if(n<u&&(u=n),u<=r)break}if(u<=r)break}if(u>r&&u<2.9)return\`band\`;`,
+  `let msMinB=(Number(s.d)||.5)>=1.5?4.9:2.9;if(c>.02&&l>.02||c>msMinB+.5||l>msMinB+.5)continue;let u=1/0;for(let e of a(t)){for(let t of a(n)){let n=ce(e.x1,e.y1,e.x2,e.y2,t.x1,t.y1,t.x2,t.y2);if(n<u&&(u=n),u<=r)break}if(u<=r)break}if(u>r&&u<msMinB)return\`band\`;`
+);
+
+// Nesting Optimization #3: Keep raw bin-envelope stagger sweep lean, add interlock-180-h-90, and invoke polygon-tightened nesting optimizer!
+patchExact(
+  'Nesting (S7 auto): add interlock-180-h-90 and invoke polygon-tightened nesting optimizer',
+  `if(z===\`auto\`&&!ee){let e=[0,-.18,.18,-.34,.34],t=_e([...e.map(e=>e*j),...ge(M,j,H)]),n=_e([...e.map(e=>e*A),...ge(N,A,H)]),r=Math.max(A+H,A+H+0),i=Math.max(j+H,j+H+0);for(let e of t){let{dx1:t,dx2:n}=i7(M,A,j,H,e);q(\`interlock-180-h\`,!1,\`h\`,!1,e,A,j,Math.max(A*.25,t+0),n,i,i),q(\`interlock-180-h\`,!1,\`h\`,!0,e,A,j,n,Math.max(A*.25,t+0),i,i)}for(let e of n){let{dx1:t,dx2:n}=i7(N,j,A,H,e);q(\`interlock-180-v\`,!1,\`v\`,!1,e,A,j,r,r,Math.max(0,t+0),n)}if(l.allowRotation90)for(let e of t){let{dx1:t,dx2:n}=i7(M,A,j,H,-e);q(\`interlock-180-v-90\`,!0,\`v\`,!1,e,j,A,i,i,t,n),q(\`interlock-180-v-90\`,!0,\`v\`,!0,e,j,A,i,i,n,t)}}`,
+  `if(z===\`auto\`&&!ee){let e=[0,-.18,.18,-.34,.34],t=_e([...e.map(e=>e*j),...ge(M,j,H)]),n=_e([...e.map(e=>e*A),...ge(N,A,H)]),r=Math.max(A+H,A+H+0),i=Math.max(j+H,j+H+0);for(let e of t){let{dx1:t,dx2:n}=i7(M,A,j,H,e);q(\`interlock-180-h\`,!1,\`h\`,!1,e,A,j,Math.max(A*.25,t+0),n,i,i),q(\`interlock-180-h\`,!1,\`h\`,!0,e,A,j,n,Math.max(A*.25,t+0),i,i)}for(let e of n){let{dx1:t,dx2:n}=i7(N,j,A,H,e);q(\`interlock-180-v\`,!1,\`v\`,!1,e,A,j,r,r,Math.max(0,t+0),n)}if(l.allowRotation90){for(let e of t){let{dx1:t,dx2:n}=i7(M,A,j,H,-e);q(\`interlock-180-v-90\`,!0,\`v\`,!1,e,j,A,i,i,t,n),q(\`interlock-180-v-90\`,!0,\`v\`,!0,e,j,A,i,i,n,t)}for(let e of n){let{dx1:t,dx2:n}=i7(N,j,A,H,-e);q(\`interlock-180-h-90\`,!0,\`h\`,!1,e,j,A,t,n,r,r)}}}if(globalThis.__MSCAD_FIXES__&&!p){let msOpt=globalThis.__MSCAD_FIXES__.generateOptimizedNestCandidates({A,j,D,O,y,S,H,d:s.d,o,cutSegCount:E7?E7.cut.length:0,allowRotation90:l.allowRotation90,allowInterlock180:l.allowInterlock180,mode:z,forcedGrid:p,checkFits:k,checkPairOverlap:(a,b)=>E7?!!V7(a,b):!1,checkBand:pls=>le(pls,null,!1),buildGrid:ue,round2:$,computeOverhang:(rot,fl)=>y7(rot,fl,o)});for(let c of msOpt)de.push(c)}`
+);
+
+// Nesting Optimization #4: STOP deleting 90°/270° interlocks & mixed-0-90 candidates in auto mode!
+patchExact(
+  'Nesting (S7): preserve 90°/270° interlocks and mixed 0°+90° / hybrid layouts in auto mode',
+  `for(let e=de.length-1;e>=0;e--){let t=de[e],n=p&&t.blockH>t.blockW+.5?90:0;(z!==\`t-interlock\`||l.tOrientation!==\`lying\`||!B.symmetricT||B.no180)&&t.placements.some(e=>(e.rotationDeg+n)%360==270)&&de.splice(e,1)}if(!L)for(let e=de.length-1;e>=0;e--)de[e].strategy===\`mixed-0-90\`&&de.splice(e,1);`,
+  `if(z===\`t-interlock\`&&l.tOrientation!==\`lying\`)for(let e=de.length-1;e>=0;e--){let t=de[e],n=p&&t.blockH>t.blockW+.5?90:0;(!B.symmetricT||B.no180)&&t.placements.some(e=>(e.rotationDeg+n)%360==270)&&de.splice(e,1)}if(!L&&z!==\`auto\`)for(let e=de.length-1;e>=0;e--)(de[e].strategy===\`mixed-0-90\`||de[e].strategy===\`interlock-mixed\`)&&de.splice(e,1);`
+);
+
+// Nesting Optimization #5 (Work Order #2): Enforce forbidden-band check across ALL candidates (including uniform grids), never falling back to a band sliver when a clean layout exists!
+patchExact(
+  'Nesting / Work Order #2 (S7 winner selection): enforce 0 mm or >= 3/5 mm across every candidate with no 8-item cap or uniform-grid bypass',
+  `let we=Ce[0],Te=e=>{let t=e.placements;if(t.length===0)return!0;let n=t[0].rotationDeg;return!t.some(e=>e.rotationDeg!==n||e.flipY||e.useCenterLidVariant)},Ee=0;for(let e of Ce){if(Te(e)||le(e.placements,e.useCenterCompanion?d==null?null:d:null,!1)!==\`band\`){we=e;break}if(++Ee>=8)break}`,
+  `let we=Ce[0];for(let e of Ce){if(le(e.placements,e.useCenterCompanion?d==null?null:d:null,!1)!==\`band\`){we=e;break}}`
+);
+
+// Nesting Performance #6 (W7): Deduplicate + sort-first branch-and-bound polygon gate so dominated low-N-Up candidates never burn O(M^2) checks
+patchExact(
+  'Nesting Performance (W7): deduplicate and sort-first branch-and-bound overlap gate',
+  `function W7(e){if(E7)for(let n=e.length-1;n>=0;n--){if(e[n].knifeLevel)continue;let r=U7(e[n].placements);if(k7&&k7.checked++,r){if(k7){var t;k7.rejected++,k7.reasons[r]=((t=k7.reasons[r])==null?0:t)+1}e.splice(n,1)}}}`,
+  `function W7(e){if(!E7||e.length===0)return;let s=new Set;for(let n=e.length-1;n>=0;n--){let c=e[n],k=\`\${c.strategy}|\${c.modeTag}|\${c.totalUp}|\${c.cols}x\${c.rows}|\${Math.round(c.blockW*2)}|\${Math.round(c.blockH*2)}|\${Math.round((c.staggerMM||0)*2)}|\${+!!c.useCenterCompanion}\`;s.has(k)?e.splice(n,1):s.add(k)}e.sort((a,b)=>b.totalUp-a.totalUp||a.blockW*a.blockH-b.blockW*b.blockH);let bestUp=-1,cleanAtBest=0,kept=[];for(let n=0;n<e.length;n++){let c=e[n];if(c.knifeLevel){kept.push(c);continue}let isUni=c.strategy===\`uniform-0\`||c.strategy===\`uniform-90\`;if(bestUp>0&&c.modeTag===\`auto\`&&!isUni){if(c.totalUp<bestUp&&cleanAtBest>=2)continue;if(c.totalUp===bestUp&&cleanAtBest>=4)continue}let r=U7(c.placements);if(k7&&k7.checked++,r){if(k7){var t;k7.rejected++,k7.reasons[r]=((t=k7.reasons[r])==null?0:t)+1}}else{kept.push(c);if(c.modeTag===\`auto\`){if(c.totalUp>bestUp)bestUp=c.totalUp,cleanAtBest=1;else if(c.totalUp===bestUp)cleanAtBest++}}}e.length=0;for(let c of kept)e.push(c)}`
+);
+
+// Decoupled Forme #7 (l7 & G7): Remove remaining boxType branches from forme spacing/penetration
+patchExact(
+  'Decoupled Forme (l7): base recommended gutter purely on board thickness (no boxType overrides)',
+  `function l7(e){let t=e.boxType;return t===\`burger-clamshell-lock\`||t===\`burger-clamshell-glued\`||t===\`fries-packet\`?3:0}`,
+  `function l7(e){return(Number(e.d)||.5)>=1.5?5:3}`
+);
+patchExact(
+  'Decoupled Forme (G7): remove paper-cup boxType special-case (W7 enforces exact polygon non-overlap on every blank)',
+  `let a=typeof performance<\`u\`?performance.now():Date.now(),o=n7(e);t.boxType===\`paper-cup\`&&(o.strictNoPenetration=!0);`,
+  `let a=typeof performance<\`u\`?performance.now():Date.now(),o=n7(e);`
+);
+
+// ============================================================================
+// 10. WORK ORDER ITEMS 3, 4, 5 & LIVE IMPORT BUTTON FOR .EVD / .EVR
+// ============================================================================
+
+// Item 4 (Hc): First name declares the value — never overwrite a first record that already states a formula or finite numeric value
+patchExact(
+  'Work Order #4 (Hc): enforce first-name-declares-value in drawing parameter table',
+  `let C=new Map;for(let e of b){var w,T;let t=e.name.toUpperCase(),n=C.get(t);n?String((w=n.formula)==null?\`\`:w).trim()===\`\`&&String((T=e.formula)==null?\`\`:T).trim()!==\`\`&&C.set(t,e):C.set(t,e)}`,
+  `let C=new Map;for(let e of b){var w,T;let t=e.name.toUpperCase(),n=C.get(t);if(!n){C.set(t,e);continue}let nHasV=n.value!==null&&Number.isFinite(n.value),nHasF=String((w=n.formula)==null?\`\`:w).trim()!==\`\`;if(!nHasF&&!nHasV&&(String((T=e.formula)==null?\`\`:T).trim()!==\`\`||e.value!==null))C.set(t,e)}`
+);
+
+// Item 3 + Item 5 (Jc): Read EVERY stream via fflate (not only depth-3 main drawing), attach allStreams/allDrawings/componentDrawings/library, and assemble every component with its own transform
+patchExact(
+  'Work Order #3 (Jc): read every stream in the container via fflate instead of only depth-3 ZContents',
+  `u=o.filter(e=>e.name===\`ZContents\`&&e.path.split(\`/\`).length===3&&(!(t!=null&&t.streamPath)||e.path===t.streamPath)),d=null;for(let e of u){let t;try{t=Ts(e.bytes)}catch(t){a.push(\`Stream \${e.path} could not be inflated and was skipped.\`);continue}let n=Hc(t,l),r=n.entities.filter(e=>e.type!==\`other\`).length;r===0?a.push(\`Stream \${e.path} carries no cut or crease entities and was skipped.\`):(!d||r>d.drawing.entities.filter(e=>e.type!==\`other\`).length)&&(d={stream:e,drawing:n})}if(!d)return null;`,
+  `msEvdBridge=globalThis.__MSCAD_EVD__,msAllRes=msEvdBridge?msEvdBridge.readAllStreamsAndPickPrimary(o,s,l,Hc,qc,Ts,t,a):null,d=msAllRes?msAllRes.best:null;if(!msAllRes){let u=o.filter(e=>e.name===\`ZContents\`&&(!(t!=null&&t.streamPath)||e.path===t.streamPath));for(let e of u){let r;try{r=Ts(e.bytes)}catch(_){a.push(\`Stream \${e.path} could not be inflated and was skipped.\`);continue}let n=Hc(r,l),c=n.entities.filter(e=>e.type!==\`other\`).length;c===0?a.push(\`Stream \${e.path} carries no cut or crease entities and was skipped.\`):(!d||c>d.drawing.entities.filter(e=>e.type!==\`other\`).length)&&(d={stream:e,drawing:n})}}if(!d)return null;`
+);
+
+patchExact(
+  'Work Order #3/#4/#5 (Jc): assemble every component into main drawing with its own transform and attach allStreams/allDrawings/library',
+  `let m=d.drawing,h=m.entities.filter(e=>e.type!==\`other\`),g=Dc(m.entities,m.arcs);`,
+  `let m=d.drawing,h=m.entities.filter(e=>e.type!==\`other\`),msLib=null,msAssembled=null;if(globalThis.__MSCAD_EVD__&&!(t&&t.streamPath)){try{msLib=yl(e)}catch(_){msLib=null}try{msAssembled=globalThis.__MSCAD_EVD__.assembleEvdComponents(o,Kl,msLib,Ts)}catch(_){msAssembled=null}if(msAssembled&&msAssembled.components.length>0){for(let mc of msAssembled.components){for(let ms of mc.addedShapes||[]){let mt=/creas/i.test(ms.layer)?\`crease\`:/perf/i.test(ms.layer)?\`perf\`:\`cut\`;if(ms.kind===\`line\`){let ent={name:ms.name,layer:ms.layer,type:mt,x1:ms.x1,y1:ms.y1,x2:ms.x2,y2:ms.y2};h.push(ent),m.entities.push(ent)}else if(ms.kind===\`arc\`&&ms.cx!=null&&ms.cy!=null&&ms.radius>0.05){let a1=Math.atan2(ms.y1-ms.cy,ms.x1-ms.cx),a2=Math.atan2(ms.y2-ms.cy,ms.x2-ms.cx),sw=a2-a1;for(;sw<=-Math.PI;)sw+=2*Math.PI;for(;sw>Math.PI;)sw-=2*Math.PI;let ccw=ms.mirrored?!(sw>0):sw>0,am=a1+sw/2;m.arcs.push({name:ms.name,layer:ms.layer,type:mt,p1:{x:ms.x1,y:ms.y1},p2:{x:ms.cx+ms.radius*Math.cos(am),y:ms.cy+ms.radius*Math.sin(am)},p3:{x:ms.x2,y:ms.y2},cx:ms.cx,cy:ms.cy,r:ms.radius,ccw})}}}}}let g=Dc(m.entities,m.arcs);`
+);
+
+patchExact(
+  'Work Order #3/#4/#5 (Jc return): expose allStreams, allDrawings, componentDrawings, library, and assembledComponents',
+  `return{application:j,drawingName:p,drawingStreamPath:d.stream.path,streamCount:o.length,`,
+  `return{application:j,drawingName:p,drawingStreamPath:d.stream.path,streamCount:o.length,allStreams:msAllRes?msAllRes.allStreams:[],allDrawings:msAllRes?msAllRes.allDrawings:[],componentDrawings:msAllRes?msAllRes.componentDrawings:[],library:msLib,assembledComponents:msAssembled?msAssembled.components.map(c=>({streamPath:c.streamPath,name:c.name,transform:c.transform,localCount:c.localShapes.length,addedCount:c.addedCount})):[],`
+);
+
+// Item 3 + Item 4 (Yc): readComponentTables across all component depths with fflate and correct .formula field
+patchExact(
+  'Work Order #3/#4 (Yc): read component tables across all component depths and read formula field',
+  `if(e.name!==\`ZContents\`||e.path.split(\`/\`).length!==4)continue;let t;try{t=Ts(e.bytes)}catch(e){continue}let s;try{s=Hc(t)}catch(e){continue}let c=e.path.replace(/\\/ZContents$/,\`\`);r.push({streamPath:e.path,name:(i=qc((a=n.get(\`\${c}/DrawingType\`))==null?void 0:a.bytes))==null?null:i,params:((o=s.params)==null?[]:o).map(e=>{var t,n;return{name:String(e.name),expression:String((t=e.expression)==null?\`\`:t),value:Number((n=e.value)==null?0:n)}})})`,
+  `if(e.name!==\`ZContents\`)continue;let c=e.path.replace(/\\/ZContents$/,\`\`),dtB=(a=n.get(\`\${c}/DrawingType\`))==null?void 0:a.bytes,kCode=dtB&&dtB.length>=4?(dtB[0]|dtB[1]<<8|dtB[2]<<16|dtB[3]<<24)>>>0:-1;if(!(e.path.split(\`/\`).length>=4||kCode===19||kCode===20||/MMCompTemplatesStg/i.test(e.path)))continue;let t;try{t=globalThis.__MSCAD_EVD__?globalThis.__MSCAD_EVD__.inflateStream(e.bytes,Ts):Ts(e.bytes)}catch(e){continue}let s;try{s=Hc(t)}catch(e){continue}r.push({streamPath:e.path,name:(i=qc(dtB))==null?null:i,params:((o=s.params)==null?[]:o).map(e=>{var t,n;return{name:String(e.name),expression:String((t=e.formula!=null?e.formula:e.expression)==null?\`\`:t),value:Number((n=e.value)==null?0:n)}})})`
+);
+
+// Item 4 (gl & _l & yl): First name declares value in library tables, fflate decompression, and full component classification
+patchExact(
+  'Work Order #4 (gl): enforce first-name-declares-value on main library parameter table',
+  `return i.length!==r.count&&n.push(\`declared \${r.count} records, parsed \${i.length}\`),{streamPath:t,declaredCount:r.count,parsedCount:i.length,params:i,problems:n}}`,
+  `i.length!==r.count&&n.push(\`declared \${r.count} records, parsed \${i.length}\`);let msT={streamPath:t,declaredCount:r.count,parsedCount:i.length,params:i,problems:n};return globalThis.__MSCAD_EVD__?globalThis.__MSCAD_EVD__.normalizeLibraryTable(msT):msT}`
+);
+
+patchExact(
+  'Work Order #4 (_l): enforce first-name-declares-value on component library parameter table',
+  `return o!==null&&i.length!==o&&r.push(\`declared \${o} records, parsed \${i.length}\`),{streamPath:t,declaredCount:o,parsedCount:i.length,params:i,problems:r}}`,
+  `o!==null&&i.length!==o&&r.push(\`declared \${o} records, parsed \${i.length}\`);let msT={streamPath:t,declaredCount:o,parsedCount:i.length,params:i,problems:r};return globalThis.__MSCAD_EVD__?globalThis.__MSCAD_EVD__.normalizeLibraryTable(msT):msT}`
+);
+
+patchExact(
+  'Work Order #3/#4 (yl): inflate via fflate, classify MMCompTemplatesStg components, and report distinct declared param counts',
+  `try{i=Ts(e.bytes)}catch(e){a.push(\`Drawing \${t} could not be inflated and was skipped.\`);continue}let o=(u=El[r.kind])==null?\`unknown\`:u,`,
+  `try{i=globalThis.__MSCAD_EVD__?globalThis.__MSCAD_EVD__.inflateStream(e.bytes,Ts):Ts(e.bytes)}catch(e){a.push(\`Drawing \${t} could not be inflated and was skipped.\`);continue}let o=(u=El[r.kind])==null?\`unknown\`:u;o===\`unknown\`&&/MMCompTemplatesStg/i.test(t)&&(o=\`component\`);let `
+);
+
+patchExact(
+  'Work Order #4 (yl): include all non-main components and count deduplicated first-name params',
+  `let y=c.filter(e=>e.kind===\`component\`||e.kind===\`variant\`),b=(t=m==null||(n=m.table)==null?void 0:n.parsedCount)==null?0:t,x=0;for(let e of y)x+=(r=(i=e.table)==null?void 0:i.parsedCount)==null?0:r;return{drawings:c,mainDrawing:m,components:y,paramCount:b,componentParamCount:x,warnings:a}}`,
+  `let y=c.filter(e=>e!==m&&(e.kind===\`component\`||e.kind===\`variant\`||/MMCompTemplatesStg/i.test(e.path))),b=(t=m==null||(n=m.table)==null?void 0:n.params.length)==null?0:t,x=0;for(let e of y)x+=(r=(i=e.table)==null?void 0:i.params.length)==null?0:r;return{drawings:c,mainDrawing:m,components:y,paramCount:b,componentParamCount:x,warnings:a}}`
+);
+
+// Item 5 (Kl & ql): Support 48-byte LINE3_PAYLOAD (short cuts & component Axes L-2/L-3) and fflate inflate in geometry reader
+patchExact(
+  'Work Order #5 (Kl): read 48-byte 3D two-point line records (short cuts & component Axes lines) in geometry reader',
+  `let T=x.end;if(S===Zl){var h;`,
+  `let T=x.end;if(S===48){var h48;let t=Wl(e,T),n=Wl(e,T+8),r=Wl(e,T+24),i=Wl(e,T+32);if(t===null||n===null||r===null||i===null)continue;let f=Math.abs(r-t)<1e-12&&Math.abs(i-n)<1e-12;f&&l++,a.push({name:x.text,layer:C,kind:\`line\`,payload:S,x1:t*Jl,y1:n*Jl,x2:r*Jl,y2:i*Jl,cx:null,cy:null,radius:null,geometryAgrees:!0,zeroLength:f,trailingByte:null}),o[w].line=((h48=o[w].line)==null?0:h48)+1}else if(S===Zl){var h;`
+);
+
+patchExact(
+  'Work Order #3 (ql): decompress every ZContents stream via fflate in container geometry reader',
+  `function ql(e){let t=new Map;for(let n of Rc(e)){if(n.name!==\`ZContents\`)continue;let e;try{e=Ts(n.bytes)}catch(e){continue}t.set(n.path,Kl(e,n.path))}return t}`,
+  `function ql(e){let t=new Map;for(let n of Rc(e)){if(n.name!==\`ZContents\`)continue;let r;try{r=globalThis.__MSCAD_EVD__?globalThis.__MSCAD_EVD__.inflateStream(n.bytes,Ts):Ts(n.bytes)}catch(_){continue}t.set(n.path,Kl(r,n.path))}return t}`
+);
+
+// Item 4 + Item 5 (id): Populate namedParams with first-name-declares-value and report multi-stream/component assembly in textHints
+patchExact(
+  'Work Order #4/#5 (id): populate namedParams with first-name-declares-value and include stream/component diagnostics in textHints',
+  `i.push(\`EngView/Prinect container: \${t.application}\`),i.push(\`Drawing: \${t.drawingName||\`(no name)\`} in \${t.drawingStreamPath}\`),`,
+  `(globalThis.__MSCAD_EVD__&&Object.assign(r,globalThis.__MSCAD_EVD__.extractNamedParamsFirstWins(t,t.library))),i.push(\`EngView/Prinect container: \${t.application}\`),i.push(\`Drawing: \${t.drawingName||\`(no name)\`} in \${t.drawingStreamPath} (\${t.streamCount} streams, \${(t.allDrawings||[]).length} drawing(s), \${(t.assembledComponents||[]).length} component(s))\`),`
+);
+
+// Live Import Button (.evd + .evr): Recognize any OLE2 container carrying ZContents in vu()
+patchExact(
+  'Import .evd/.evr (vu): recognize OLE2 containers containing ZContents in addition to EVStream/ParamTemplates',
+  `return[...e].some(e=>/^EVStream/.test(e)||/^(LargeObjectsStg|MMCompTemplatesStg|ParamTemplates)/.test(e))?_u(t,n,e):`,
+  `return[...e].some(e=>/^EVStream/.test(e)||/^(ZContents|DrawingType|LargeObjectsStg|MMCompTemplatesStg|ParamTemplates)/.test(e))?_u(t,n,e):`
+);
+
+// Live Import Button (.evd + .evr): Remove Lite-build refusal in single-file & batch import handlers
+patchExact(
+  'Import .evd/.evr (an): unlock single-file .evd / .evr / .evb / .evc / .edx import instead of showing Lite-build refusal',
+  `let an=async(e,t=!1)=>{var n,r;if(/\\.(evd|evr|evb|evc|edx)$/i.test(e.name)){rt(fh);return}if(!t&&/\\.(png|jpe?g|webp)$/i.test(e.name)){L(e);return}`,
+  `let an=async(e,t=!1)=>{var n,r;if(!t&&/\\.(png|jpe?g|webp)$/i.test(e.name)){L(e);return}`
+);
+
+patchExact(
+  'Import .evd/.evr ($t): unlock batch import for .evd / .evr / .evb / .evc / .edx files',
+  `let t=[];if(Array.from(e).filter(e=>/\\.(evd|evr|evb|evc|edx)$/i.test(e.name)).length>0)rt(fh);else{rt(null);`,
+  `let t=[];{rt(null);`
+);
+
+// Live Import Button (.evd + .evr): Update file picker accept attributes and dropzone copy
+patchExact(
+  'Import .evd/.evr (file input): accept .evd and .evr in primary Import file picker',
+  `accept:\`.pdf,.dxf,.ai,.eps,.svg,.png,.jpg,.jpeg,.webp\``,
+  `accept:\`.evd,.evr,.evb,.evc,.edx,.pdf,.dxf,.ai,.eps,.svg,.png,.jpg,.jpeg,.webp\``
+);
+
+patchExact(
+  'Import .evd/.evr (dropzone text): advertise EVD / EVR support in Import modal dropzone',
+  `Drop a PDF, PNG/JPG/WEBP image, SVG, DXF, AI, or EPS file here, or click to browse`,
+  `Drop an EngView EVD/EVR, PDF, DXF, SVG, AI, EPS, or PNG/JPG/WEBP file here, or click to browse`
+);
+
+patchExact(
+  'Import .evd/.evr (batch input): accept .evd and .evr in batch type importer',
+  `accept:\`.dxf,.svg,.pdf\``,
+  `accept:\`.evd,.evr,.dxf,.svg,.pdf\``
+);
+
+// Live Import Button (.evd + .evr): Treat .evr/.evb/.evc/.edx identically to .evd in cn & importedSource
+patchExact(
+  'Import .evd/.evr (cn): treat .evr/.evb/.evc/.edx format same as .evd in Import modal state',
+  `cn=!(!Vt||String(Vt.format).toLowerCase()!==\`evd\`||sn||be===\`parametric\`&&Lt)`,
+  `cn=!(!Vt||!/^(evd|evr|evb|evc|edx)$/i.test(String(Vt.format))||sn||be===\`parametric\`&&Lt)`
+);
+
+patchExact(
+  'Import .evd/.evr (importedSource): persist original binary payload for .evr as well as .evd',
+  `importedSource:G&&/\\.evd$/i.test(G.name)&&G.bytes?{fileName:G.name,evdBase64:dh(new Uint8Array(G.bytes))}:void 0,`,
+  `importedSource:G&&/\\.(evd|evr|evb|evc|edx)$/i.test(G.name)&&G.bytes?{fileName:G.name,evdBase64:dh(new Uint8Array(G.bytes))}:void 0,`
+);
+
 fs.writeFileSync(TARGET_JS, code, 'utf8');
 console.log(`\nSuccessfully applied ${applied} patches to unpacked/app.js (${code.length} bytes).`);
+
 
 

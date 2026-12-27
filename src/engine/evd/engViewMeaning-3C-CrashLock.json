@@ -1,0 +1,6685 @@
+{
+ "file": "3C-CrashLock-bc5161e2.evd",
+ "code": "EVF11201",
+ "liveRecordRule": "the definition where a dimension drives the name (937/939 agree with it, 0/939 with a later record, 2/939 with neither); NOT universal - a derived record can read a later record of another name in the same component (B = H/sin(alpha2) evaluates against H 1.466308 and 1.900404)",
+ "components": [
+  {
+   "index": 1,
+   "short": "ZContents",
+   "entities": 0,
+   "arcs": 0,
+   "names": 2,
+   "dimensions": 0
+  },
+  {
+   "index": 2,
+   "short": "EVStream15",
+   "entities": 122,
+   "arcs": 5,
+   "names": 117,
+   "dimensions": 0
+  },
+  {
+   "index": 3,
+   "short": "EVStream15/EVStream333",
+   "entities": 80,
+   "arcs": 11,
+   "names": 2,
+   "dimensions": 0
+  },
+  {
+   "index": 4,
+   "short": "EVStream315",
+   "entities": 5,
+   "arcs": 0,
+   "names": 4,
+   "dimensions": 3
+  },
+  {
+   "index": 5,
+   "short": "EVStream318",
+   "entities": 13,
+   "arcs": 0,
+   "names": 6,
+   "dimensions": 5
+  },
+  {
+   "index": 6,
+   "short": "EVStream319",
+   "entities": 0,
+   "arcs": 0,
+   "names": 23,
+   "dimensions": 0
+  },
+  {
+   "index": 7,
+   "short": "EVStream323",
+   "entities": 6,
+   "arcs": 0,
+   "names": 5,
+   "dimensions": 2
+  },
+  {
+   "index": 8,
+   "short": "EVStream324",
+   "entities": 9,
+   "arcs": 0,
+   "names": 9,
+   "dimensions": 13
+  },
+  {
+   "index": 9,
+   "short": "EVStream325",
+   "entities": 2,
+   "arcs": 0,
+   "names": 2,
+   "dimensions": 0
+  },
+  {
+   "index": 10,
+   "short": "EVStream326",
+   "entities": 2,
+   "arcs": 0,
+   "names": 3,
+   "dimensions": 3
+  },
+  {
+   "index": 11,
+   "short": "EVStream327",
+   "entities": 7,
+   "arcs": 0,
+   "names": 5,
+   "dimensions": 0
+  },
+  {
+   "index": 12,
+   "short": "EVStream328",
+   "entities": 16,
+   "arcs": 0,
+   "names": 10,
+   "dimensions": 0
+  },
+  {
+   "index": 13,
+   "short": "EVStream329",
+   "entities": 5,
+   "arcs": 1,
+   "names": 7,
+   "dimensions": 0
+  },
+  {
+   "index": 14,
+   "short": "EVStream332",
+   "entities": 4,
+   "arcs": 0,
+   "names": 8,
+   "dimensions": 6
+  },
+  {
+   "index": 15,
+   "short": "EVStream340",
+   "entities": 10,
+   "arcs": 2,
+   "names": 8,
+   "dimensions": 13
+  }
+ ],
+ "parameters": [
+  {
+   "name": "Layout",
+   "component": "ZContents",
+   "value": 64.96063,
+   "expression": "",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "stored",
+    "value": null,
+    "reason": "no-expression-stated"
+   },
+   "laterRecords": [],
+   "uses": [],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": []
+  },
+  {
+   "name": "EVF11201",
+   "component": "ZContents",
+   "value": null,
+   "expression": "EVF11201",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "unresolved",
+    "value": null,
+    "reason": "cycle:EVF11201"
+   },
+   "laterRecords": [],
+   "uses": [
+    "EVF11201"
+   ],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": []
+  },
+  {
+   "name": "A",
+   "component": "EVStream15",
+   "value": 90,
+   "expression": "90",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "literal",
+    "value": 90,
+    "reason": ""
+   },
+   "laterRecords": [
+    {
+     "value": 0,
+     "expression": "",
+     "count": 2
+    },
+    {
+     "value": 1.560412,
+     "expression": "H/sin(alpha1)",
+     "count": 2
+    },
+    {
+     "value": 1.903012,
+     "expression": "H/sin(alpha1)",
+     "count": 1
+    }
+   ],
+   "uses": [],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": [
+    "X2",
+    "X4",
+    "a2"
+   ]
+  },
+  {
+   "name": "B",
+   "component": "EVStream15",
+   "value": 60,
+   "expression": "60",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "literal",
+    "value": 60,
+    "reason": ""
+   },
+   "laterRecords": [
+    {
+     "value": 0,
+     "expression": "",
+     "count": 1
+    },
+    {
+     "value": 2.073672,
+     "expression": "H/sin(alpha2)",
+     "count": 2
+    },
+    {
+     "value": 2.687577,
+     "expression": "H/sin(alpha2)",
+     "count": 1
+    }
+   ],
+   "uses": [],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": [
+    "PH",
+    "CLFH",
+    "CLPH1",
+    "CLPH",
+    "X1",
+    "X3",
+    "b2"
+   ]
+  },
+  {
+   "name": "H",
+   "component": "EVStream15",
+   "value": 150,
+   "expression": "150",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "literal",
+    "value": 150,
+    "reason": ""
+   },
+   "laterRecords": [
+    {
+     "value": 0,
+     "expression": "",
+     "count": 1
+    },
+    {
+     "value": 1.466308,
+     "expression": "AX*tan(alpha1)*tan(alpha2)/(tan(alpha1)+tan(alpha2))",
+     "count": 12
+    },
+    {
+     "value": 1.900404,
+     "expression": "AX*tan(alpha1)*tan(alpha2)/(tan(alpha1)+tan(alpha2))",
+     "count": 6
+    }
+   ],
+   "uses": [],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": [
+    "A",
+    "B",
+    "CLFR",
+    "GAX",
+    "X5",
+    "CLFC1",
+    "d1",
+    "d3",
+    "d5"
+   ]
+  },
+  {
+   "name": "GLC",
+   "component": "EVStream15",
+   "value": null,
+   "expression": "GlueCorr(d())",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "unresolved",
+    "value": null,
+    "reason": "unmodelled-function:d"
+   },
+   "laterRecords": [],
+   "uses": [],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": [
+    "X1"
+   ]
+  },
+  {
+   "name": "UL",
+   "component": "EVStream15",
+   "value": null,
+   "expression": "Yes",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "keyword",
+    "value": null,
+    "reason": ""
+   },
+   "laterRecords": [
+    {
+     "value": 1,
+     "expression": "UL",
+     "count": 1
+    },
+    {
+     "value": 0,
+     "expression": "LSC",
+     "count": 1
+    }
+   ],
+   "uses": [],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": [
+    "DFH"
+   ]
+  },
+  {
+   "name": "Boolean",
+   "component": "EVStream15",
+   "value": null,
+   "expression": "LSC",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "unresolved",
+    "value": null,
+    "reason": "unmodelled-function:d"
+   },
+   "laterRecords": [],
+   "uses": [
+    "LSC"
+   ],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": []
+  },
+  {
+   "name": "LSC",
+   "component": "EVStream15",
+   "value": null,
+   "expression": "LSCf(d())",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "unresolved",
+    "value": null,
+    "reason": "unmodelled-function:d"
+   },
+   "laterRecords": [
+    {
+     "value": 0.5,
+     "expression": "LSC",
+     "count": 1
+    },
+    {
+     "value": 0,
+     "expression": "",
+     "count": 1
+    },
+    {
+     "value": 0,
+     "expression": "PH",
+     "count": 1
+    }
+   ],
+   "uses": [],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": [
+    "UL",
+    "Boolean",
+    "DFH"
+   ]
+  },
+  {
+   "name": "PH",
+   "component": "EVStream15",
+   "value": 58.5,
+   "expression": "B-1.5",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "resolved",
+    "value": 58.5,
+    "reason": ""
+   },
+   "laterRecords": [
+    {
+     "value": 58.5,
+     "expression": "PH",
+     "count": 1
+    },
+    {
+     "value": 0,
+     "expression": "",
+     "count": 1
+    },
+    {
+     "value": 0,
+     "expression": "LL",
+     "count": 1
+    }
+   ],
+   "uses": [
+    "B"
+   ],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": [
+    "LSC",
+    "DFH"
+   ]
+  },
+  {
+   "name": "TEH",
+   "component": "EVStream15",
+   "value": 12,
+   "expression": "12",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "literal",
+    "value": 12,
+    "reason": ""
+   },
+   "laterRecords": [
+    {
+     "value": 12,
+     "expression": "TEH",
+     "count": 1
+    },
+    {
+     "value": 0,
+     "expression": "",
+     "count": 1
+    },
+    {
+     "value": 0,
+     "expression": "TEC",
+     "count": 1
+    }
+   ],
+   "uses": [],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": [
+    "DFH",
+    "TER",
+    "ASC74"
+   ]
+  },
+  {
+   "name": "DFH",
+   "component": "EVStream15",
+   "value": null,
+   "expression": "(PH+UL*LSC+TEH)/2",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "unresolved",
+    "value": null,
+    "reason": "keyword-dependency:Yes"
+   },
+   "laterRecords": [
+    {
+     "value": 35.5,
+     "expression": "DFH",
+     "count": 2
+    },
+    {
+     "value": 0,
+     "expression": "",
+     "count": 2
+    },
+    {
+     "value": 0,
+     "expression": "Z",
+     "count": 2
+    }
+   ],
+   "uses": [
+    "PH",
+    "UL",
+    "LSC",
+    "TEH"
+   ],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": [
+    "ASC43",
+    "ASC45"
+   ]
+  },
+  {
+   "name": "Z",
+   "component": "EVStream15",
+   "value": 7,
+   "expression": "7",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "literal",
+    "value": 7,
+    "reason": ""
+   },
+   "laterRecords": [
+    {
+     "value": 7,
+     "expression": "Z",
+     "count": 2
+    },
+    {
+     "value": 0,
+     "expression": "",
+     "count": 2
+    },
+    {
+     "value": 0,
+     "expression": "ZZ",
+     "count": 2
+    }
+   ],
+   "uses": [],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": [
+    "DFH",
+    "SLL"
+   ]
+  },
+  {
+   "name": "ZZ",
+   "component": "EVStream15",
+   "value": 2,
+   "expression": "2",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "literal",
+    "value": 2,
+    "reason": ""
+   },
+   "laterRecords": [
+    {
+     "value": 2,
+     "expression": "ZZ",
+     "count": 2
+    },
+    {
+     "value": 0,
+     "expression": "",
+     "count": 2
+    },
+    {
+     "value": 0,
+     "expression": "beta",
+     "count": 2
+    }
+   ],
+   "uses": [],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": [
+    "Z"
+   ]
+  },
+  {
+   "name": "beta",
+   "component": "EVStream15",
+   "value": 15,
+   "expression": "15",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "literal",
+    "value": 15,
+    "reason": ""
+   },
+   "laterRecords": [
+    {
+     "value": 15,
+     "expression": "beta",
+     "count": 2
+    },
+    {
+     "value": 0,
+     "expression": "",
+     "count": 2
+    },
+    {
+     "value": 0,
+     "expression": "DxZY",
+     "count": 2
+    },
+    {
+     "value": 65,
+     "expression": "gama",
+     "count": 2
+    },
+    {
+     "value": 48,
+     "expression": "gama",
+     "count": 1
+    }
+   ],
+   "uses": [],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": []
+  },
+  {
+   "name": "DxZY",
+   "component": "EVStream15",
+   "value": 3,
+   "expression": "3",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "literal",
+    "value": 3,
+    "reason": ""
+   },
+   "laterRecords": [
+    {
+     "value": 0.01,
+     "expression": "0.01",
+     "count": 1
+    },
+    {
+     "value": 3,
+     "expression": "DxZY",
+     "count": 2
+    },
+    {
+     "value": 0,
+     "expression": "",
+     "count": 2
+    }
+   ],
+   "uses": [],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": []
+  },
+  {
+   "name": "DyZY",
+   "component": "EVStream15",
+   "value": 3,
+   "expression": "DxZY",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "resolved",
+    "value": 3,
+    "reason": ""
+   },
+   "laterRecords": [
+    {
+     "value": 3,
+     "expression": "DyZY",
+     "count": 2
+    },
+    {
+     "value": 0.01,
+     "expression": "0.01",
+     "count": 2
+    }
+   ],
+   "uses": [
+    "DxZY"
+   ],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": []
+  },
+  {
+   "name": "ZX",
+   "component": "EVStream15",
+   "value": 5,
+   "expression": "5",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "literal",
+    "value": 5,
+    "reason": ""
+   },
+   "laterRecords": [
+    {
+     "value": 5,
+     "expression": "ZX",
+     "count": 2
+    },
+    {
+     "value": 0,
+     "expression": "DxZY",
+     "count": 2
+    },
+    {
+     "value": 0,
+     "expression": "DFC",
+     "count": 2
+    }
+   ],
+   "uses": [],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": []
+  },
+  {
+   "name": "DFC",
+   "component": "EVStream15",
+   "value": null,
+   "expression": "1.5*d()",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "unresolved",
+    "value": null,
+    "reason": "unmodelled-function:d"
+   },
+   "laterRecords": [
+    {
+     "value": 0.75,
+     "expression": "DFC",
+     "count": 2
+    },
+    {
+     "value": 0,
+     "expression": "",
+     "count": 2
+    }
+   ],
+   "uses": [],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": [
+    "ZX"
+   ]
+  },
+  {
+   "name": "TEC",
+   "component": "EVStream15",
+   "value": null,
+   "expression": "d()",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "unresolved",
+    "value": null,
+    "reason": "unmodelled-function:d"
+   },
+   "laterRecords": [
+    {
+     "value": 0.5,
+     "expression": "TEC",
+     "count": 1
+    },
+    {
+     "value": 0,
+     "expression": "",
+     "count": 1
+    }
+   ],
+   "uses": [],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": [
+    "TEH",
+    "SLL"
+   ]
+  },
+  {
+   "name": "SLO",
+   "component": "EVStream15",
+   "value": 0.75,
+   "expression": "0.75",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "literal",
+    "value": 0.75,
+    "reason": ""
+   },
+   "laterRecords": [
+    {
+     "value": 0.75,
+     "expression": "SLO",
+     "count": 1
+    },
+    {
+     "value": 0,
+     "expression": "",
+     "count": 1
+    },
+    {
+     "value": 0,
+     "expression": "SLD",
+     "count": 1
+    }
+   ],
+   "uses": [],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": [
+    "TER"
+   ]
+  },
+  {
+   "name": "SLD",
+   "component": "EVStream15",
+   "value": 1.5,
+   "expression": "1.50",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "literal",
+    "value": 1.5,
+    "reason": ""
+   },
+   "laterRecords": [
+    {
+     "value": 1.5,
+     "expression": "SLD",
+     "count": 1
+    },
+    {
+     "value": 0,
+     "expression": "",
+     "count": 1
+    }
+   ],
+   "uses": [],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": [
+    "SLO"
+   ]
+  },
+  {
+   "name": "SLL",
+   "component": "EVStream15",
+   "value": 9,
+   "expression": "Z+2",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "resolved",
+    "value": 9,
+    "reason": ""
+   },
+   "laterRecords": [
+    {
+     "value": 9,
+     "expression": "SLL",
+     "count": 1
+    },
+    {
+     "value": 0,
+     "expression": "TEC",
+     "count": 1
+    },
+    {
+     "value": 0,
+     "expression": "SLA",
+     "count": 1
+    }
+   ],
+   "uses": [
+    "Z"
+   ],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": []
+  },
+  {
+   "name": "SLA",
+   "component": "EVStream15",
+   "value": 90,
+   "expression": "90",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "literal",
+    "value": 90,
+    "reason": ""
+   },
+   "laterRecords": [
+    {
+     "value": 90,
+     "expression": "SLA",
+     "count": 1
+    },
+    {
+     "value": 0,
+     "expression": "",
+     "count": 1
+    }
+   ],
+   "uses": [],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": [
+    "SLL"
+   ]
+  },
+  {
+   "name": "TER",
+   "component": "EVStream15",
+   "value": 14,
+   "expression": "TEH+2",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "resolved",
+    "value": 14,
+    "reason": ""
+   },
+   "laterRecords": [
+    {
+     "value": 14,
+     "expression": "TER",
+     "count": 1
+    },
+    {
+     "value": 0,
+     "expression": "TEH",
+     "count": 1
+    },
+    {
+     "value": 0,
+     "expression": "SLO",
+     "count": 1
+    }
+   ],
+   "uses": [
+    "TEH"
+   ],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": []
+  },
+  {
+   "name": "CLFH",
+   "component": "EVStream15",
+   "value": 30,
+   "expression": "B/2",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "resolved",
+    "value": 30,
+    "reason": ""
+   },
+   "laterRecords": [
+    {
+     "value": 30,
+     "expression": "CLFH",
+     "count": 2
+    },
+    {
+     "value": 0,
+     "expression": "",
+     "count": 2
+    },
+    {
+     "value": 0,
+     "expression": "CLFA",
+     "count": 2
+    }
+   ],
+   "uses": [
+    "B"
+   ],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": [
+    "ASC48",
+    "ASC49"
+   ]
+  },
+  {
+   "name": "CLFA",
+   "component": "EVStream15",
+   "value": 70,
+   "expression": "70",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "literal",
+    "value": 70,
+    "reason": ""
+   },
+   "laterRecords": [
+    {
+     "value": 70,
+     "expression": "CLFA",
+     "count": 16
+    },
+    {
+     "value": 0,
+     "expression": "",
+     "count": 30
+    },
+    {
+     "value": 0,
+     "expression": "CLFR",
+     "count": 16
+    }
+   ],
+   "uses": [],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": [
+    "CLFH",
+    "gama1",
+    "h",
+    "c",
+    "ASC52",
+    "alpha1",
+    "ASC53",
+    "ASC54",
+    "ASC55",
+    "ASC56",
+    "ASC57",
+    "ASC58",
+    "ASC59",
+    "ASC60",
+    "ASC61",
+    "ASC62",
+    "ASC63",
+    "ASC64",
+    "ASC65"
+   ]
+  },
+  {
+   "name": "CB",
+   "component": "EVStream15",
+   "value": 10,
+   "expression": "10",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "literal",
+    "value": 10,
+    "reason": ""
+   },
+   "laterRecords": [
+    {
+     "value": 10,
+     "expression": "CB",
+     "count": 2
+    },
+    {
+     "value": 0,
+     "expression": "",
+     "count": 2
+    },
+    {
+     "value": 0,
+     "expression": "NH",
+     "count": 2
+    }
+   ],
+   "uses": [],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": [
+    "ASC50",
+    "ASC51"
+   ]
+  },
+  {
+   "name": "CPL",
+   "component": "EVStream15",
+   "value": 4,
+   "expression": "4",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "literal",
+    "value": 4,
+    "reason": ""
+   },
+   "laterRecords": [
+    {
+     "value": 0,
+     "expression": "",
+     "count": 2
+    }
+   ],
+   "uses": [],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": [
+    "NH"
+   ]
+  },
+  {
+   "name": "CLPH1",
+   "component": "EVStream15",
+   "value": 30,
+   "expression": "B/2",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "resolved",
+    "value": 30,
+    "reason": ""
+   },
+   "laterRecords": [
+    {
+     "value": 30,
+     "expression": "CLPH1",
+     "count": 2
+    },
+    {
+     "value": 0,
+     "expression": "",
+     "count": 2
+    }
+   ],
+   "uses": [
+    "B"
+   ],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": [
+    "CLPH",
+    "NH"
+   ]
+  },
+  {
+   "name": "CLPH",
+   "component": "EVStream15",
+   "value": 40,
+   "expression": "B/2+10",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "resolved",
+    "value": 40,
+    "reason": ""
+   },
+   "laterRecords": [
+    {
+     "value": 40,
+     "expression": "CLPH",
+     "count": 2
+    },
+    {
+     "value": 0,
+     "expression": "CLPH1+NH",
+     "count": 2
+    },
+    {
+     "value": 0,
+     "expression": "CLPC",
+     "count": 2
+    }
+   ],
+   "uses": [
+    "B"
+   ],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": []
+  },
+  {
+   "name": "CLPC",
+   "component": "EVStream15",
+   "value": 2,
+   "expression": "2",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "literal",
+    "value": 2,
+    "reason": ""
+   },
+   "laterRecords": [
+    {
+     "value": 2,
+     "expression": "CLPC",
+     "count": 2
+    },
+    {
+     "value": 0,
+     "expression": "",
+     "count": 2
+    }
+   ],
+   "uses": [],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": [
+    "CLPH"
+   ]
+  },
+  {
+   "name": "CLPA",
+   "component": "EVStream15",
+   "value": 87,
+   "expression": "87",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "literal",
+    "value": 87,
+    "reason": ""
+   },
+   "laterRecords": [
+    {
+     "value": 87,
+     "expression": "CLPA",
+     "count": 9
+    },
+    {
+     "value": 0,
+     "expression": "",
+     "count": 16
+    },
+    {
+     "value": 0,
+     "expression": "CLFR",
+     "count": 9
+    }
+   ],
+   "uses": [],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": [
+    "gama2",
+    "h1",
+    "c1",
+    "TA",
+    "alpha1",
+    "ASC66",
+    "ASC67",
+    "ASC68",
+    "ASC69",
+    "ASC70",
+    "ASC71",
+    "ASC72"
+   ]
+  },
+  {
+   "name": "CLFR",
+   "component": "EVStream15",
+   "value": 1,
+   "expression": "1",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "literal",
+    "value": 1,
+    "reason": ""
+   },
+   "laterRecords": [
+    {
+     "value": 0,
+     "expression": "max((h-CLFR)/c+0.1, (h1-CLFR)/c1+0.1)/2",
+     "count": 1
+    },
+    {
+     "value": 1,
+     "expression": "CLFR",
+     "count": 25
+    },
+    {
+     "value": 0,
+     "expression": "",
+     "count": 46
+    },
+    {
+     "value": 0,
+     "expression": "h",
+     "count": 4
+    },
+    {
+     "value": 0,
+     "expression": "alpha1",
+     "count": 3
+    },
+    {
+     "value": 0,
+     "expression": "GAX",
+     "count": 18
+    }
+   ],
+   "uses": [],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": [
+    "CLFA",
+    "CLPA",
+    "h",
+    "h1",
+    "CLFC1",
+    "FR"
+   ]
+  },
+  {
+   "name": "gama1",
+   "component": "EVStream15",
+   "value": 65,
+   "expression": "180-45-CLFA",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "resolved",
+    "value": 65,
+    "reason": ""
+   },
+   "laterRecords": [],
+   "uses": [
+    "CLFA"
+   ],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": []
+  },
+  {
+   "name": "h",
+   "component": "EVStream15",
+   "value": 1.817042,
+   "expression": "CLFR/sin(gama1/2)*sin(CLFA+gama1/2)",
+   "liveRecord": "definition",
+   "resolution": null,
+   "laterRecords": [
+    {
+     "value": 1.817042,
+     "expression": "h",
+     "count": 4
+    },
+    {
+     "value": 0,
+     "expression": "",
+     "count": 4
+    },
+    {
+     "value": 0,
+     "expression": "c",
+     "count": 4
+    },
+    {
+     "value": 1.817042,
+     "expression": "FR/sin(gama/2)*sin(alpha1+gama/2)",
+     "count": 14
+    },
+    {
+     "value": 2.295295,
+     "expression": "FR/sin(gama/2)*sin(alpha1+gama/2)",
+     "count": 7
+    }
+   ],
+   "uses": [
+    "CLFR",
+    "gama1",
+    "CLFA"
+   ],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": []
+  },
+  {
+   "name": "c",
+   "component": "EVStream15",
+   "value": 0.7331538290774992,
+   "expression": "sin(45)*sin(CLFA)/sin(gama1)",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "resolved",
+    "value": 0.7331538290774992,
+    "reason": ""
+   },
+   "laterRecords": [
+    {
+     "value": 0.733154,
+     "expression": "c",
+     "count": 4
+    },
+    {
+     "value": 0,
+     "expression": "",
+     "count": 4
+    },
+    {
+     "value": 0,
+     "expression": "h1",
+     "count": 4
+    },
+    {
+     "value": 0.733154,
+     "expression": "sin(alpha2)*sin(alpha1)/sin(gama)",
+     "count": 14
+    },
+    {
+     "value": 0.950202,
+     "expression": "sin(alpha2)*sin(alpha1)/sin(gama)",
+     "count": 7
+    }
+   ],
+   "uses": [
+    "CLFA",
+    "gama1"
+   ],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": []
+  },
+  {
+   "name": "gama2",
+   "component": "EVStream15",
+   "value": 48,
+   "expression": "180-45-CLPA",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "resolved",
+    "value": 48,
+    "reason": ""
+   },
+   "laterRecords": [],
+   "uses": [
+    "CLPA"
+   ],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": []
+  },
+  {
+   "name": "h1",
+   "component": "EVStream15",
+   "value": 2.2952946148085758,
+   "expression": "CLFR/sin(gama2/2)*sin(CLPA+gama2/2)",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "resolved",
+    "value": 2.2952946148085758,
+    "reason": ""
+   },
+   "laterRecords": [
+    {
+     "value": 2.295295,
+     "expression": "h1",
+     "count": 4
+    },
+    {
+     "value": 0,
+     "expression": "",
+     "count": 4
+    },
+    {
+     "value": 0,
+     "expression": "c1",
+     "count": 4
+    }
+   ],
+   "uses": [
+    "CLFR",
+    "gama2",
+    "CLPA"
+   ],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": []
+  },
+  {
+   "name": "c1",
+   "component": "EVStream15",
+   "value": 0.9502020221489198,
+   "expression": "sin(45)*sin(CLPA)/sin(gama2)",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "resolved",
+    "value": 0.9502020221489198,
+    "reason": ""
+   },
+   "laterRecords": [
+    {
+     "value": 0.950202,
+     "expression": "c1",
+     "count": 4
+    },
+    {
+     "value": 0,
+     "expression": "",
+     "count": 4
+    },
+    {
+     "value": 0.000046,
+     "expression": "d2-d1+d3",
+     "count": 4
+    },
+    {
+     "value": 0.061949,
+     "expression": "d2-d1+d3",
+     "count": 2
+    }
+   ],
+   "uses": [
+    "CLPA",
+    "gama2"
+   ],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": []
+  },
+  {
+   "name": "GAX",
+   "component": "EVStream15",
+   "value": 203.33156490566418,
+   "expression": "2*CLFC1",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "resolved",
+    "value": 203.33156490566418,
+    "reason": ""
+   },
+   "laterRecords": [
+    {
+     "value": 2,
+     "expression": "GAX",
+     "count": 18
+    },
+    {
+     "value": 0,
+     "expression": "",
+     "count": 18
+    },
+    {
+     "value": 0,
+     "expression": "alpha1",
+     "count": 18
+    },
+    {
+     "value": 0,
+     "expression": "(h-FR)/c+0.1",
+     "count": 18
+    }
+   ],
+   "uses": [
+    "CLFC1"
+   ],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": [
+    "CLFR"
+   ]
+  },
+  {
+   "name": "ExtL",
+   "component": "EVStream15",
+   "value": 3,
+   "expression": "3",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "literal",
+    "value": 3,
+    "reason": ""
+   },
+   "laterRecords": [
+    {
+     "value": 3,
+     "expression": "ExtL",
+     "count": 1
+    },
+    {
+     "value": 0,
+     "expression": "",
+     "count": 1
+    },
+    {
+     "value": 0,
+     "expression": "DxCh",
+     "count": 1
+    }
+   ],
+   "uses": [],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": []
+  },
+  {
+   "name": "ChL",
+   "component": "EVStream15",
+   "value": 1.5,
+   "expression": "1.5",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "literal",
+    "value": 1.5,
+    "reason": ""
+   },
+   "laterRecords": [
+    {
+     "value": 1.5,
+     "expression": "ChL",
+     "count": 1
+    },
+    {
+     "value": 0,
+     "expression": "",
+     "count": 1
+    },
+    {
+     "value": 0,
+     "expression": "ActiveX",
+     "count": 1
+    }
+   ],
+   "uses": [],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": []
+  },
+  {
+   "name": "CLFC2",
+   "component": "EVStream15",
+   "value": null,
+   "expression": "switch(EdgeType, Flat, 0, Chamfer, d(), LineExt, d())",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "unresolved",
+    "value": null,
+    "reason": "keyword-dependency:EdgeType"
+   },
+   "laterRecords": [
+    {
+     "value": 0,
+     "expression": "",
+     "count": 2
+    },
+    {
+     "value": 0,
+     "expression": "CLFC2",
+     "count": 1
+    },
+    {
+     "value": 0,
+     "expression": "CLFC1",
+     "count": 1
+    },
+    {
+     "value": 1,
+     "expression": "CLFC12",
+     "count": 1
+    }
+   ],
+   "uses": [],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": [
+    "DxCh",
+    "CLFC1"
+   ]
+  },
+  {
+   "name": "CLPC2",
+   "component": "EVStream15",
+   "value": 0,
+   "expression": "0",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "literal",
+    "value": 0,
+    "reason": ""
+   },
+   "laterRecords": [
+    {
+     "value": 1,
+     "expression": "CLFC1",
+     "count": 1
+    },
+    {
+     "value": 0,
+     "expression": "CLPC2",
+     "count": 1
+    },
+    {
+     "value": 0,
+     "expression": "",
+     "count": 1
+    },
+    {
+     "value": 0,
+     "expression": "CLPC1",
+     "count": 1
+    }
+   ],
+   "uses": [],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": [
+    "CLFC1"
+   ]
+  },
+  {
+   "name": "DxCh",
+   "component": "EVStream15",
+   "value": null,
+   "expression": "CLFC2",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "unresolved",
+    "value": null,
+    "reason": "keyword-dependency:EdgeType"
+   },
+   "laterRecords": [
+    {
+     "value": 0,
+     "expression": "DxCh",
+     "count": 1
+    },
+    {
+     "value": 0,
+     "expression": "",
+     "count": 1
+    },
+    {
+     "value": 0,
+     "expression": "ChL",
+     "count": 1
+    }
+   ],
+   "uses": [
+    "CLFC2"
+   ],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": []
+  },
+  {
+   "name": "GL",
+   "component": "EVStream15",
+   "value": 10,
+   "expression": "10",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "literal",
+    "value": 10,
+    "reason": ""
+   },
+   "laterRecords": [
+    {
+     "value": 0,
+     "expression": "GLA",
+     "count": 2
+    },
+    {
+     "value": 10,
+     "expression": "GL",
+     "count": 1
+    },
+    {
+     "value": 0,
+     "expression": "",
+     "count": 1
+    }
+   ],
+   "uses": [],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": [
+    "ASC34"
+   ]
+  },
+  {
+   "name": "GLA",
+   "component": "EVStream15",
+   "value": 75,
+   "expression": "75",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "literal",
+    "value": 75,
+    "reason": ""
+   },
+   "laterRecords": [
+    {
+     "value": 75,
+     "expression": "GLA",
+     "count": 1
+    },
+    {
+     "value": 0,
+     "expression": "",
+     "count": 1
+    },
+    {
+     "value": 0,
+     "expression": "GLA1",
+     "count": 1
+    }
+   ],
+   "uses": [],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": [
+    "GL"
+   ]
+  },
+  {
+   "name": "GLA1",
+   "component": "EVStream15",
+   "value": 45,
+   "expression": "45",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "literal",
+    "value": 45,
+    "reason": ""
+   },
+   "laterRecords": [
+    {
+     "value": 45,
+     "expression": "GLA1",
+     "count": 1
+    },
+    {
+     "value": 0,
+     "expression": "",
+     "count": 1
+    },
+    {
+     "value": 0,
+     "expression": "ActiveX",
+     "count": 1
+    }
+   ],
+   "uses": [],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": [
+    "GLA"
+   ]
+  },
+  {
+   "name": "BSC1",
+   "component": "EVStream15",
+   "value": null,
+   "expression": "X1",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "unresolved",
+    "value": null,
+    "reason": "unmodelled-function:d"
+   },
+   "laterRecords": [],
+   "uses": [
+    "X1"
+   ],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": []
+  },
+  {
+   "name": "X1",
+   "component": "EVStream15",
+   "value": null,
+   "expression": "B-GLC",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "unresolved",
+    "value": null,
+    "reason": "unmodelled-function:d"
+   },
+   "laterRecords": [
+    {
+     "value": 0,
+     "expression": "X2",
+     "count": 1
+    }
+   ],
+   "uses": [
+    "B",
+    "GLC"
+   ],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": [
+    "BSC1"
+   ]
+  },
+  {
+   "name": "X2",
+   "component": "EVStream15",
+   "value": 90,
+   "expression": "A",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "resolved",
+    "value": 90,
+    "reason": ""
+   },
+   "laterRecords": [
+    {
+     "value": 0,
+     "expression": "X3",
+     "count": 1
+    }
+   ],
+   "uses": [
+    "A"
+   ],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": [
+    "X1"
+   ]
+  },
+  {
+   "name": "X3",
+   "component": "EVStream15",
+   "value": 60,
+   "expression": "B",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "resolved",
+    "value": 60,
+    "reason": ""
+   },
+   "laterRecords": [
+    {
+     "value": 0,
+     "expression": "X4",
+     "count": 1
+    }
+   ],
+   "uses": [
+    "B"
+   ],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": [
+    "X2"
+   ]
+  },
+  {
+   "name": "X4",
+   "component": "EVStream15",
+   "value": 90,
+   "expression": "A",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "resolved",
+    "value": 90,
+    "reason": ""
+   },
+   "laterRecords": [
+    {
+     "value": 0,
+     "expression": "X5",
+     "count": 1
+    }
+   ],
+   "uses": [
+    "A"
+   ],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": [
+    "X3"
+   ]
+  },
+  {
+   "name": "X5",
+   "component": "EVStream15",
+   "value": 150,
+   "expression": "H",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "resolved",
+    "value": 150,
+    "reason": ""
+   },
+   "laterRecords": [],
+   "uses": [
+    "H"
+   ],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": [
+    "X4"
+   ]
+  },
+  {
+   "name": "ASC34",
+   "component": "EVStream15",
+   "value": 10,
+   "expression": "GL",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "resolved",
+    "value": 10,
+    "reason": ""
+   },
+   "laterRecords": [],
+   "uses": [
+    "GL"
+   ],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": []
+  },
+  {
+   "name": "ASC43",
+   "component": "EVStream15",
+   "value": null,
+   "expression": "DFH",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "unresolved",
+    "value": null,
+    "reason": "keyword-dependency:Yes"
+   },
+   "laterRecords": [],
+   "uses": [
+    "DFH"
+   ],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": []
+  },
+  {
+   "name": "ASC44",
+   "component": "EVStream15",
+   "value": null,
+   "expression": "d",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "unresolved",
+    "value": null,
+    "reason": "unknown-name:d"
+   },
+   "laterRecords": [],
+   "uses": [],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": []
+  },
+  {
+   "name": "LL",
+   "component": "EVStream15",
+   "value": 1,
+   "expression": "1",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "literal",
+    "value": 1,
+    "reason": ""
+   },
+   "laterRecords": [],
+   "uses": [],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": [
+    "PH"
+   ]
+  },
+  {
+   "name": "ASC45",
+   "component": "EVStream15",
+   "value": null,
+   "expression": "DFH",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "unresolved",
+    "value": null,
+    "reason": "keyword-dependency:Yes"
+   },
+   "laterRecords": [],
+   "uses": [
+    "DFH"
+   ],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": []
+  },
+  {
+   "name": "ASC48",
+   "component": "EVStream15",
+   "value": 30,
+   "expression": "CLFH",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "resolved",
+    "value": 30,
+    "reason": ""
+   },
+   "laterRecords": [],
+   "uses": [
+    "CLFH"
+   ],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": []
+  },
+  {
+   "name": "CLFC1",
+   "component": "EVStream15",
+   "value": 101.66578245283209,
+   "expression": "max((h-CLFR)/c+0.1, (h1-CLFR)/c1+0.1)/2",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "resolved",
+    "value": 101.66578245283209,
+    "reason": ""
+   },
+   "laterRecords": [
+    {
+     "value": 0,
+     "expression": "CLFC2",
+     "count": 1
+    },
+    {
+     "value": 1,
+     "expression": "CLFC11",
+     "count": 1
+    },
+    {
+     "value": 0,
+     "expression": "max((h-CLFR)/c+0.1, (h1-CLFR)/c1+0.1)/2",
+     "count": 3
+    },
+    {
+     "value": 0,
+     "expression": "CLFC1",
+     "count": 1
+    },
+    {
+     "value": 1,
+     "expression": "CLFC12",
+     "count": 1
+    },
+    {
+     "value": 0,
+     "expression": "CLPC1",
+     "count": 1
+    },
+    {
+     "value": 0,
+     "expression": "",
+     "count": 3
+    },
+    {
+     "value": 0,
+     "expression": "CLPC2",
+     "count": 1
+    }
+   ],
+   "uses": [
+    "H",
+    "CLFR",
+    "c",
+    "h1",
+    "c1"
+   ],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": [
+    "GAX",
+    "CLFC2",
+    "CLPC2",
+    "CLPC1"
+   ]
+  },
+  {
+   "name": "CLFC11",
+   "component": "EVStream15",
+   "value": 0,
+   "expression": "",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "stored",
+    "value": null,
+    "reason": "no-expression-stated"
+   },
+   "laterRecords": [],
+   "uses": [],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": [
+    "CLFC1"
+   ]
+  },
+  {
+   "name": "ASC49",
+   "component": "EVStream15",
+   "value": 30,
+   "expression": "CLFH",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "resolved",
+    "value": 30,
+    "reason": ""
+   },
+   "laterRecords": [],
+   "uses": [
+    "CLFH"
+   ],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": []
+  },
+  {
+   "name": "CLFC12",
+   "component": "EVStream15",
+   "value": 0,
+   "expression": "",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "stored",
+    "value": null,
+    "reason": "no-expression-stated"
+   },
+   "laterRecords": [
+    {
+     "value": 0,
+     "expression": "",
+     "count": 1
+    }
+   ],
+   "uses": [],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": [
+    "CLFC2",
+    "CLFC1"
+   ]
+  },
+  {
+   "name": "ASC50",
+   "component": "EVStream15",
+   "value": 10,
+   "expression": "CB",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "resolved",
+    "value": 10,
+    "reason": ""
+   },
+   "laterRecords": [],
+   "uses": [
+    "CB"
+   ],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": []
+  },
+  {
+   "name": "NH",
+   "component": "EVStream15",
+   "value": 4,
+   "expression": "CPL",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "resolved",
+    "value": 4,
+    "reason": ""
+   },
+   "laterRecords": [
+    {
+     "value": 0,
+     "expression": "CLPH1",
+     "count": 2
+    },
+    {
+     "value": 4,
+     "expression": "CPL",
+     "count": 1
+    }
+   ],
+   "uses": [
+    "CPL"
+   ],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": [
+    "CB",
+    "CLPH"
+   ]
+  },
+  {
+   "name": "TA",
+   "component": "EVStream15",
+   "value": 0.1,
+   "expression": "0.1",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "literal",
+    "value": 0.1,
+    "reason": ""
+   },
+   "laterRecords": [
+    {
+     "value": 0,
+     "expression": "CLPA",
+     "count": 2
+    },
+    {
+     "value": 0.1,
+     "expression": "0.1",
+     "count": 1
+    }
+   ],
+   "uses": [],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": []
+  },
+  {
+   "name": "CLPC1",
+   "component": "EVStream15",
+   "value": 101.66578245283209,
+   "expression": "CLFC1",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "resolved",
+    "value": 101.66578245283209,
+    "reason": ""
+   },
+   "laterRecords": [
+    {
+     "value": 1,
+     "expression": "CLFC1",
+     "count": 1
+    }
+   ],
+   "uses": [
+    "CLFC1"
+   ],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": [
+    "CLPC2",
+    "CLFC1"
+   ]
+  },
+  {
+   "name": "ASC51",
+   "component": "EVStream15",
+   "value": 10,
+   "expression": "CB",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "resolved",
+    "value": 10,
+    "reason": ""
+   },
+   "laterRecords": [],
+   "uses": [
+    "CB"
+   ],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": []
+  },
+  {
+   "name": "ASC52",
+   "component": "EVStream15",
+   "value": 70,
+   "expression": "CLFA",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "resolved",
+    "value": 70,
+    "reason": ""
+   },
+   "laterRecords": [],
+   "uses": [
+    "CLFA"
+   ],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": []
+  },
+  {
+   "name": "alpha1",
+   "component": "EVStream15",
+   "value": 70,
+   "expression": "CLFA",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "resolved",
+    "value": 70,
+    "reason": ""
+   },
+   "laterRecords": [
+    {
+     "value": 70,
+     "expression": "CLFA",
+     "count": 13
+    },
+    {
+     "value": 87,
+     "expression": "CLPA",
+     "count": 7
+    }
+   ],
+   "uses": [
+    "CLFA"
+   ],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": []
+  },
+  {
+   "name": "alpha2",
+   "component": "EVStream15",
+   "value": 45,
+   "expression": "45",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "literal",
+    "value": 45,
+    "reason": ""
+   },
+   "laterRecords": [
+    {
+     "value": 45,
+     "expression": "45",
+     "count": 20
+    }
+   ],
+   "uses": [],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": []
+  },
+  {
+   "name": "FR",
+   "component": "EVStream15",
+   "value": 1,
+   "expression": "CLFR",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "resolved",
+    "value": 1,
+    "reason": ""
+   },
+   "laterRecords": [
+    {
+     "value": 1,
+     "expression": "CLFR",
+     "count": 20
+    }
+   ],
+   "uses": [
+    "CLFR"
+   ],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": [
+    "h",
+    "GAX",
+    "L1",
+    "a1",
+    "d1",
+    "d2",
+    "d4"
+   ]
+  },
+  {
+   "name": "gama",
+   "component": "EVStream15",
+   "value": 65,
+   "expression": "180-alpha1-alpha2",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "resolved",
+    "value": 65,
+    "reason": ""
+   },
+   "laterRecords": [
+    {
+     "value": 0,
+     "expression": "",
+     "count": 3
+    },
+    {
+     "value": 65,
+     "expression": "180-alpha1-alpha2",
+     "count": 13
+    },
+    {
+     "value": 48,
+     "expression": "180-alpha1-alpha2",
+     "count": 7
+    }
+   ],
+   "uses": [
+    "alpha1",
+    "alpha2"
+   ],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": []
+  },
+  {
+   "name": "ASC53",
+   "component": "EVStream15",
+   "value": 70,
+   "expression": "CLFA",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "resolved",
+    "value": 70,
+    "reason": ""
+   },
+   "laterRecords": [],
+   "uses": [
+    "CLFA"
+   ],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": []
+  },
+  {
+   "name": "L1",
+   "component": "EVStream15",
+   "value": 1.5696855771174902,
+   "expression": "FR/tan(gama/2)",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "resolved",
+    "value": 1.5696855771174902,
+    "reason": ""
+   },
+   "laterRecords": [
+    {
+     "value": 1.569686,
+     "expression": "FR/tan(gama/2)",
+     "count": 11
+    },
+    {
+     "value": 2.246037,
+     "expression": "FR/tan(gama/2)",
+     "count": 6
+    }
+   ],
+   "uses": [
+    "FR",
+    "gama"
+   ],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": [
+    "UP1",
+    "UP2"
+   ]
+  },
+  {
+   "name": "l1",
+   "component": "EVStream15",
+   "value": 1.560412,
+   "expression": "AX*sin(alpha2)/sin(gama)",
+   "liveRecord": "definition",
+   "resolution": null,
+   "laterRecords": [
+    {
+     "value": 1.560412,
+     "expression": "AX*sin(alpha2)/sin(gama)",
+     "count": 5
+    },
+    {
+     "value": 1.903012,
+     "expression": "AX*sin(alpha2)/sin(gama)",
+     "count": 3
+    }
+   ],
+   "uses": [
+    "alpha2",
+    "gama"
+   ],
+   "undefinedUses": [
+    "AX"
+   ],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [
+    "AX"
+   ],
+   "drives": [],
+   "usedByNames": []
+  },
+  {
+   "name": "UP1",
+   "component": "EVStream15",
+   "value": null,
+   "expression": "SWITCH(L1-l1,1,1,-1,0)",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "unresolved",
+    "value": null,
+    "reason": "unmodelled-function:SWITCH"
+   },
+   "laterRecords": [
+    {
+     "value": 1,
+     "expression": "SWITCH(L1-l1,1,1,-1,0)",
+     "count": 8
+    }
+   ],
+   "uses": [
+    "L1"
+   ],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": [
+    "CL",
+    "HSL"
+   ]
+  },
+  {
+   "name": "a1",
+   "component": "EVStream15",
+   "value": 1.5696855771174902,
+   "expression": "FR/tan(gama/2)",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "resolved",
+    "value": 1.5696855771174902,
+    "reason": ""
+   },
+   "laterRecords": [
+    {
+     "value": 1.569686,
+     "expression": "FR/tan(gama/2)",
+     "count": 3
+    },
+    {
+     "value": 2.246037,
+     "expression": "FR/tan(gama/2)",
+     "count": 2
+    }
+   ],
+   "uses": [
+    "FR",
+    "gama"
+   ],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": []
+  },
+  {
+   "name": "a2",
+   "component": "EVStream15",
+   "value": 88.4303144228825,
+   "expression": "A-a1",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "resolved",
+    "value": 88.4303144228825,
+    "reason": ""
+   },
+   "laterRecords": [
+    {
+     "value": -0.009274,
+     "expression": "A-a1",
+     "count": 1
+    },
+    {
+     "value": -0.343025,
+     "expression": "A-a1",
+     "count": 1
+    }
+   ],
+   "uses": [
+    "A",
+    "a1"
+   ],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": []
+  },
+  {
+   "name": "CL",
+   "component": "EVStream15",
+   "value": null,
+   "expression": "(1-UP1)*a2",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "unresolved",
+    "value": null,
+    "reason": "unmodelled-function:SWITCH"
+   },
+   "laterRecords": [
+    {
+     "value": 0.503987,
+     "expression": "(1-UP2)*b2",
+     "count": 2
+    },
+    {
+     "value": 0.000046,
+     "expression": "UP1*c1",
+     "count": 2
+    },
+    {
+     "value": 0,
+     "expression": "UP2*c2",
+     "count": 3
+    },
+    {
+     "value": 0,
+     "expression": "(1-UP1)*a2",
+     "count": 2
+    },
+    {
+     "value": 0.44154,
+     "expression": "(1-UP2)*b2",
+     "count": 1
+    },
+    {
+     "value": 0.061949,
+     "expression": "UP1*c1",
+     "count": 1
+    }
+   ],
+   "uses": [
+    "UP1",
+    "a2"
+   ],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": []
+  },
+  {
+   "name": "CO",
+   "component": "EVStream15",
+   "value": 0,
+   "expression": "0",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "literal",
+    "value": 0,
+    "reason": ""
+   },
+   "laterRecords": [
+    {
+     "value": 0,
+     "expression": "0",
+     "count": 11
+    }
+   ],
+   "uses": [],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": []
+  },
+  {
+   "name": "ASC54",
+   "component": "EVStream15",
+   "value": 70,
+   "expression": "CLFA",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "resolved",
+    "value": 70,
+    "reason": ""
+   },
+   "laterRecords": [],
+   "uses": [
+    "CLFA"
+   ],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": []
+  },
+  {
+   "name": "l2",
+   "component": "EVStream15",
+   "value": null,
+   "expression": "AX*sin(alpha1)/sin(gama)",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "unresolved",
+    "value": null,
+    "reason": "unknown-name:AX"
+   },
+   "laterRecords": [
+    {
+     "value": 2.073672,
+     "expression": "AX*sin(alpha1)/sin(gama)",
+     "count": 5
+    },
+    {
+     "value": 2.687577,
+     "expression": "AX*sin(alpha1)/sin(gama)",
+     "count": 3
+    }
+   ],
+   "uses": [
+    "alpha1",
+    "gama"
+   ],
+   "undefinedUses": [
+    "AX"
+   ],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [
+    "AX"
+   ],
+   "drives": [],
+   "usedByNames": []
+  },
+  {
+   "name": "UP2",
+   "component": "EVStream15",
+   "value": null,
+   "expression": "SWITCH(L1-l2,1,1,-1,0)",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "unresolved",
+    "value": null,
+    "reason": "unknown-name:AX"
+   },
+   "laterRecords": [
+    {
+     "value": 0,
+     "expression": "SWITCH(L1-l2,1,1,-1,0)",
+     "count": 8
+    }
+   ],
+   "uses": [
+    "L1",
+    "l2"
+   ],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": [
+    "CL",
+    "HSL"
+   ]
+  },
+  {
+   "name": "b2",
+   "component": "EVStream15",
+   "value": 58.43031442288251,
+   "expression": "B-a1",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "resolved",
+    "value": 58.43031442288251,
+    "reason": ""
+   },
+   "laterRecords": [
+    {
+     "value": 0.503987,
+     "expression": "B-a1",
+     "count": 1
+    },
+    {
+     "value": 0.44154,
+     "expression": "B-a1",
+     "count": 1
+    }
+   ],
+   "uses": [
+    "B",
+    "a1"
+   ],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": []
+  },
+  {
+   "name": "ASC55",
+   "component": "EVStream15",
+   "value": 70,
+   "expression": "CLFA",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "resolved",
+    "value": 70,
+    "reason": ""
+   },
+   "laterRecords": [],
+   "uses": [
+    "CLFA"
+   ],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": []
+  },
+  {
+   "name": "d1",
+   "component": "EVStream15",
+   "value": 1,
+   "expression": "sqrt(FR*FR-(H-h)*(H-h))",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "resolved",
+    "value": 1,
+    "reason": ""
+   },
+   "laterRecords": [
+    {
+     "value": 0.936475,
+     "expression": "sqrt(FR*FR-(H-h)*(H-h))",
+     "count": 7
+    },
+    {
+     "value": 0.918728,
+     "expression": "sqrt(FR*FR-(H-h)*(H-h))",
+     "count": 4
+    }
+   ],
+   "uses": [
+    "FR",
+    "H"
+   ],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": []
+  },
+  {
+   "name": "d2",
+   "component": "EVStream15",
+   "value": 1.0641777724759123,
+   "expression": "FR/sin(alpha1)",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "resolved",
+    "value": 1.0641777724759123,
+    "reason": ""
+   },
+   "laterRecords": [
+    {
+     "value": 1.064178,
+     "expression": "FR/sin(alpha1)",
+     "count": 3
+    },
+    {
+     "value": 1.001372,
+     "expression": "FR/sin(alpha1)",
+     "count": 2
+    }
+   ],
+   "uses": [
+    "FR",
+    "alpha1"
+   ],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": []
+  },
+  {
+   "name": "d3",
+   "component": "EVStream15",
+   "value": 0,
+   "expression": "(H-h)/tan(alpha1)",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "resolved",
+    "value": 0,
+    "reason": ""
+   },
+   "laterRecords": [
+    {
+     "value": -0.127657,
+     "expression": "(H-h)/tan(alpha1)",
+     "count": 3
+    },
+    {
+     "value": -0.020695,
+     "expression": "(H-h)/tan(alpha1)",
+     "count": 2
+    }
+   ],
+   "uses": [
+    "H",
+    "alpha1"
+   ],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": []
+  },
+  {
+   "name": "HSL",
+   "component": "EVStream15",
+   "value": null,
+   "expression": "(1-UP1)*c1",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "unresolved",
+    "value": null,
+    "reason": "unmodelled-function:SWITCH"
+   },
+   "laterRecords": [
+    {
+     "value": 0.127004,
+     "expression": "(1-UP2)*c2",
+     "count": 2
+    },
+    {
+     "value": 0,
+     "expression": "(1-UP1)*c1",
+     "count": 2
+    },
+    {
+     "value": 0.100595,
+     "expression": "(1-UP2)*c2",
+     "count": 1
+    }
+   ],
+   "uses": [
+    "UP1",
+    "c1"
+   ],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": []
+  },
+  {
+   "name": "ASC56",
+   "component": "EVStream15",
+   "value": 70,
+   "expression": "CLFA",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "resolved",
+    "value": 70,
+    "reason": ""
+   },
+   "laterRecords": [],
+   "uses": [
+    "CLFA"
+   ],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": []
+  },
+  {
+   "name": "d4",
+   "component": "EVStream15",
+   "value": 1.4142135623730951,
+   "expression": "FR/sin(alpha2)",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "resolved",
+    "value": 1.4142135623730951,
+    "reason": ""
+   },
+   "laterRecords": [
+    {
+     "value": 1.414214,
+     "expression": "FR/sin(alpha2)",
+     "count": 5
+    }
+   ],
+   "uses": [
+    "FR",
+    "alpha2"
+   ],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": []
+  },
+  {
+   "name": "d5",
+   "component": "EVStream15",
+   "value": 0,
+   "expression": "(H-h)/tan(alpha2)",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "resolved",
+    "value": 0,
+    "reason": ""
+   },
+   "laterRecords": [
+    {
+     "value": -0.350734,
+     "expression": "(H-h)/tan(alpha2)",
+     "count": 3
+    },
+    {
+     "value": -0.394891,
+     "expression": "(H-h)/tan(alpha2)",
+     "count": 2
+    }
+   ],
+   "uses": [
+    "H",
+    "alpha2"
+   ],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": []
+  },
+  {
+   "name": "c2",
+   "component": "EVStream15",
+   "value": 0.41421356237309515,
+   "expression": "d4-d1+d5",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "resolved",
+    "value": 0.41421356237309515,
+    "reason": ""
+   },
+   "laterRecords": [
+    {
+     "value": 0.127004,
+     "expression": "d4-d1+d5",
+     "count": 3
+    },
+    {
+     "value": 0.100595,
+     "expression": "d4-d1+d5",
+     "count": 2
+    }
+   ],
+   "uses": [
+    "d4",
+    "d1",
+    "d5"
+   ],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": []
+  },
+  {
+   "name": "ASC57",
+   "component": "EVStream15",
+   "value": 70,
+   "expression": "CLFA",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "resolved",
+    "value": 70,
+    "reason": ""
+   },
+   "laterRecords": [],
+   "uses": [
+    "CLFA"
+   ],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": []
+  },
+  {
+   "name": "ASC58",
+   "component": "EVStream15",
+   "value": 70,
+   "expression": "CLFA",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "resolved",
+    "value": 70,
+    "reason": ""
+   },
+   "laterRecords": [],
+   "uses": [
+    "CLFA"
+   ],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": []
+  },
+  {
+   "name": "ASC59",
+   "component": "EVStream15",
+   "value": 70,
+   "expression": "CLFA",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "resolved",
+    "value": 70,
+    "reason": ""
+   },
+   "laterRecords": [],
+   "uses": [
+    "CLFA"
+   ],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": []
+  },
+  {
+   "name": "ASC60",
+   "component": "EVStream15",
+   "value": 70,
+   "expression": "CLFA",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "resolved",
+    "value": 70,
+    "reason": ""
+   },
+   "laterRecords": [],
+   "uses": [
+    "CLFA"
+   ],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": []
+  },
+  {
+   "name": "ASC61",
+   "component": "EVStream15",
+   "value": 70,
+   "expression": "CLFA",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "resolved",
+    "value": 70,
+    "reason": ""
+   },
+   "laterRecords": [],
+   "uses": [
+    "CLFA"
+   ],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": []
+  },
+  {
+   "name": "ASC62",
+   "component": "EVStream15",
+   "value": 70,
+   "expression": "CLFA",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "resolved",
+    "value": 70,
+    "reason": ""
+   },
+   "laterRecords": [],
+   "uses": [
+    "CLFA"
+   ],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": []
+  },
+  {
+   "name": "ASC63",
+   "component": "EVStream15",
+   "value": 70,
+   "expression": "CLFA",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "resolved",
+    "value": 70,
+    "reason": ""
+   },
+   "laterRecords": [],
+   "uses": [
+    "CLFA"
+   ],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": []
+  },
+  {
+   "name": "ASC64",
+   "component": "EVStream15",
+   "value": 70,
+   "expression": "CLFA",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "resolved",
+    "value": 70,
+    "reason": ""
+   },
+   "laterRecords": [],
+   "uses": [
+    "CLFA"
+   ],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": []
+  },
+  {
+   "name": "ASC65",
+   "component": "EVStream15",
+   "value": 70,
+   "expression": "CLFA",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "resolved",
+    "value": 70,
+    "reason": ""
+   },
+   "laterRecords": [],
+   "uses": [
+    "CLFA"
+   ],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": []
+  },
+  {
+   "name": "ASC66",
+   "component": "EVStream15",
+   "value": 87,
+   "expression": "CLPA",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "resolved",
+    "value": 87,
+    "reason": ""
+   },
+   "laterRecords": [],
+   "uses": [
+    "CLPA"
+   ],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": []
+  },
+  {
+   "name": "ASC67",
+   "component": "EVStream15",
+   "value": 87,
+   "expression": "CLPA",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "resolved",
+    "value": 87,
+    "reason": ""
+   },
+   "laterRecords": [],
+   "uses": [
+    "CLPA"
+   ],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": []
+  },
+  {
+   "name": "ASC68",
+   "component": "EVStream15",
+   "value": 87,
+   "expression": "CLPA",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "resolved",
+    "value": 87,
+    "reason": ""
+   },
+   "laterRecords": [],
+   "uses": [
+    "CLPA"
+   ],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": []
+  },
+  {
+   "name": "ASC69",
+   "component": "EVStream15",
+   "value": 87,
+   "expression": "CLPA",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "resolved",
+    "value": 87,
+    "reason": ""
+   },
+   "laterRecords": [],
+   "uses": [
+    "CLPA"
+   ],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": []
+  },
+  {
+   "name": "ASC70",
+   "component": "EVStream15",
+   "value": 87,
+   "expression": "CLPA",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "resolved",
+    "value": 87,
+    "reason": ""
+   },
+   "laterRecords": [],
+   "uses": [
+    "CLPA"
+   ],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": []
+  },
+  {
+   "name": "ASC71",
+   "component": "EVStream15",
+   "value": 87,
+   "expression": "CLPA",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "resolved",
+    "value": 87,
+    "reason": ""
+   },
+   "laterRecords": [],
+   "uses": [
+    "CLPA"
+   ],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": []
+  },
+  {
+   "name": "ASC72",
+   "component": "EVStream15",
+   "value": 87,
+   "expression": "CLPA",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "resolved",
+    "value": 87,
+    "reason": ""
+   },
+   "laterRecords": [],
+   "uses": [
+    "CLPA"
+   ],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": []
+  },
+  {
+   "name": "ASC73",
+   "component": "EVStream15",
+   "value": null,
+   "expression": "EdgeType",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "keyword",
+    "value": null,
+    "reason": ""
+   },
+   "laterRecords": [],
+   "uses": [],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": []
+  },
+  {
+   "name": "bx",
+   "component": "EVStream15",
+   "value": null,
+   "expression": "1+ExtL+switch(EdgeType, 1, 0, 2, DxCh, 3, 0)",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "unresolved",
+    "value": null,
+    "reason": "keyword-dependency:EdgeType"
+   },
+   "laterRecords": [],
+   "uses": [
+    "ExtL",
+    "DxCh"
+   ],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": []
+  },
+  {
+   "name": "ex",
+   "component": "EVStream15",
+   "value": null,
+   "expression": "1+ExtL+switch(EdgeType,1, 0, 2, 0, 3, -ExtL)",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "unresolved",
+    "value": null,
+    "reason": "keyword-dependency:EdgeType"
+   },
+   "laterRecords": [],
+   "uses": [
+    "ExtL"
+   ],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": []
+  },
+  {
+   "name": "ey",
+   "component": "EVStream15",
+   "value": null,
+   "expression": "1+switch(EdgeType, 1, 0, 2, sqrt(ChL*ChL-DxCh*DxCh), 3, 0)",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "unresolved",
+    "value": null,
+    "reason": "keyword-dependency:EdgeType"
+   },
+   "laterRecords": [],
+   "uses": [
+    "ChL",
+    "DxCh"
+   ],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": []
+  },
+  {
+   "name": "oy",
+   "component": "EVStream15",
+   "value": null,
+   "expression": "1+switch(EdgeType, 1, 0, 2, sqrt(ChL*ChL-DxCh*DxCh), 3, 0)",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "unresolved",
+    "value": null,
+    "reason": "keyword-dependency:EdgeType"
+   },
+   "laterRecords": [],
+   "uses": [
+    "ChL",
+    "DxCh"
+   ],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": []
+  },
+  {
+   "name": "ASC74",
+   "component": "EVStream15",
+   "value": 12,
+   "expression": "TEH",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "resolved",
+    "value": 12,
+    "reason": ""
+   },
+   "laterRecords": [],
+   "uses": [
+    "TEH"
+   ],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": []
+  },
+  {
+   "name": "A15",
+   "component": "EVStream15",
+   "value": null,
+   "expression": "Cutting",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "keyword",
+    "value": null,
+    "reason": ""
+   },
+   "laterRecords": [],
+   "uses": [],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": []
+  },
+  {
+   "name": "BW",
+   "component": "EVStream15/EVStream333",
+   "value": null,
+   "expression": "BW",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "unresolved",
+    "value": null,
+    "reason": "cycle:BW"
+   },
+   "laterRecords": [
+    {
+     "value": 2.746531,
+     "expression": "BW",
+     "count": 1
+    },
+    {
+     "value": -6.834354,
+     "expression": "BW",
+     "count": 1
+    },
+    {
+     "value": 3.141593,
+     "expression": "BWS",
+     "count": 1
+    }
+   ],
+   "uses": [
+    "BW"
+   ],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": []
+  },
+  {
+   "name": "BWS",
+   "component": "EVStream15/EVStream333",
+   "value": null,
+   "expression": "BWS",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "unresolved",
+    "value": null,
+    "reason": "cycle:BWS"
+   },
+   "laterRecords": [
+    {
+     "value": 3.141593,
+     "expression": "",
+     "count": 1
+    }
+   ],
+   "uses": [
+    "BWS"
+   ],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": [
+    "BW"
+   ]
+  },
+  {
+   "name": "GL",
+   "component": "EVStream315",
+   "value": 20,
+   "expression": "20",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "literal",
+    "value": 20,
+    "reason": ""
+   },
+   "laterRecords": [
+    {
+     "value": 0,
+     "expression": "GLA",
+     "count": 3
+    },
+    {
+     "value": 0,
+     "expression": "GL",
+     "count": 1
+    },
+    {
+     "value": 0,
+     "expression": "",
+     "count": 1
+    }
+   ],
+   "uses": [],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [
+    {
+     "dimension": "Slope2",
+     "kind": "Slope",
+     "value": "20.00"
+    }
+   ],
+   "usedByNames": []
+  },
+  {
+   "name": "GLA",
+   "component": "EVStream315",
+   "value": 75,
+   "expression": "75",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "literal",
+    "value": 75,
+    "reason": ""
+   },
+   "laterRecords": [
+    {
+     "value": 0,
+     "expression": "GLA1",
+     "count": 2
+    },
+    {
+     "value": 0,
+     "expression": "GLA",
+     "count": 1
+    },
+    {
+     "value": 0,
+     "expression": "",
+     "count": 1
+    }
+   ],
+   "uses": [],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [
+    {
+     "dimension": "Angle4",
+     "kind": "Angle",
+     "value": "75.00"
+    }
+   ],
+   "usedByNames": [
+    "GL"
+   ]
+  },
+  {
+   "name": "GLA1",
+   "component": "EVStream315",
+   "value": 75,
+   "expression": "75",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "literal",
+    "value": 75,
+    "reason": ""
+   },
+   "laterRecords": [
+    {
+     "value": 0,
+     "expression": "ActiveX",
+     "count": 2
+    },
+    {
+     "value": 0,
+     "expression": "GLA1",
+     "count": 1
+    },
+    {
+     "value": 0,
+     "expression": "",
+     "count": 1
+    }
+   ],
+   "uses": [],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [
+    {
+     "dimension": "Angle3",
+     "kind": "Angle",
+     "value": "75.00"
+    }
+   ],
+   "usedByNames": [
+    "GLA"
+   ]
+  },
+  {
+   "name": "L5",
+   "component": "EVStream315",
+   "value": null,
+   "expression": "Cutting",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "keyword",
+    "value": null,
+    "reason": ""
+   },
+   "laterRecords": [],
+   "uses": [],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": []
+  },
+  {
+   "name": "X1",
+   "component": "EVStream318",
+   "value": 60,
+   "expression": "60",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "literal",
+    "value": 60,
+    "reason": ""
+   },
+   "laterRecords": [
+    {
+     "value": 0,
+     "expression": "X2",
+     "count": 2
+    },
+    {
+     "value": 0,
+     "expression": "X1",
+     "count": 1
+    },
+    {
+     "value": 0,
+     "expression": "",
+     "count": 1
+    }
+   ],
+   "uses": [],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [
+    {
+     "dimension": "Slope35",
+     "kind": "Slope",
+     "value": "60.00"
+    }
+   ],
+   "usedByNames": []
+  },
+  {
+   "name": "X2",
+   "component": "EVStream318",
+   "value": 90,
+   "expression": "90",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "literal",
+    "value": 90,
+    "reason": ""
+   },
+   "laterRecords": [
+    {
+     "value": 0,
+     "expression": "X3",
+     "count": 2
+    },
+    {
+     "value": 0,
+     "expression": "X2",
+     "count": 1
+    },
+    {
+     "value": 0,
+     "expression": "",
+     "count": 1
+    }
+   ],
+   "uses": [],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [
+    {
+     "dimension": "Slope37",
+     "kind": "Slope",
+     "value": "90.00"
+    }
+   ],
+   "usedByNames": [
+    "X1"
+   ]
+  },
+  {
+   "name": "X3",
+   "component": "EVStream318",
+   "value": 60,
+   "expression": "60",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "literal",
+    "value": 60,
+    "reason": ""
+   },
+   "laterRecords": [
+    {
+     "value": 0,
+     "expression": "X4",
+     "count": 3
+    },
+    {
+     "value": 0,
+     "expression": "X3",
+     "count": 1
+    },
+    {
+     "value": 0,
+     "expression": "",
+     "count": 1
+    }
+   ],
+   "uses": [],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [
+    {
+     "dimension": "Slope36",
+     "kind": "Slope",
+     "value": "60.00"
+    }
+   ],
+   "usedByNames": [
+    "X2"
+   ]
+  },
+  {
+   "name": "X4",
+   "component": "EVStream318",
+   "value": 90,
+   "expression": "90",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "literal",
+    "value": 90,
+    "reason": ""
+   },
+   "laterRecords": [
+    {
+     "value": 0,
+     "expression": "X5",
+     "count": 2
+    },
+    {
+     "value": 0,
+     "expression": "X4",
+     "count": 1
+    },
+    {
+     "value": 0,
+     "expression": "",
+     "count": 1
+    }
+   ],
+   "uses": [],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [
+    {
+     "dimension": "Slope39",
+     "kind": "Slope",
+     "value": "90.00"
+    }
+   ],
+   "usedByNames": [
+    "X3"
+   ]
+  },
+  {
+   "name": "X5",
+   "component": "EVStream318",
+   "value": 150,
+   "expression": "150",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "literal",
+    "value": 150,
+    "reason": ""
+   },
+   "laterRecords": [
+    {
+     "value": 0,
+     "expression": "X5",
+     "count": 1
+    },
+    {
+     "value": 0,
+     "expression": "",
+     "count": 1
+    }
+   ],
+   "uses": [],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [
+    {
+     "dimension": "Slope38",
+     "kind": "Slope",
+     "value": "150.00"
+    }
+   ],
+   "usedByNames": [
+    "X4"
+   ]
+  },
+  {
+   "name": "L62",
+   "component": "EVStream318",
+   "value": null,
+   "expression": "Cutting",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "keyword",
+    "value": null,
+    "reason": ""
+   },
+   "laterRecords": [],
+   "uses": [],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": []
+  },
+  {
+   "name": "AX1",
+   "component": "EVStream319",
+   "value": null,
+   "expression": "B",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "unresolved",
+    "value": null,
+    "reason": "declares-no-expression:B"
+   },
+   "laterRecords": [
+    {
+     "value": 0,
+     "expression": "AX2",
+     "count": 1
+    }
+   ],
+   "uses": [
+    "B"
+   ],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": []
+  },
+  {
+   "name": "B",
+   "component": "EVStream319",
+   "value": 0,
+   "expression": "",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "stored",
+    "value": null,
+    "reason": "no-expression-stated"
+   },
+   "laterRecords": [],
+   "uses": [],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": [
+    "AX1"
+   ]
+  },
+  {
+   "name": "AX2",
+   "component": "EVStream319",
+   "value": null,
+   "expression": "A",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "unresolved",
+    "value": null,
+    "reason": "declares-no-expression:A"
+   },
+   "laterRecords": [
+    {
+     "value": 0,
+     "expression": "d",
+     "count": 1
+    }
+   ],
+   "uses": [
+    "A"
+   ],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": [
+    "AX1"
+   ]
+  },
+  {
+   "name": "A",
+   "component": "EVStream319",
+   "value": 0,
+   "expression": "",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "stored",
+    "value": null,
+    "reason": "no-expression-stated"
+   },
+   "laterRecords": [],
+   "uses": [],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": [
+    "AX2"
+   ]
+  },
+  {
+   "name": "UL",
+   "component": "EVStream319",
+   "value": null,
+   "expression": "UL",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "unresolved",
+    "value": null,
+    "reason": "cycle:UL"
+   },
+   "laterRecords": [
+    {
+     "value": 0,
+     "expression": "LSC",
+     "count": 1
+    }
+   ],
+   "uses": [
+    "UL"
+   ],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": []
+  },
+  {
+   "name": "LSC",
+   "component": "EVStream319",
+   "value": null,
+   "expression": "LSC",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "unresolved",
+    "value": null,
+    "reason": "cycle:LSC"
+   },
+   "laterRecords": [
+    {
+     "value": 0,
+     "expression": "",
+     "count": 1
+    },
+    {
+     "value": 0,
+     "expression": "PH",
+     "count": 1
+    }
+   ],
+   "uses": [
+    "LSC"
+   ],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": [
+    "UL"
+   ]
+  },
+  {
+   "name": "PH",
+   "component": "EVStream319",
+   "value": null,
+   "expression": "PH",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "unresolved",
+    "value": null,
+    "reason": "cycle:PH"
+   },
+   "laterRecords": [
+    {
+     "value": 0,
+     "expression": "",
+     "count": 1
+    },
+    {
+     "value": 0,
+     "expression": "TEH",
+     "count": 1
+    }
+   ],
+   "uses": [
+    "PH"
+   ],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": [
+    "LSC"
+   ]
+  },
+  {
+   "name": "TEH",
+   "component": "EVStream319",
+   "value": null,
+   "expression": "TEH",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "unresolved",
+    "value": null,
+    "reason": "cycle:TEH"
+   },
+   "laterRecords": [
+    {
+     "value": 0,
+     "expression": "",
+     "count": 1
+    },
+    {
+     "value": 0,
+     "expression": "DFH",
+     "count": 1
+    }
+   ],
+   "uses": [
+    "TEH"
+   ],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": [
+    "PH"
+   ]
+  },
+  {
+   "name": "DFH",
+   "component": "EVStream319",
+   "value": null,
+   "expression": "DFH",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "unresolved",
+    "value": null,
+    "reason": "cycle:DFH"
+   },
+   "laterRecords": [
+    {
+     "value": 0,
+     "expression": "",
+     "count": 1
+    },
+    {
+     "value": 0,
+     "expression": "Z",
+     "count": 1
+    }
+   ],
+   "uses": [
+    "DFH"
+   ],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": [
+    "TEH"
+   ]
+  },
+  {
+   "name": "Z",
+   "component": "EVStream319",
+   "value": null,
+   "expression": "Z",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "unresolved",
+    "value": null,
+    "reason": "cycle:Z"
+   },
+   "laterRecords": [
+    {
+     "value": 0,
+     "expression": "",
+     "count": 1
+    },
+    {
+     "value": 0,
+     "expression": "ZZ",
+     "count": 1
+    }
+   ],
+   "uses": [
+    "Z"
+   ],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": [
+    "DFH"
+   ]
+  },
+  {
+   "name": "ZZ",
+   "component": "EVStream319",
+   "value": null,
+   "expression": "ZZ",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "unresolved",
+    "value": null,
+    "reason": "cycle:ZZ"
+   },
+   "laterRecords": [
+    {
+     "value": 0,
+     "expression": "",
+     "count": 1
+    },
+    {
+     "value": 0,
+     "expression": "beta",
+     "count": 1
+    }
+   ],
+   "uses": [
+    "ZZ"
+   ],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": [
+    "Z"
+   ]
+  },
+  {
+   "name": "beta",
+   "component": "EVStream319",
+   "value": null,
+   "expression": "beta",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "unresolved",
+    "value": null,
+    "reason": "cycle:beta"
+   },
+   "laterRecords": [
+    {
+     "value": 0,
+     "expression": "",
+     "count": 1
+    },
+    {
+     "value": 0,
+     "expression": "DxZY",
+     "count": 1
+    }
+   ],
+   "uses": [
+    "beta"
+   ],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": []
+  },
+  {
+   "name": "DxZY",
+   "component": "EVStream319",
+   "value": null,
+   "expression": "DxZY",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "unresolved",
+    "value": null,
+    "reason": "cycle:DxZY"
+   },
+   "laterRecords": [
+    {
+     "value": 0,
+     "expression": "",
+     "count": 1
+    }
+   ],
+   "uses": [
+    "DxZY"
+   ],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": []
+  },
+  {
+   "name": "DyZY",
+   "component": "EVStream319",
+   "value": null,
+   "expression": "DyZY",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "unresolved",
+    "value": null,
+    "reason": "cycle:DyZY"
+   },
+   "laterRecords": [
+    {
+     "value": 0.01,
+     "expression": "0.01",
+     "count": 1
+    }
+   ],
+   "uses": [
+    "DyZY"
+   ],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": []
+  },
+  {
+   "name": "ZX",
+   "component": "EVStream319",
+   "value": null,
+   "expression": "ZX",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "unresolved",
+    "value": null,
+    "reason": "cycle:ZX"
+   },
+   "laterRecords": [
+    {
+     "value": 0,
+     "expression": "DxZY",
+     "count": 1
+    },
+    {
+     "value": 0,
+     "expression": "DFC",
+     "count": 1
+    }
+   ],
+   "uses": [
+    "ZX"
+   ],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": []
+  },
+  {
+   "name": "DFC",
+   "component": "EVStream319",
+   "value": null,
+   "expression": "DFC",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "unresolved",
+    "value": null,
+    "reason": "cycle:DFC"
+   },
+   "laterRecords": [
+    {
+     "value": 0,
+     "expression": "",
+     "count": 1
+    },
+    {
+     "value": 0,
+     "expression": "TEC",
+     "count": 1
+    }
+   ],
+   "uses": [
+    "DFC"
+   ],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": [
+    "ZX"
+   ]
+  },
+  {
+   "name": "TEC",
+   "component": "EVStream319",
+   "value": null,
+   "expression": "TEC",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "unresolved",
+    "value": null,
+    "reason": "cycle:TEC"
+   },
+   "laterRecords": [
+    {
+     "value": 0,
+     "expression": "",
+     "count": 1
+    },
+    {
+     "value": 0,
+     "expression": "SLO",
+     "count": 1
+    }
+   ],
+   "uses": [
+    "TEC"
+   ],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": [
+    "DFC"
+   ]
+  },
+  {
+   "name": "SLO",
+   "component": "EVStream319",
+   "value": null,
+   "expression": "SLO",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "unresolved",
+    "value": null,
+    "reason": "cycle:SLO"
+   },
+   "laterRecords": [
+    {
+     "value": 0,
+     "expression": "",
+     "count": 1
+    },
+    {
+     "value": 0,
+     "expression": "SLD",
+     "count": 1
+    }
+   ],
+   "uses": [
+    "SLO"
+   ],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": [
+    "TEC"
+   ]
+  },
+  {
+   "name": "SLD",
+   "component": "EVStream319",
+   "value": null,
+   "expression": "SLD",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "unresolved",
+    "value": null,
+    "reason": "cycle:SLD"
+   },
+   "laterRecords": [
+    {
+     "value": 0,
+     "expression": "",
+     "count": 1
+    },
+    {
+     "value": 0,
+     "expression": "SLL",
+     "count": 1
+    }
+   ],
+   "uses": [
+    "SLD"
+   ],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": [
+    "SLO"
+   ]
+  },
+  {
+   "name": "SLL",
+   "component": "EVStream319",
+   "value": null,
+   "expression": "SLL",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "unresolved",
+    "value": null,
+    "reason": "cycle:SLL"
+   },
+   "laterRecords": [
+    {
+     "value": 0,
+     "expression": "",
+     "count": 1
+    },
+    {
+     "value": 0,
+     "expression": "SLA",
+     "count": 1
+    }
+   ],
+   "uses": [
+    "SLL"
+   ],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": [
+    "SLD"
+   ]
+  },
+  {
+   "name": "SLA",
+   "component": "EVStream319",
+   "value": 10011.25,
+   "expression": "TEH1",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "resolved",
+    "value": 10011.25,
+    "reason": ""
+   },
+   "laterRecords": [
+    {
+     "value": 0,
+     "expression": "",
+     "count": 1
+    }
+   ],
+   "uses": [
+    "TEH1"
+   ],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": [
+    "SLL"
+   ]
+  },
+  {
+   "name": "TEH1",
+   "component": "EVStream319",
+   "value": 10011.25,
+   "expression": "10011.25",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "literal",
+    "value": 10011.25,
+    "reason": ""
+   },
+   "laterRecords": [],
+   "uses": [],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": [
+    "SLA",
+    "TER"
+   ]
+  },
+  {
+   "name": "TER",
+   "component": "EVStream319",
+   "value": null,
+   "expression": "TER",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "unresolved",
+    "value": null,
+    "reason": "cycle:TER"
+   },
+   "laterRecords": [
+    {
+     "value": 0,
+     "expression": "TEH1+0.01",
+     "count": 1
+    }
+   ],
+   "uses": [
+    "TER"
+   ],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": []
+  },
+  {
+   "name": "UL",
+   "component": "EVStream323",
+   "value": null,
+   "expression": "Yes",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "keyword",
+    "value": null,
+    "reason": ""
+   },
+   "laterRecords": [
+    {
+     "value": 0,
+     "expression": "LL",
+     "count": 2
+    },
+    {
+     "value": 1,
+     "expression": "1.00",
+     "count": 1
+    }
+   ],
+   "uses": [],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": []
+  },
+  {
+   "name": "LL",
+   "component": "EVStream323",
+   "value": 1,
+   "expression": "1",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "literal",
+    "value": 1,
+    "reason": ""
+   },
+   "laterRecords": [
+    {
+     "value": 0,
+     "expression": "LSC",
+     "count": 2
+    },
+    {
+     "value": 0,
+     "expression": "LL",
+     "count": 1
+    },
+    {
+     "value": 0,
+     "expression": "",
+     "count": 1
+    }
+   ],
+   "uses": [],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": [
+    "UL",
+    "PH"
+   ]
+  },
+  {
+   "name": "LSC",
+   "component": "EVStream323",
+   "value": null,
+   "expression": "LSCf(d)",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "unresolved",
+    "value": null,
+    "reason": "unknown-name:d"
+   },
+   "laterRecords": [
+    {
+     "value": 0,
+     "expression": "PH",
+     "count": 2
+    },
+    {
+     "value": 0.5,
+     "expression": "0.50",
+     "count": 1
+    }
+   ],
+   "uses": [],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": [
+    "LL"
+   ]
+  },
+  {
+   "name": "PH",
+   "component": "EVStream323",
+   "value": 80,
+   "expression": "80",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "literal",
+    "value": 80,
+    "reason": ""
+   },
+   "laterRecords": [
+    {
+     "value": 0,
+     "expression": "ActiveX",
+     "count": 2
+    },
+    {
+     "value": 0,
+     "expression": "LL",
+     "count": 1
+    },
+    {
+     "value": 59.5,
+     "expression": "59.50",
+     "count": 1
+    }
+   ],
+   "uses": [],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [
+    {
+     "dimension": "Slope2",
+     "kind": "Slope",
+     "value": "80.00"
+    }
+   ],
+   "usedByNames": [
+    "LSC"
+   ]
+  },
+  {
+   "name": "L6",
+   "component": "EVStream323",
+   "value": null,
+   "expression": "Creasing",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "keyword",
+    "value": null,
+    "reason": ""
+   },
+   "laterRecords": [],
+   "uses": [],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": []
+  },
+  {
+   "name": "DFH",
+   "component": "EVStream324",
+   "value": 20,
+   "expression": "20",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "literal",
+    "value": 20,
+    "reason": ""
+   },
+   "laterRecords": [
+    {
+     "value": 0,
+     "expression": "Z",
+     "count": 2
+    },
+    {
+     "value": 0,
+     "expression": "DFH",
+     "count": 1
+    },
+    {
+     "value": 0,
+     "expression": "",
+     "count": 1
+    }
+   ],
+   "uses": [],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [
+    {
+     "dimension": "Slope7",
+     "kind": "Slope",
+     "value": "20.00"
+    }
+   ],
+   "usedByNames": []
+  },
+  {
+   "name": "Z",
+   "component": "EVStream324",
+   "value": 4,
+   "expression": "4",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "literal",
+    "value": 4,
+    "reason": ""
+   },
+   "laterRecords": [
+    {
+     "value": 0,
+     "expression": "ZZ",
+     "count": 2
+    },
+    {
+     "value": 0,
+     "expression": "Z",
+     "count": 1
+    },
+    {
+     "value": 0,
+     "expression": "",
+     "count": 1
+    }
+   ],
+   "uses": [],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [
+    {
+     "dimension": "Slope3",
+     "kind": "Slope",
+     "value": "4.00"
+    }
+   ],
+   "usedByNames": [
+    "DFH"
+   ]
+  },
+  {
+   "name": "ZZ",
+   "component": "EVStream324",
+   "value": 2,
+   "expression": "2",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "literal",
+    "value": 2,
+    "reason": ""
+   },
+   "laterRecords": [
+    {
+     "value": 0,
+     "expression": "beta",
+     "count": 2
+    },
+    {
+     "value": 0,
+     "expression": "ZZ",
+     "count": 1
+    },
+    {
+     "value": 0,
+     "expression": "",
+     "count": 1
+    }
+   ],
+   "uses": [],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [
+    {
+     "dimension": "Slope4",
+     "kind": "Slope",
+     "value": "2.00"
+    }
+   ],
+   "usedByNames": [
+    "Z"
+   ]
+  },
+  {
+   "name": "beta",
+   "component": "EVStream324",
+   "value": 15,
+   "expression": "15",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "literal",
+    "value": 15,
+    "reason": ""
+   },
+   "laterRecords": [
+    {
+     "value": 0,
+     "expression": "DxZY",
+     "count": 2
+    },
+    {
+     "value": 0,
+     "expression": "beta",
+     "count": 1
+    },
+    {
+     "value": 0,
+     "expression": "",
+     "count": 1
+    }
+   ],
+   "uses": [],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [
+    {
+     "dimension": "Angle6",
+     "kind": "Angle",
+     "value": "15.00"
+    }
+   ],
+   "usedByNames": []
+  },
+  {
+   "name": "DxZY",
+   "component": "EVStream324",
+   "value": 3,
+   "expression": "3",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "literal",
+    "value": 3,
+    "reason": ""
+   },
+   "laterRecords": [
+    {
+     "value": 0,
+     "expression": "DyZY",
+     "count": 2
+    },
+    {
+     "value": 0,
+     "expression": "DxZY",
+     "count": 1
+    },
+    {
+     "value": 0,
+     "expression": "",
+     "count": 1
+    }
+   ],
+   "uses": [],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [
+    {
+     "dimension": "Slope19",
+     "kind": "Slope",
+     "value": "3.00"
+    }
+   ],
+   "usedByNames": []
+  },
+  {
+   "name": "DyZY",
+   "component": "EVStream324",
+   "value": 3,
+   "expression": "3",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "literal",
+    "value": 3,
+    "reason": ""
+   },
+   "laterRecords": [
+    {
+     "value": 0,
+     "expression": "beta",
+     "count": 1
+    },
+    {
+     "value": 0,
+     "expression": "DyZY",
+     "count": 1
+    },
+    {
+     "value": 0,
+     "expression": "",
+     "count": 1
+    }
+   ],
+   "uses": [],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [
+    {
+     "dimension": "Slope11",
+     "kind": "Slope",
+     "value": "3.00"
+    }
+   ],
+   "usedByNames": []
+  },
+  {
+   "name": "ZX",
+   "component": "EVStream324",
+   "value": 5,
+   "expression": "5",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "literal",
+    "value": 5,
+    "reason": ""
+   },
+   "laterRecords": [
+    {
+     "value": 0,
+     "expression": "DFC",
+     "count": 2
+    },
+    {
+     "value": 0,
+     "expression": "ZX",
+     "count": 1
+    },
+    {
+     "value": 0,
+     "expression": "DxZY",
+     "count": 1
+    }
+   ],
+   "uses": [],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [
+    {
+     "dimension": "Slope20",
+     "kind": "Slope",
+     "value": "5.00"
+    }
+   ],
+   "usedByNames": []
+  },
+  {
+   "name": "DFC",
+   "component": "EVStream324",
+   "value": 2,
+   "expression": "2",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "literal",
+    "value": 2,
+    "reason": ""
+   },
+   "laterRecords": [
+    {
+     "value": 0,
+     "expression": "DFC",
+     "count": 1
+    },
+    {
+     "value": 0,
+     "expression": "",
+     "count": 1
+    }
+   ],
+   "uses": [],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [
+    {
+     "dimension": "Slope13",
+     "kind": "Slope",
+     "value": "2.00"
+    }
+   ],
+   "usedByNames": [
+    "ZX"
+   ]
+  },
+  {
+   "name": "L21",
+   "component": "EVStream324",
+   "value": null,
+   "expression": "Axes",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "keyword",
+    "value": null,
+    "reason": ""
+   },
+   "laterRecords": [],
+   "uses": [],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": []
+  },
+  {
+   "name": "HSL",
+   "component": "EVStream325",
+   "value": 17.71343,
+   "expression": "17.713430",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "literal",
+    "value": 17.71343,
+    "reason": ""
+   },
+   "laterRecords": [
+    {
+     "value": 0,
+     "expression": "ActiveX",
+     "count": 1
+    }
+   ],
+   "uses": [],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": []
+  },
+  {
+   "name": "L3",
+   "component": "EVStream325",
+   "value": null,
+   "expression": "Cutting",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "keyword",
+    "value": null,
+    "reason": ""
+   },
+   "laterRecords": [],
+   "uses": [],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": []
+  },
+  {
+   "name": "CL",
+   "component": "EVStream326",
+   "value": 10,
+   "expression": "10",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "literal",
+    "value": 10,
+    "reason": ""
+   },
+   "laterRecords": [
+    {
+     "value": 0,
+     "expression": "CO",
+     "count": 1
+    }
+   ],
+   "uses": [],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [
+    {
+     "dimension": "Slope2",
+     "kind": "Slope",
+     "value": "10.00"
+    }
+   ],
+   "usedByNames": []
+  },
+  {
+   "name": "CO",
+   "component": "EVStream326",
+   "value": 5,
+   "expression": "5",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "literal",
+    "value": 5,
+    "reason": ""
+   },
+   "laterRecords": [
+    {
+     "value": 0,
+     "expression": "ActiveX",
+     "count": 1
+    }
+   ],
+   "uses": [],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [
+    {
+     "dimension": "Slope3",
+     "kind": "Slope",
+     "value": "5.00"
+    }
+   ],
+   "usedByNames": [
+    "CL"
+   ]
+  },
+  {
+   "name": "L2",
+   "component": "EVStream326",
+   "value": null,
+   "expression": "Cutting",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "keyword",
+    "value": null,
+    "reason": ""
+   },
+   "laterRecords": [],
+   "uses": [],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": []
+  },
+  {
+   "name": "CLFH",
+   "component": "EVStream327",
+   "value": 100,
+   "expression": "100",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "literal",
+    "value": 100,
+    "reason": ""
+   },
+   "laterRecords": [
+    {
+     "value": 0,
+     "expression": "CLFC1",
+     "count": 1
+    }
+   ],
+   "uses": [],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": []
+  },
+  {
+   "name": "CLFC1",
+   "component": "EVStream327",
+   "value": 2,
+   "expression": "2",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "literal",
+    "value": 2,
+    "reason": ""
+   },
+   "laterRecords": [
+    {
+     "value": 0,
+     "expression": "CLFC2",
+     "count": 2
+    }
+   ],
+   "uses": [],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": [
+    "CLFH"
+   ]
+  },
+  {
+   "name": "CLFC2",
+   "component": "EVStream327",
+   "value": 2,
+   "expression": "2",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "literal",
+    "value": 2,
+    "reason": ""
+   },
+   "laterRecords": [
+    {
+     "value": 0,
+     "expression": "CLFA",
+     "count": 1
+    }
+   ],
+   "uses": [],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": [
+    "CLFC1"
+   ]
+  },
+  {
+   "name": "CLFA",
+   "component": "EVStream327",
+   "value": 85,
+   "expression": "85",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "literal",
+    "value": 85,
+    "reason": ""
+   },
+   "laterRecords": [
+    {
+     "value": 0,
+     "expression": "ActiveX",
+     "count": 1
+    }
+   ],
+   "uses": [],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": [
+    "CLFC2"
+   ]
+  },
+  {
+   "name": "L43",
+   "component": "EVStream327",
+   "value": null,
+   "expression": "Axes",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "keyword",
+    "value": null,
+    "reason": ""
+   },
+   "laterRecords": [],
+   "uses": [],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": []
+  },
+  {
+   "name": "CLPH1",
+   "component": "EVStream328",
+   "value": 100,
+   "expression": "100",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "literal",
+    "value": 100,
+    "reason": ""
+   },
+   "laterRecords": [
+    {
+     "value": 0,
+     "expression": "NH",
+     "count": 1
+    }
+   ],
+   "uses": [],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": []
+  },
+  {
+   "name": "NH",
+   "component": "EVStream328",
+   "value": 3,
+   "expression": "3",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "literal",
+    "value": 3,
+    "reason": ""
+   },
+   "laterRecords": [],
+   "uses": [],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": [
+    "CLPH1"
+   ]
+  },
+  {
+   "name": "CLPH",
+   "component": "EVStream328",
+   "value": 120,
+   "expression": "120",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "literal",
+    "value": 120,
+    "reason": ""
+   },
+   "laterRecords": [
+    {
+     "value": 0,
+     "expression": "CB",
+     "count": 1
+    }
+   ],
+   "uses": [],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": []
+  },
+  {
+   "name": "CB",
+   "component": "EVStream328",
+   "value": 30,
+   "expression": "30",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "literal",
+    "value": 30,
+    "reason": ""
+   },
+   "laterRecords": [
+    {
+     "value": 0,
+     "expression": "CLPC",
+     "count": 1
+    }
+   ],
+   "uses": [],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": [
+    "CLPH"
+   ]
+  },
+  {
+   "name": "CLPC",
+   "component": "EVStream328",
+   "value": 2,
+   "expression": "2",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "literal",
+    "value": 2,
+    "reason": ""
+   },
+   "laterRecords": [],
+   "uses": [],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": [
+    "CB"
+   ]
+  },
+  {
+   "name": "TA",
+   "component": "EVStream328",
+   "value": 2,
+   "expression": "CLPC1",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "resolved",
+    "value": 2,
+    "reason": ""
+   },
+   "laterRecords": [],
+   "uses": [
+    "CLPC1"
+   ],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": []
+  },
+  {
+   "name": "CLPC1",
+   "component": "EVStream328",
+   "value": 2,
+   "expression": "2",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "literal",
+    "value": 2,
+    "reason": ""
+   },
+   "laterRecords": [
+    {
+     "value": 0,
+     "expression": "CLPC2",
+     "count": 2
+    }
+   ],
+   "uses": [],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": [
+    "TA"
+   ]
+  },
+  {
+   "name": "CLPC2",
+   "component": "EVStream328",
+   "value": 2,
+   "expression": "2",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "literal",
+    "value": 2,
+    "reason": ""
+   },
+   "laterRecords": [
+    {
+     "value": 0,
+     "expression": "CLPA",
+     "count": 1
+    }
+   ],
+   "uses": [],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": [
+    "CLPC1"
+   ]
+  },
+  {
+   "name": "CLPA",
+   "component": "EVStream328",
+   "value": 87.61,
+   "expression": "87.61",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "literal",
+    "value": 87.61,
+    "reason": ""
+   },
+   "laterRecords": [
+    {
+     "value": 0,
+     "expression": "ActiveX",
+     "count": 1
+    }
+   ],
+   "uses": [],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": [
+    "CLPC2"
+   ]
+  },
+  {
+   "name": "L44",
+   "component": "EVStream328",
+   "value": null,
+   "expression": "Axes",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "keyword",
+    "value": null,
+    "reason": ""
+   },
+   "laterRecords": [],
+   "uses": [],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": []
+  },
+  {
+   "name": "alpha1",
+   "component": "EVStream329",
+   "value": 60,
+   "expression": "60",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "literal",
+    "value": 60,
+    "reason": ""
+   },
+   "laterRecords": [
+    {
+     "value": 0,
+     "expression": "alpha2",
+     "count": 1
+    }
+   ],
+   "uses": [],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": []
+  },
+  {
+   "name": "alpha2",
+   "component": "EVStream329",
+   "value": 50,
+   "expression": "50",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "literal",
+    "value": 50,
+    "reason": ""
+   },
+   "laterRecords": [
+    {
+     "value": 0,
+     "expression": "FR",
+     "count": 1
+    }
+   ],
+   "uses": [],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": []
+  },
+  {
+   "name": "FR",
+   "component": "EVStream329",
+   "value": 30,
+   "expression": "30",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "literal",
+    "value": 30,
+    "reason": ""
+   },
+   "laterRecords": [
+    {
+     "value": 0,
+     "expression": "beta",
+     "count": 1
+    }
+   ],
+   "uses": [],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": [
+    "alpha2",
+    "h"
+   ]
+  },
+  {
+   "name": "beta",
+   "component": "EVStream329",
+   "value": 70,
+   "expression": "180-alpha2-alpha1",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "resolved",
+    "value": 70,
+    "reason": ""
+   },
+   "laterRecords": [
+    {
+     "value": 0,
+     "expression": "h",
+     "count": 1
+    }
+   ],
+   "uses": [
+    "alpha2",
+    "alpha1"
+   ],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": []
+  },
+  {
+   "name": "h",
+   "component": "EVStream329",
+   "value": 52.10437362608344,
+   "expression": "FR/sin(beta/2)*sin(alpha1+beta/2)",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "resolved",
+    "value": 52.10437362608344,
+    "reason": ""
+   },
+   "laterRecords": [
+    {
+     "value": 0,
+     "expression": "c",
+     "count": 2
+    }
+   ],
+   "uses": [
+    "FR",
+    "beta",
+    "alpha1"
+   ],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": []
+  },
+  {
+   "name": "c",
+   "component": "EVStream329",
+   "value": 0.7059903775918711,
+   "expression": "sin(alpha2)*sin(alpha1)/sin(beta)",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "resolved",
+    "value": 0.7059903775918711,
+    "reason": ""
+   },
+   "laterRecords": [],
+   "uses": [
+    "alpha2",
+    "alpha1",
+    "beta"
+   ],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": []
+  },
+  {
+   "name": "L11",
+   "component": "EVStream329",
+   "value": null,
+   "expression": "Cutting",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "keyword",
+    "value": null,
+    "reason": ""
+   },
+   "laterRecords": [],
+   "uses": [],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": []
+  },
+  {
+   "name": "ExtL",
+   "component": "EVStream332",
+   "value": 3,
+   "expression": "3",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "literal",
+    "value": 3,
+    "reason": ""
+   },
+   "laterRecords": [
+    {
+     "value": 0,
+     "expression": "DxCh",
+     "count": 2
+    },
+    {
+     "value": 0,
+     "expression": "ExtL",
+     "count": 1
+    },
+    {
+     "value": 0,
+     "expression": "",
+     "count": 1
+    }
+   ],
+   "uses": [],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": []
+  },
+  {
+   "name": "DxCh",
+   "component": "EVStream332",
+   "value": 0.5,
+   "expression": "0.5",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "literal",
+    "value": 0.5,
+    "reason": ""
+   },
+   "laterRecords": [
+    {
+     "value": 0,
+     "expression": "ChL",
+     "count": 3
+    },
+    {
+     "value": 0,
+     "expression": "DxCh",
+     "count": 1
+    },
+    {
+     "value": 0,
+     "expression": "",
+     "count": 1
+    }
+   ],
+   "uses": [],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": []
+  },
+  {
+   "name": "ChL",
+   "component": "EVStream332",
+   "value": 1.5,
+   "expression": "1.5",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "literal",
+    "value": 1.5,
+    "reason": ""
+   },
+   "laterRecords": [
+    {
+     "value": 0,
+     "expression": "ActiveX",
+     "count": 2
+    },
+    {
+     "value": 0,
+     "expression": "ChL",
+     "count": 1
+    },
+    {
+     "value": 0,
+     "expression": "",
+     "count": 1
+    }
+   ],
+   "uses": [],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": []
+  },
+  {
+   "name": "bx",
+   "component": "EVStream332",
+   "value": null,
+   "expression": "1+ExtL+switch(EdgeType, 1, 0, 2, DxCh, 3, 0)",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "unresolved",
+    "value": null,
+    "reason": "keyword-dependency:EdgeType"
+   },
+   "laterRecords": [
+    {
+     "value": 0,
+     "expression": "1+ExtL+switch(EdgeType, 1, 0, 2, DxCh, 3, 0)",
+     "count": 1
+    }
+   ],
+   "uses": [
+    "ExtL",
+    "DxCh"
+   ],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [
+    {
+     "dimension": "Slope10",
+     "kind": "Slope",
+     "value": "4.50"
+    }
+   ],
+   "usedByNames": []
+  },
+  {
+   "name": "ex",
+   "component": "EVStream332",
+   "value": null,
+   "expression": "1+ExtL+switch(EdgeType,1, 0, 2, 0, 3, -ExtL)",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "unresolved",
+    "value": null,
+    "reason": "keyword-dependency:EdgeType"
+   },
+   "laterRecords": [
+    {
+     "value": 0,
+     "expression": "1+ExtL+switch(EdgeType,1, 0, 2, 0, 3, -ExtL)",
+     "count": 1
+    }
+   ],
+   "uses": [
+    "ExtL"
+   ],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [
+    {
+     "dimension": "Slope11",
+     "kind": "Slope",
+     "value": "4.00"
+    }
+   ],
+   "usedByNames": []
+  },
+  {
+   "name": "ey",
+   "component": "EVStream332",
+   "value": null,
+   "expression": "1+switch(EdgeType, 1, 0, 2, sqrt(ChL*ChL-DxCh*DxCh), 3, 0)",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "unresolved",
+    "value": null,
+    "reason": "keyword-dependency:EdgeType"
+   },
+   "laterRecords": [
+    {
+     "value": 0,
+     "expression": "1+switch(EdgeType, 1, 0, 2, sqrt(ChL*ChL-DxCh*DxCh), 3, 0)",
+     "count": 1
+    }
+   ],
+   "uses": [
+    "ChL",
+    "DxCh"
+   ],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [
+    {
+     "dimension": "Slope14",
+     "kind": "Slope",
+     "value": "2.41"
+    }
+   ],
+   "usedByNames": []
+  },
+  {
+   "name": "oy",
+   "component": "EVStream332",
+   "value": null,
+   "expression": "1+switch(EdgeType, 1, 0, 2, sqrt(ChL*ChL-DxCh*DxCh), 3, 0)",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "unresolved",
+    "value": null,
+    "reason": "keyword-dependency:EdgeType"
+   },
+   "laterRecords": [
+    {
+     "value": 0,
+     "expression": "1+switch(EdgeType, 1, 0, 2, sqrt(ChL*ChL-DxCh*DxCh), 3, 0)",
+     "count": 1
+    }
+   ],
+   "uses": [
+    "ChL",
+    "DxCh"
+   ],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [
+    {
+     "dimension": "Slope15",
+     "kind": "Slope",
+     "value": "2.41"
+    }
+   ],
+   "usedByNames": []
+  },
+  {
+   "name": "L7",
+   "component": "EVStream332",
+   "value": null,
+   "expression": "Cutting",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "keyword",
+    "value": null,
+    "reason": ""
+   },
+   "laterRecords": [],
+   "uses": [],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": []
+  },
+  {
+   "name": "TEH",
+   "component": "EVStream340",
+   "value": 12,
+   "expression": "12",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "literal",
+    "value": 12,
+    "reason": ""
+   },
+   "laterRecords": [
+    {
+     "value": 0,
+     "expression": "TEC",
+     "count": 2
+    },
+    {
+     "value": 12,
+     "expression": "TEH",
+     "count": 1
+    },
+    {
+     "value": 0,
+     "expression": "",
+     "count": 1
+    }
+   ],
+   "uses": [],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [
+    {
+     "dimension": "Slope13",
+     "kind": "Slope",
+     "value": "12.00"
+    }
+   ],
+   "usedByNames": [
+    "TER"
+   ]
+  },
+  {
+   "name": "TEC",
+   "component": "EVStream340",
+   "value": 0.5,
+   "expression": "0.5",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "literal",
+    "value": 0.5,
+    "reason": ""
+   },
+   "laterRecords": [
+    {
+     "value": 0.5,
+     "expression": "TEC",
+     "count": 1
+    },
+    {
+     "value": 0,
+     "expression": "",
+     "count": 1
+    }
+   ],
+   "uses": [],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [
+    {
+     "dimension": "Slope30",
+     "kind": "Slope",
+     "value": "0.50"
+    }
+   ],
+   "usedByNames": [
+    "TEH",
+    "SLL"
+   ]
+  },
+  {
+   "name": "TER",
+   "component": "EVStream340",
+   "value": 14,
+   "expression": "TEH+2",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "resolved",
+    "value": 14,
+    "reason": ""
+   },
+   "laterRecords": [
+    {
+     "value": 0,
+     "expression": "SLO",
+     "count": 2
+    },
+    {
+     "value": 14,
+     "expression": "TER",
+     "count": 1
+    },
+    {
+     "value": 0,
+     "expression": "TEH",
+     "count": 1
+    }
+   ],
+   "uses": [
+    "TEH"
+   ],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [
+    {
+     "dimension": "Radius26",
+     "kind": "Radius",
+     "value": "14.00"
+    },
+    {
+     "dimension": "Radius28",
+     "kind": "Radius",
+     "value": "14.00"
+    }
+   ],
+   "usedByNames": [
+    "SLD"
+   ]
+  },
+  {
+   "name": "SLO",
+   "component": "EVStream340",
+   "value": 0.75,
+   "expression": "0.75",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "literal",
+    "value": 0.75,
+    "reason": ""
+   },
+   "laterRecords": [
+    {
+     "value": 0,
+     "expression": "SLD",
+     "count": 2
+    },
+    {
+     "value": 0.75,
+     "expression": "SLO",
+     "count": 1
+    },
+    {
+     "value": 0,
+     "expression": "",
+     "count": 1
+    }
+   ],
+   "uses": [],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [
+    {
+     "dimension": "Slope2",
+     "kind": "Slope",
+     "value": "0.75"
+    }
+   ],
+   "usedByNames": [
+    "TER"
+   ]
+  },
+  {
+   "name": "SLD",
+   "component": "EVStream340",
+   "value": 1.5,
+   "expression": "1.50",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "literal",
+    "value": 1.5,
+    "reason": ""
+   },
+   "laterRecords": [
+    {
+     "value": 0,
+     "expression": "TER",
+     "count": 1
+    },
+    {
+     "value": 1.5,
+     "expression": "SLD",
+     "count": 1
+    },
+    {
+     "value": 0,
+     "expression": "",
+     "count": 1
+    }
+   ],
+   "uses": [],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [
+    {
+     "dimension": "Slope14",
+     "kind": "Slope",
+     "value": "1.50"
+    },
+    {
+     "dimension": "Slope15",
+     "kind": "Slope",
+     "value": "1.50"
+    }
+   ],
+   "usedByNames": [
+    "SLO"
+   ]
+  },
+  {
+   "name": "SLL",
+   "component": "EVStream340",
+   "value": 12,
+   "expression": "12.00",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "literal",
+    "value": 12,
+    "reason": ""
+   },
+   "laterRecords": [
+    {
+     "value": 0,
+     "expression": "SLA",
+     "count": 2
+    },
+    {
+     "value": 9,
+     "expression": "SLL",
+     "count": 1
+    },
+    {
+     "value": 0,
+     "expression": "TEC",
+     "count": 1
+    }
+   ],
+   "uses": [],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [
+    {
+     "dimension": "Slope22",
+     "kind": "Slope",
+     "value": "12.00"
+    },
+    {
+     "dimension": "Slope25",
+     "kind": "Slope",
+     "value": "12.00"
+    }
+   ],
+   "usedByNames": []
+  },
+  {
+   "name": "SLA",
+   "component": "EVStream340",
+   "value": 90,
+   "expression": "90",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "literal",
+    "value": 90,
+    "reason": ""
+   },
+   "laterRecords": [
+    {
+     "value": 90,
+     "expression": "SLA",
+     "count": 1
+    },
+    {
+     "value": 0,
+     "expression": "",
+     "count": 1
+    }
+   ],
+   "uses": [],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [
+    {
+     "dimension": "Angle21",
+     "kind": "Angle",
+     "value": "45.00"
+    },
+    {
+     "dimension": "Angle24",
+     "kind": "Angle",
+     "value": "90.00"
+    }
+   ],
+   "usedByNames": [
+    "SLL"
+   ]
+  },
+  {
+   "name": "A15",
+   "component": "EVStream340",
+   "value": null,
+   "expression": "Cutting",
+   "liveRecord": "definition",
+   "resolution": {
+    "state": "keyword",
+    "value": null,
+    "reason": ""
+   },
+   "laterRecords": [],
+   "uses": [],
+   "undefinedUses": [],
+   "undefinedInSibling": [],
+   "undefinedNowhere": [],
+   "drives": [],
+   "usedByNames": []
+  }
+ ]
+}

@@ -1,0 +1,3212 @@
+{
+ "file": "3C-CrashLock-bc5161e2.evd",
+ "code": "EVF11201",
+ "entries": [
+  {
+   "name": "A",
+   "value": 90,
+   "state": "value",
+   "why": "box component (declares A, B, H, alpha1, alpha2); record states an expression",
+   "component": "EVStream15",
+   "expression": "90",
+   "otherRecords": [
+    {
+     "value": 0,
+     "expression": "",
+     "count": 2,
+     "component": "EVStream15"
+    },
+    {
+     "value": 1.560412,
+     "expression": "H/sin(alpha1)",
+     "count": 2,
+     "component": "EVStream15"
+    },
+    {
+     "value": 1.903012,
+     "expression": "H/sin(alpha1)",
+     "count": 1,
+     "component": "EVStream15"
+    },
+    {
+     "value": 0,
+     "expression": "",
+     "count": 1,
+     "component": "EVStream319"
+    }
+   ],
+   "drives": [],
+   "usedBy": [
+    "X2",
+    "X4",
+    "a2"
+   ]
+  },
+  {
+   "name": "a1",
+   "value": 1.569686,
+   "state": "value",
+   "why": "box component (declares A, B, H, alpha1, alpha2); record states an expression",
+   "component": "EVStream15",
+   "expression": "FR/tan(gama/2)",
+   "otherRecords": [
+    {
+     "value": 1.569686,
+     "expression": "FR/tan(gama/2)",
+     "count": 3,
+     "component": "EVStream15"
+    },
+    {
+     "value": 2.246037,
+     "expression": "FR/tan(gama/2)",
+     "count": 2,
+     "component": "EVStream15"
+    }
+   ],
+   "drives": [],
+   "usedBy": []
+  },
+  {
+   "name": "a2",
+   "value": 88.430314,
+   "state": "value",
+   "why": "box component (declares A, B, H, alpha1, alpha2); record states an expression",
+   "component": "EVStream15",
+   "expression": "A-a1",
+   "otherRecords": [
+    {
+     "value": -0.009274,
+     "expression": "A-a1",
+     "count": 1,
+     "component": "EVStream15"
+    },
+    {
+     "value": -0.343025,
+     "expression": "A-a1",
+     "count": 1,
+     "component": "EVStream15"
+    }
+   ],
+   "drives": [],
+   "usedBy": []
+  },
+  {
+   "name": "alpha1",
+   "value": 70,
+   "state": "value",
+   "why": "box component (declares A, B, H, alpha1, alpha2); record states an expression",
+   "component": "EVStream15",
+   "expression": "CLFA",
+   "otherRecords": [
+    {
+     "value": 70,
+     "expression": "CLFA",
+     "count": 13,
+     "component": "EVStream15"
+    },
+    {
+     "value": 87,
+     "expression": "CLPA",
+     "count": 7,
+     "component": "EVStream15"
+    },
+    {
+     "value": 60,
+     "expression": "60",
+     "count": 1,
+     "component": "EVStream329"
+    }
+   ],
+   "drives": [],
+   "usedBy": []
+  },
+  {
+   "name": "alpha2",
+   "value": 45,
+   "state": "value",
+   "why": "box component (declares A, B, H, alpha1, alpha2); record states an expression",
+   "component": "EVStream15",
+   "expression": "45",
+   "otherRecords": [
+    {
+     "value": 45,
+     "expression": "45",
+     "count": 20,
+     "component": "EVStream15"
+    },
+    {
+     "value": 50,
+     "expression": "50",
+     "count": 1,
+     "component": "EVStream329"
+    }
+   ],
+   "drives": [],
+   "usedBy": []
+  },
+  {
+   "name": "ASC34",
+   "value": 10,
+   "state": "value",
+   "why": "box component (declares A, B, H, alpha1, alpha2); record states an expression",
+   "component": "EVStream15",
+   "expression": "GL",
+   "otherRecords": [],
+   "drives": [],
+   "usedBy": []
+  },
+  {
+   "name": "ASC43",
+   "value": null,
+   "state": "unresolved",
+   "why": "expression cannot be resolved: the keyword Yes",
+   "component": "EVStream15",
+   "expression": "DFH",
+   "otherRecords": [],
+   "drives": [],
+   "usedBy": []
+  },
+  {
+   "name": "ASC44",
+   "value": null,
+   "state": "unresolved",
+   "why": "expression cannot be resolved: the name d",
+   "component": "EVStream15",
+   "expression": "d",
+   "otherRecords": [],
+   "drives": [],
+   "usedBy": []
+  },
+  {
+   "name": "ASC45",
+   "value": null,
+   "state": "unresolved",
+   "why": "expression cannot be resolved: the keyword Yes",
+   "component": "EVStream15",
+   "expression": "DFH",
+   "otherRecords": [],
+   "drives": [],
+   "usedBy": []
+  },
+  {
+   "name": "ASC48",
+   "value": 30,
+   "state": "value",
+   "why": "box component (declares A, B, H, alpha1, alpha2); record states an expression",
+   "component": "EVStream15",
+   "expression": "CLFH",
+   "otherRecords": [],
+   "drives": [],
+   "usedBy": []
+  },
+  {
+   "name": "ASC49",
+   "value": 30,
+   "state": "value",
+   "why": "box component (declares A, B, H, alpha1, alpha2); record states an expression",
+   "component": "EVStream15",
+   "expression": "CLFH",
+   "otherRecords": [],
+   "drives": [],
+   "usedBy": []
+  },
+  {
+   "name": "ASC50",
+   "value": 10,
+   "state": "value",
+   "why": "box component (declares A, B, H, alpha1, alpha2); record states an expression",
+   "component": "EVStream15",
+   "expression": "CB",
+   "otherRecords": [],
+   "drives": [],
+   "usedBy": []
+  },
+  {
+   "name": "ASC51",
+   "value": 10,
+   "state": "value",
+   "why": "box component (declares A, B, H, alpha1, alpha2); record states an expression",
+   "component": "EVStream15",
+   "expression": "CB",
+   "otherRecords": [],
+   "drives": [],
+   "usedBy": []
+  },
+  {
+   "name": "ASC52",
+   "value": 70,
+   "state": "value",
+   "why": "box component (declares A, B, H, alpha1, alpha2); record states an expression",
+   "component": "EVStream15",
+   "expression": "CLFA",
+   "otherRecords": [],
+   "drives": [],
+   "usedBy": []
+  },
+  {
+   "name": "ASC53",
+   "value": 70,
+   "state": "value",
+   "why": "box component (declares A, B, H, alpha1, alpha2); record states an expression",
+   "component": "EVStream15",
+   "expression": "CLFA",
+   "otherRecords": [],
+   "drives": [],
+   "usedBy": []
+  },
+  {
+   "name": "ASC54",
+   "value": 70,
+   "state": "value",
+   "why": "box component (declares A, B, H, alpha1, alpha2); record states an expression",
+   "component": "EVStream15",
+   "expression": "CLFA",
+   "otherRecords": [],
+   "drives": [],
+   "usedBy": []
+  },
+  {
+   "name": "ASC55",
+   "value": 70,
+   "state": "value",
+   "why": "box component (declares A, B, H, alpha1, alpha2); record states an expression",
+   "component": "EVStream15",
+   "expression": "CLFA",
+   "otherRecords": [],
+   "drives": [],
+   "usedBy": []
+  },
+  {
+   "name": "ASC56",
+   "value": 70,
+   "state": "value",
+   "why": "box component (declares A, B, H, alpha1, alpha2); record states an expression",
+   "component": "EVStream15",
+   "expression": "CLFA",
+   "otherRecords": [],
+   "drives": [],
+   "usedBy": []
+  },
+  {
+   "name": "ASC57",
+   "value": 70,
+   "state": "value",
+   "why": "box component (declares A, B, H, alpha1, alpha2); record states an expression",
+   "component": "EVStream15",
+   "expression": "CLFA",
+   "otherRecords": [],
+   "drives": [],
+   "usedBy": []
+  },
+  {
+   "name": "ASC58",
+   "value": 70,
+   "state": "value",
+   "why": "box component (declares A, B, H, alpha1, alpha2); record states an expression",
+   "component": "EVStream15",
+   "expression": "CLFA",
+   "otherRecords": [],
+   "drives": [],
+   "usedBy": []
+  },
+  {
+   "name": "ASC59",
+   "value": 70,
+   "state": "value",
+   "why": "box component (declares A, B, H, alpha1, alpha2); record states an expression",
+   "component": "EVStream15",
+   "expression": "CLFA",
+   "otherRecords": [],
+   "drives": [],
+   "usedBy": []
+  },
+  {
+   "name": "ASC60",
+   "value": 70,
+   "state": "value",
+   "why": "box component (declares A, B, H, alpha1, alpha2); record states an expression",
+   "component": "EVStream15",
+   "expression": "CLFA",
+   "otherRecords": [],
+   "drives": [],
+   "usedBy": []
+  },
+  {
+   "name": "ASC61",
+   "value": 70,
+   "state": "value",
+   "why": "box component (declares A, B, H, alpha1, alpha2); record states an expression",
+   "component": "EVStream15",
+   "expression": "CLFA",
+   "otherRecords": [],
+   "drives": [],
+   "usedBy": []
+  },
+  {
+   "name": "ASC62",
+   "value": 70,
+   "state": "value",
+   "why": "box component (declares A, B, H, alpha1, alpha2); record states an expression",
+   "component": "EVStream15",
+   "expression": "CLFA",
+   "otherRecords": [],
+   "drives": [],
+   "usedBy": []
+  },
+  {
+   "name": "ASC63",
+   "value": 70,
+   "state": "value",
+   "why": "box component (declares A, B, H, alpha1, alpha2); record states an expression",
+   "component": "EVStream15",
+   "expression": "CLFA",
+   "otherRecords": [],
+   "drives": [],
+   "usedBy": []
+  },
+  {
+   "name": "ASC64",
+   "value": 70,
+   "state": "value",
+   "why": "box component (declares A, B, H, alpha1, alpha2); record states an expression",
+   "component": "EVStream15",
+   "expression": "CLFA",
+   "otherRecords": [],
+   "drives": [],
+   "usedBy": []
+  },
+  {
+   "name": "ASC65",
+   "value": 70,
+   "state": "value",
+   "why": "box component (declares A, B, H, alpha1, alpha2); record states an expression",
+   "component": "EVStream15",
+   "expression": "CLFA",
+   "otherRecords": [],
+   "drives": [],
+   "usedBy": []
+  },
+  {
+   "name": "ASC66",
+   "value": 87,
+   "state": "value",
+   "why": "box component (declares A, B, H, alpha1, alpha2); record states an expression",
+   "component": "EVStream15",
+   "expression": "CLPA",
+   "otherRecords": [],
+   "drives": [],
+   "usedBy": []
+  },
+  {
+   "name": "ASC67",
+   "value": 87,
+   "state": "value",
+   "why": "box component (declares A, B, H, alpha1, alpha2); record states an expression",
+   "component": "EVStream15",
+   "expression": "CLPA",
+   "otherRecords": [],
+   "drives": [],
+   "usedBy": []
+  },
+  {
+   "name": "ASC68",
+   "value": 87,
+   "state": "value",
+   "why": "box component (declares A, B, H, alpha1, alpha2); record states an expression",
+   "component": "EVStream15",
+   "expression": "CLPA",
+   "otherRecords": [],
+   "drives": [],
+   "usedBy": []
+  },
+  {
+   "name": "ASC69",
+   "value": 87,
+   "state": "value",
+   "why": "box component (declares A, B, H, alpha1, alpha2); record states an expression",
+   "component": "EVStream15",
+   "expression": "CLPA",
+   "otherRecords": [],
+   "drives": [],
+   "usedBy": []
+  },
+  {
+   "name": "ASC70",
+   "value": 87,
+   "state": "value",
+   "why": "box component (declares A, B, H, alpha1, alpha2); record states an expression",
+   "component": "EVStream15",
+   "expression": "CLPA",
+   "otherRecords": [],
+   "drives": [],
+   "usedBy": []
+  },
+  {
+   "name": "ASC71",
+   "value": 87,
+   "state": "value",
+   "why": "box component (declares A, B, H, alpha1, alpha2); record states an expression",
+   "component": "EVStream15",
+   "expression": "CLPA",
+   "otherRecords": [],
+   "drives": [],
+   "usedBy": []
+  },
+  {
+   "name": "ASC72",
+   "value": 87,
+   "state": "value",
+   "why": "box component (declares A, B, H, alpha1, alpha2); record states an expression",
+   "component": "EVStream15",
+   "expression": "CLPA",
+   "otherRecords": [],
+   "drives": [],
+   "usedBy": []
+  },
+  {
+   "name": "ASC73",
+   "value": null,
+   "state": "unresolved",
+   "why": "expression cannot be resolved: no value stated",
+   "component": "EVStream15",
+   "expression": "EdgeType",
+   "otherRecords": [],
+   "drives": [],
+   "usedBy": []
+  },
+  {
+   "name": "ASC74",
+   "value": 12,
+   "state": "value",
+   "why": "box component (declares A, B, H, alpha1, alpha2); record states an expression",
+   "component": "EVStream15",
+   "expression": "TEH",
+   "otherRecords": [],
+   "drives": [],
+   "usedBy": []
+  },
+  {
+   "name": "AX1",
+   "value": null,
+   "state": "unresolved",
+   "why": "expression cannot be resolved: the name B",
+   "component": "EVStream319",
+   "expression": "B",
+   "otherRecords": [
+    {
+     "value": 0,
+     "expression": "AX2",
+     "count": 1,
+     "component": "EVStream319"
+    }
+   ],
+   "drives": [],
+   "usedBy": []
+  },
+  {
+   "name": "AX2",
+   "value": null,
+   "state": "unresolved",
+   "why": "expression cannot be resolved: the name A",
+   "component": "EVStream319",
+   "expression": "A",
+   "otherRecords": [
+    {
+     "value": 0,
+     "expression": "d",
+     "count": 1,
+     "component": "EVStream319"
+    }
+   ],
+   "drives": [],
+   "usedBy": [
+    "AX1"
+   ]
+  },
+  {
+   "name": "B",
+   "value": 60,
+   "state": "value",
+   "why": "box component (declares A, B, H, alpha1, alpha2); record states an expression",
+   "component": "EVStream15",
+   "expression": "60",
+   "otherRecords": [
+    {
+     "value": 0,
+     "expression": "",
+     "count": 1,
+     "component": "EVStream15"
+    },
+    {
+     "value": 2.073672,
+     "expression": "H/sin(alpha2)",
+     "count": 2,
+     "component": "EVStream15"
+    },
+    {
+     "value": 2.687577,
+     "expression": "H/sin(alpha2)",
+     "count": 1,
+     "component": "EVStream15"
+    },
+    {
+     "value": 0,
+     "expression": "",
+     "count": 1,
+     "component": "EVStream319"
+    }
+   ],
+   "drives": [],
+   "usedBy": [
+    "PH",
+    "CLFH",
+    "CLPH1",
+    "CLPH",
+    "X1",
+    "X3",
+    "b2"
+   ]
+  },
+  {
+   "name": "b2",
+   "value": 58.430314,
+   "state": "value",
+   "why": "box component (declares A, B, H, alpha1, alpha2); record states an expression",
+   "component": "EVStream15",
+   "expression": "B-a1",
+   "otherRecords": [
+    {
+     "value": 0.503987,
+     "expression": "B-a1",
+     "count": 1,
+     "component": "EVStream15"
+    },
+    {
+     "value": 0.44154,
+     "expression": "B-a1",
+     "count": 1,
+     "component": "EVStream15"
+    }
+   ],
+   "drives": [],
+   "usedBy": []
+  },
+  {
+   "name": "beta",
+   "value": 15,
+   "state": "value",
+   "why": "box component (declares A, B, H, alpha1, alpha2); record states an expression",
+   "component": "EVStream15",
+   "expression": "15",
+   "otherRecords": [
+    {
+     "value": 15,
+     "expression": "beta",
+     "count": 2,
+     "component": "EVStream15"
+    },
+    {
+     "value": 0,
+     "expression": "",
+     "count": 2,
+     "component": "EVStream15"
+    },
+    {
+     "value": 0,
+     "expression": "DxZY",
+     "count": 2,
+     "component": "EVStream15"
+    },
+    {
+     "value": 65,
+     "expression": "gama",
+     "count": 2,
+     "component": "EVStream15"
+    },
+    {
+     "value": 48,
+     "expression": "gama",
+     "count": 1,
+     "component": "EVStream15"
+    },
+    {
+     "value": null,
+     "expression": "beta",
+     "count": 1,
+     "component": "EVStream319"
+    },
+    {
+     "value": 15,
+     "expression": "15",
+     "count": 1,
+     "component": "EVStream324"
+    },
+    {
+     "value": 70,
+     "expression": "180-alpha2-alpha1",
+     "count": 1,
+     "component": "EVStream329"
+    }
+   ],
+   "drives": [],
+   "usedBy": []
+  },
+  {
+   "name": "Boolean",
+   "value": null,
+   "state": "unresolved",
+   "why": "expression cannot be resolved: the function d",
+   "component": "EVStream15",
+   "expression": "LSC",
+   "otherRecords": [],
+   "drives": [],
+   "usedBy": []
+  },
+  {
+   "name": "BSC1",
+   "value": null,
+   "state": "unresolved",
+   "why": "expression cannot be resolved: the function d",
+   "component": "EVStream15",
+   "expression": "X1",
+   "otherRecords": [],
+   "drives": [],
+   "usedBy": []
+  },
+  {
+   "name": "BW",
+   "value": null,
+   "state": "unresolved",
+   "why": "expression cannot be resolved: a cycle at BW",
+   "component": "EVStream15/EVStream333",
+   "expression": "BW",
+   "otherRecords": [
+    {
+     "value": 2.746531,
+     "expression": "BW",
+     "count": 1,
+     "component": "EVStream15/EVStream333"
+    },
+    {
+     "value": -6.834354,
+     "expression": "BW",
+     "count": 1,
+     "component": "EVStream15/EVStream333"
+    },
+    {
+     "value": 3.141593,
+     "expression": "BWS",
+     "count": 1,
+     "component": "EVStream15/EVStream333"
+    }
+   ],
+   "drives": [],
+   "usedBy": []
+  },
+  {
+   "name": "BWS",
+   "value": null,
+   "state": "unresolved",
+   "why": "expression cannot be resolved: a cycle at BWS",
+   "component": "EVStream15/EVStream333",
+   "expression": "BWS",
+   "otherRecords": [
+    {
+     "value": 3.141593,
+     "expression": "",
+     "count": 1,
+     "component": "EVStream15/EVStream333"
+    }
+   ],
+   "drives": [],
+   "usedBy": [
+    "BW"
+   ]
+  },
+  {
+   "name": "bx",
+   "value": null,
+   "state": "unresolved",
+   "why": "expression cannot be resolved: the keyword EdgeType",
+   "component": "EVStream15",
+   "expression": "1+ExtL+switch(EdgeType, 1, 0, 2, DxCh, 3, 0)",
+   "otherRecords": [
+    {
+     "value": null,
+     "expression": "1+ExtL+switch(EdgeType, 1, 0, 2, DxCh, 3, 0)",
+     "count": 1,
+     "component": "EVStream332"
+    }
+   ],
+   "drives": [],
+   "usedBy": []
+  },
+  {
+   "name": "c",
+   "value": 0.733154,
+   "state": "value",
+   "why": "box component (declares A, B, H, alpha1, alpha2); record states an expression",
+   "component": "EVStream15",
+   "expression": "sin(45)*sin(CLFA)/sin(gama1)",
+   "otherRecords": [
+    {
+     "value": 0.733154,
+     "expression": "c",
+     "count": 4,
+     "component": "EVStream15"
+    },
+    {
+     "value": 0,
+     "expression": "",
+     "count": 4,
+     "component": "EVStream15"
+    },
+    {
+     "value": 0,
+     "expression": "h1",
+     "count": 4,
+     "component": "EVStream15"
+    },
+    {
+     "value": 0.733154,
+     "expression": "sin(alpha2)*sin(alpha1)/sin(gama)",
+     "count": 14,
+     "component": "EVStream15"
+    },
+    {
+     "value": 0.950202,
+     "expression": "sin(alpha2)*sin(alpha1)/sin(gama)",
+     "count": 7,
+     "component": "EVStream15"
+    },
+    {
+     "value": 0.70599,
+     "expression": "sin(alpha2)*sin(alpha1)/sin(beta)",
+     "count": 1,
+     "component": "EVStream329"
+    }
+   ],
+   "drives": [],
+   "usedBy": []
+  },
+  {
+   "name": "c1",
+   "value": 0.950202,
+   "state": "value",
+   "why": "box component (declares A, B, H, alpha1, alpha2); record states an expression",
+   "component": "EVStream15",
+   "expression": "sin(45)*sin(CLPA)/sin(gama2)",
+   "otherRecords": [
+    {
+     "value": 0.950202,
+     "expression": "c1",
+     "count": 4,
+     "component": "EVStream15"
+    },
+    {
+     "value": 0,
+     "expression": "",
+     "count": 4,
+     "component": "EVStream15"
+    },
+    {
+     "value": 0.000046,
+     "expression": "d2-d1+d3",
+     "count": 4,
+     "component": "EVStream15"
+    },
+    {
+     "value": 0.061949,
+     "expression": "d2-d1+d3",
+     "count": 2,
+     "component": "EVStream15"
+    }
+   ],
+   "drives": [],
+   "usedBy": []
+  },
+  {
+   "name": "c2",
+   "value": 0.414214,
+   "state": "value",
+   "why": "box component (declares A, B, H, alpha1, alpha2); record states an expression",
+   "component": "EVStream15",
+   "expression": "d4-d1+d5",
+   "otherRecords": [
+    {
+     "value": 0.127004,
+     "expression": "d4-d1+d5",
+     "count": 3,
+     "component": "EVStream15"
+    },
+    {
+     "value": 0.100595,
+     "expression": "d4-d1+d5",
+     "count": 2,
+     "component": "EVStream15"
+    }
+   ],
+   "drives": [],
+   "usedBy": []
+  },
+  {
+   "name": "CB",
+   "value": 10,
+   "state": "value",
+   "why": "box component (declares A, B, H, alpha1, alpha2); record states an expression",
+   "component": "EVStream15",
+   "expression": "10",
+   "otherRecords": [
+    {
+     "value": 10,
+     "expression": "CB",
+     "count": 2,
+     "component": "EVStream15"
+    },
+    {
+     "value": 0,
+     "expression": "",
+     "count": 2,
+     "component": "EVStream15"
+    },
+    {
+     "value": 0,
+     "expression": "NH",
+     "count": 2,
+     "component": "EVStream15"
+    },
+    {
+     "value": 30,
+     "expression": "30",
+     "count": 1,
+     "component": "EVStream328"
+    }
+   ],
+   "drives": [],
+   "usedBy": [
+    "ASC50",
+    "ASC51"
+   ]
+  },
+  {
+   "name": "ChL",
+   "value": 1.5,
+   "state": "value",
+   "why": "box component (declares A, B, H, alpha1, alpha2); record states an expression",
+   "component": "EVStream15",
+   "expression": "1.5",
+   "otherRecords": [
+    {
+     "value": 1.5,
+     "expression": "ChL",
+     "count": 1,
+     "component": "EVStream15"
+    },
+    {
+     "value": 0,
+     "expression": "",
+     "count": 1,
+     "component": "EVStream15"
+    },
+    {
+     "value": 0,
+     "expression": "ActiveX",
+     "count": 1,
+     "component": "EVStream15"
+    },
+    {
+     "value": 1.5,
+     "expression": "1.5",
+     "count": 1,
+     "component": "EVStream332"
+    }
+   ],
+   "drives": [],
+   "usedBy": []
+  },
+  {
+   "name": "CL",
+   "value": null,
+   "state": "unresolved",
+   "why": "expression cannot be resolved: the function SWITCH",
+   "component": "EVStream15",
+   "expression": "(1-UP1)*a2",
+   "otherRecords": [
+    {
+     "value": 0.503987,
+     "expression": "(1-UP2)*b2",
+     "count": 2,
+     "component": "EVStream15"
+    },
+    {
+     "value": 0.000046,
+     "expression": "UP1*c1",
+     "count": 2,
+     "component": "EVStream15"
+    },
+    {
+     "value": 0,
+     "expression": "UP2*c2",
+     "count": 3,
+     "component": "EVStream15"
+    },
+    {
+     "value": 0,
+     "expression": "(1-UP1)*a2",
+     "count": 2,
+     "component": "EVStream15"
+    },
+    {
+     "value": 0.44154,
+     "expression": "(1-UP2)*b2",
+     "count": 1,
+     "component": "EVStream15"
+    },
+    {
+     "value": 0.061949,
+     "expression": "UP1*c1",
+     "count": 1,
+     "component": "EVStream15"
+    },
+    {
+     "value": 10,
+     "expression": "10",
+     "count": 1,
+     "component": "EVStream326"
+    }
+   ],
+   "drives": [],
+   "usedBy": []
+  },
+  {
+   "name": "CLFA",
+   "value": 70,
+   "state": "value",
+   "why": "box component (declares A, B, H, alpha1, alpha2); record states an expression",
+   "component": "EVStream15",
+   "expression": "70",
+   "otherRecords": [
+    {
+     "value": 70,
+     "expression": "CLFA",
+     "count": 16,
+     "component": "EVStream15"
+    },
+    {
+     "value": 0,
+     "expression": "",
+     "count": 30,
+     "component": "EVStream15"
+    },
+    {
+     "value": 0,
+     "expression": "CLFR",
+     "count": 16,
+     "component": "EVStream15"
+    },
+    {
+     "value": 85,
+     "expression": "85",
+     "count": 1,
+     "component": "EVStream327"
+    }
+   ],
+   "drives": [],
+   "usedBy": [
+    "CLFH",
+    "gama1",
+    "h",
+    "c",
+    "ASC52",
+    "alpha1",
+    "ASC53",
+    "ASC54",
+    "ASC55",
+    "ASC56",
+    "ASC57",
+    "ASC58",
+    "ASC59",
+    "ASC60",
+    "ASC61",
+    "ASC62",
+    "ASC63",
+    "ASC64",
+    "ASC65"
+   ]
+  },
+  {
+   "name": "CLFC1",
+   "value": 101.665782,
+   "state": "value",
+   "why": "box component (declares A, B, H, alpha1, alpha2); record states an expression",
+   "component": "EVStream15",
+   "expression": "max((h-CLFR)/c+0.1, (h1-CLFR)/c1+0.1)/2",
+   "otherRecords": [
+    {
+     "value": 0,
+     "expression": "CLFC2",
+     "count": 1,
+     "component": "EVStream15"
+    },
+    {
+     "value": 1,
+     "expression": "CLFC11",
+     "count": 1,
+     "component": "EVStream15"
+    },
+    {
+     "value": 0,
+     "expression": "max((h-CLFR)/c+0.1, (h1-CLFR)/c1+0.1)/2",
+     "count": 3,
+     "component": "EVStream15"
+    },
+    {
+     "value": 0,
+     "expression": "CLFC1",
+     "count": 1,
+     "component": "EVStream15"
+    },
+    {
+     "value": 1,
+     "expression": "CLFC12",
+     "count": 1,
+     "component": "EVStream15"
+    },
+    {
+     "value": 0,
+     "expression": "CLPC1",
+     "count": 1,
+     "component": "EVStream15"
+    },
+    {
+     "value": 0,
+     "expression": "",
+     "count": 3,
+     "component": "EVStream15"
+    },
+    {
+     "value": 0,
+     "expression": "CLPC2",
+     "count": 1,
+     "component": "EVStream15"
+    },
+    {
+     "value": 2,
+     "expression": "2",
+     "count": 1,
+     "component": "EVStream327"
+    }
+   ],
+   "drives": [],
+   "usedBy": [
+    "GAX",
+    "CLFC2",
+    "CLPC2",
+    "CLPC1"
+   ]
+  },
+  {
+   "name": "CLFC11",
+   "value": 0,
+   "state": "value",
+   "why": "box component (declares A, B, H, alpha1, alpha2)",
+   "component": "EVStream15",
+   "expression": "",
+   "otherRecords": [],
+   "drives": [],
+   "usedBy": [
+    "CLFC1"
+   ]
+  },
+  {
+   "name": "CLFC12",
+   "value": 0,
+   "state": "value",
+   "why": "box component (declares A, B, H, alpha1, alpha2)",
+   "component": "EVStream15",
+   "expression": "",
+   "otherRecords": [
+    {
+     "value": 0,
+     "expression": "",
+     "count": 1,
+     "component": "EVStream15"
+    }
+   ],
+   "drives": [],
+   "usedBy": [
+    "CLFC2",
+    "CLFC1"
+   ]
+  },
+  {
+   "name": "CLFC2",
+   "value": null,
+   "state": "unresolved",
+   "why": "expression cannot be resolved: the keyword EdgeType",
+   "component": "EVStream15",
+   "expression": "switch(EdgeType, Flat, 0, Chamfer, d(), LineExt, d())",
+   "otherRecords": [
+    {
+     "value": 0,
+     "expression": "",
+     "count": 2,
+     "component": "EVStream15"
+    },
+    {
+     "value": 0,
+     "expression": "CLFC2",
+     "count": 1,
+     "component": "EVStream15"
+    },
+    {
+     "value": 0,
+     "expression": "CLFC1",
+     "count": 1,
+     "component": "EVStream15"
+    },
+    {
+     "value": 1,
+     "expression": "CLFC12",
+     "count": 1,
+     "component": "EVStream15"
+    },
+    {
+     "value": 2,
+     "expression": "2",
+     "count": 1,
+     "component": "EVStream327"
+    }
+   ],
+   "drives": [],
+   "usedBy": [
+    "DxCh",
+    "CLFC1"
+   ]
+  },
+  {
+   "name": "CLFH",
+   "value": 30,
+   "state": "value",
+   "why": "box component (declares A, B, H, alpha1, alpha2); record states an expression",
+   "component": "EVStream15",
+   "expression": "B/2",
+   "otherRecords": [
+    {
+     "value": 30,
+     "expression": "CLFH",
+     "count": 2,
+     "component": "EVStream15"
+    },
+    {
+     "value": 0,
+     "expression": "",
+     "count": 2,
+     "component": "EVStream15"
+    },
+    {
+     "value": 0,
+     "expression": "CLFA",
+     "count": 2,
+     "component": "EVStream15"
+    },
+    {
+     "value": 100,
+     "expression": "100",
+     "count": 1,
+     "component": "EVStream327"
+    }
+   ],
+   "drives": [],
+   "usedBy": [
+    "ASC48",
+    "ASC49"
+   ]
+  },
+  {
+   "name": "CLFR",
+   "value": 1,
+   "state": "value",
+   "why": "box component (declares A, B, H, alpha1, alpha2); record states an expression",
+   "component": "EVStream15",
+   "expression": "1",
+   "otherRecords": [
+    {
+     "value": 0,
+     "expression": "max((h-CLFR)/c+0.1, (h1-CLFR)/c1+0.1)/2",
+     "count": 1,
+     "component": "EVStream15"
+    },
+    {
+     "value": 1,
+     "expression": "CLFR",
+     "count": 25,
+     "component": "EVStream15"
+    },
+    {
+     "value": 0,
+     "expression": "",
+     "count": 46,
+     "component": "EVStream15"
+    },
+    {
+     "value": 0,
+     "expression": "h",
+     "count": 4,
+     "component": "EVStream15"
+    },
+    {
+     "value": 0,
+     "expression": "alpha1",
+     "count": 3,
+     "component": "EVStream15"
+    },
+    {
+     "value": 0,
+     "expression": "GAX",
+     "count": 18,
+     "component": "EVStream15"
+    }
+   ],
+   "drives": [],
+   "usedBy": [
+    "CLFA",
+    "CLPA",
+    "h",
+    "h1",
+    "CLFC1",
+    "FR"
+   ]
+  },
+  {
+   "name": "CLPA",
+   "value": 87,
+   "state": "value",
+   "why": "box component (declares A, B, H, alpha1, alpha2); record states an expression",
+   "component": "EVStream15",
+   "expression": "87",
+   "otherRecords": [
+    {
+     "value": 87,
+     "expression": "CLPA",
+     "count": 9,
+     "component": "EVStream15"
+    },
+    {
+     "value": 0,
+     "expression": "",
+     "count": 16,
+     "component": "EVStream15"
+    },
+    {
+     "value": 0,
+     "expression": "CLFR",
+     "count": 9,
+     "component": "EVStream15"
+    },
+    {
+     "value": 87.61,
+     "expression": "87.61",
+     "count": 1,
+     "component": "EVStream328"
+    }
+   ],
+   "drives": [],
+   "usedBy": [
+    "gama2",
+    "h1",
+    "c1",
+    "TA",
+    "alpha1",
+    "ASC66",
+    "ASC67",
+    "ASC68",
+    "ASC69",
+    "ASC70",
+    "ASC71",
+    "ASC72"
+   ]
+  },
+  {
+   "name": "CLPC",
+   "value": 2,
+   "state": "value",
+   "why": "box component (declares A, B, H, alpha1, alpha2); record states an expression",
+   "component": "EVStream15",
+   "expression": "2",
+   "otherRecords": [
+    {
+     "value": 2,
+     "expression": "CLPC",
+     "count": 2,
+     "component": "EVStream15"
+    },
+    {
+     "value": 0,
+     "expression": "",
+     "count": 2,
+     "component": "EVStream15"
+    },
+    {
+     "value": 2,
+     "expression": "2",
+     "count": 1,
+     "component": "EVStream328"
+    }
+   ],
+   "drives": [],
+   "usedBy": [
+    "CLPH"
+   ]
+  },
+  {
+   "name": "CLPC1",
+   "value": 101.665782,
+   "state": "value",
+   "why": "box component (declares A, B, H, alpha1, alpha2); record states an expression",
+   "component": "EVStream15",
+   "expression": "CLFC1",
+   "otherRecords": [
+    {
+     "value": 1,
+     "expression": "CLFC1",
+     "count": 1,
+     "component": "EVStream15"
+    },
+    {
+     "value": 2,
+     "expression": "2",
+     "count": 1,
+     "component": "EVStream328"
+    }
+   ],
+   "drives": [],
+   "usedBy": [
+    "CLPC2",
+    "CLFC1"
+   ]
+  },
+  {
+   "name": "CLPC2",
+   "value": 0,
+   "state": "value",
+   "why": "box component (declares A, B, H, alpha1, alpha2); record states an expression",
+   "component": "EVStream15",
+   "expression": "0",
+   "otherRecords": [
+    {
+     "value": 1,
+     "expression": "CLFC1",
+     "count": 1,
+     "component": "EVStream15"
+    },
+    {
+     "value": 0,
+     "expression": "CLPC2",
+     "count": 1,
+     "component": "EVStream15"
+    },
+    {
+     "value": 0,
+     "expression": "",
+     "count": 1,
+     "component": "EVStream15"
+    },
+    {
+     "value": 0,
+     "expression": "CLPC1",
+     "count": 1,
+     "component": "EVStream15"
+    },
+    {
+     "value": 2,
+     "expression": "2",
+     "count": 1,
+     "component": "EVStream328"
+    }
+   ],
+   "drives": [],
+   "usedBy": [
+    "CLFC1"
+   ]
+  },
+  {
+   "name": "CLPH",
+   "value": 40,
+   "state": "value",
+   "why": "box component (declares A, B, H, alpha1, alpha2); record states an expression",
+   "component": "EVStream15",
+   "expression": "B/2+10",
+   "otherRecords": [
+    {
+     "value": 40,
+     "expression": "CLPH",
+     "count": 2,
+     "component": "EVStream15"
+    },
+    {
+     "value": 0,
+     "expression": "CLPH1+NH",
+     "count": 2,
+     "component": "EVStream15"
+    },
+    {
+     "value": 0,
+     "expression": "CLPC",
+     "count": 2,
+     "component": "EVStream15"
+    },
+    {
+     "value": 120,
+     "expression": "120",
+     "count": 1,
+     "component": "EVStream328"
+    }
+   ],
+   "drives": [],
+   "usedBy": []
+  },
+  {
+   "name": "CLPH1",
+   "value": 30,
+   "state": "value",
+   "why": "box component (declares A, B, H, alpha1, alpha2); record states an expression",
+   "component": "EVStream15",
+   "expression": "B/2",
+   "otherRecords": [
+    {
+     "value": 30,
+     "expression": "CLPH1",
+     "count": 2,
+     "component": "EVStream15"
+    },
+    {
+     "value": 0,
+     "expression": "",
+     "count": 2,
+     "component": "EVStream15"
+    },
+    {
+     "value": 100,
+     "expression": "100",
+     "count": 1,
+     "component": "EVStream328"
+    }
+   ],
+   "drives": [],
+   "usedBy": [
+    "CLPH",
+    "NH"
+   ]
+  },
+  {
+   "name": "CO",
+   "value": 0,
+   "state": "value",
+   "why": "box component (declares A, B, H, alpha1, alpha2); record states an expression",
+   "component": "EVStream15",
+   "expression": "0",
+   "otherRecords": [
+    {
+     "value": 0,
+     "expression": "0",
+     "count": 11,
+     "component": "EVStream15"
+    },
+    {
+     "value": 5,
+     "expression": "5",
+     "count": 1,
+     "component": "EVStream326"
+    }
+   ],
+   "drives": [],
+   "usedBy": []
+  },
+  {
+   "name": "CPL",
+   "value": 4,
+   "state": "value",
+   "why": "box component (declares A, B, H, alpha1, alpha2); record states an expression",
+   "component": "EVStream15",
+   "expression": "4",
+   "otherRecords": [
+    {
+     "value": 0,
+     "expression": "",
+     "count": 2,
+     "component": "EVStream15"
+    }
+   ],
+   "drives": [],
+   "usedBy": [
+    "NH"
+   ]
+  },
+  {
+   "name": "d1",
+   "value": 1,
+   "state": "value",
+   "why": "box component (declares A, B, H, alpha1, alpha2); record states an expression",
+   "component": "EVStream15",
+   "expression": "sqrt(FR*FR-(H-h)*(H-h))",
+   "otherRecords": [
+    {
+     "value": 0.936475,
+     "expression": "sqrt(FR*FR-(H-h)*(H-h))",
+     "count": 7,
+     "component": "EVStream15"
+    },
+    {
+     "value": 0.918728,
+     "expression": "sqrt(FR*FR-(H-h)*(H-h))",
+     "count": 4,
+     "component": "EVStream15"
+    }
+   ],
+   "drives": [],
+   "usedBy": []
+  },
+  {
+   "name": "d2",
+   "value": 1.064178,
+   "state": "value",
+   "why": "box component (declares A, B, H, alpha1, alpha2); record states an expression",
+   "component": "EVStream15",
+   "expression": "FR/sin(alpha1)",
+   "otherRecords": [
+    {
+     "value": 1.064178,
+     "expression": "FR/sin(alpha1)",
+     "count": 3,
+     "component": "EVStream15"
+    },
+    {
+     "value": 1.001372,
+     "expression": "FR/sin(alpha1)",
+     "count": 2,
+     "component": "EVStream15"
+    }
+   ],
+   "drives": [],
+   "usedBy": []
+  },
+  {
+   "name": "d3",
+   "value": 0,
+   "state": "value",
+   "why": "box component (declares A, B, H, alpha1, alpha2); record states an expression",
+   "component": "EVStream15",
+   "expression": "(H-h)/tan(alpha1)",
+   "otherRecords": [
+    {
+     "value": -0.127657,
+     "expression": "(H-h)/tan(alpha1)",
+     "count": 3,
+     "component": "EVStream15"
+    },
+    {
+     "value": -0.020695,
+     "expression": "(H-h)/tan(alpha1)",
+     "count": 2,
+     "component": "EVStream15"
+    }
+   ],
+   "drives": [],
+   "usedBy": []
+  },
+  {
+   "name": "d4",
+   "value": 1.414214,
+   "state": "value",
+   "why": "box component (declares A, B, H, alpha1, alpha2); record states an expression",
+   "component": "EVStream15",
+   "expression": "FR/sin(alpha2)",
+   "otherRecords": [
+    {
+     "value": 1.414214,
+     "expression": "FR/sin(alpha2)",
+     "count": 5,
+     "component": "EVStream15"
+    }
+   ],
+   "drives": [],
+   "usedBy": []
+  },
+  {
+   "name": "d5",
+   "value": 0,
+   "state": "value",
+   "why": "box component (declares A, B, H, alpha1, alpha2); record states an expression",
+   "component": "EVStream15",
+   "expression": "(H-h)/tan(alpha2)",
+   "otherRecords": [
+    {
+     "value": -0.350734,
+     "expression": "(H-h)/tan(alpha2)",
+     "count": 3,
+     "component": "EVStream15"
+    },
+    {
+     "value": -0.394891,
+     "expression": "(H-h)/tan(alpha2)",
+     "count": 2,
+     "component": "EVStream15"
+    }
+   ],
+   "drives": [],
+   "usedBy": []
+  },
+  {
+   "name": "DFC",
+   "value": null,
+   "state": "unresolved",
+   "why": "expression cannot be resolved: the function d",
+   "component": "EVStream15",
+   "expression": "1.5*d()",
+   "otherRecords": [
+    {
+     "value": 0.75,
+     "expression": "DFC",
+     "count": 2,
+     "component": "EVStream15"
+    },
+    {
+     "value": 0,
+     "expression": "",
+     "count": 2,
+     "component": "EVStream15"
+    },
+    {
+     "value": null,
+     "expression": "DFC",
+     "count": 1,
+     "component": "EVStream319"
+    },
+    {
+     "value": 2,
+     "expression": "2",
+     "count": 1,
+     "component": "EVStream324"
+    }
+   ],
+   "drives": [],
+   "usedBy": [
+    "ZX"
+   ]
+  },
+  {
+   "name": "DFH",
+   "value": null,
+   "state": "unresolved",
+   "why": "expression cannot be resolved: the keyword Yes",
+   "component": "EVStream15",
+   "expression": "(PH+UL*LSC+TEH)/2",
+   "otherRecords": [
+    {
+     "value": 35.5,
+     "expression": "DFH",
+     "count": 2,
+     "component": "EVStream15"
+    },
+    {
+     "value": 0,
+     "expression": "",
+     "count": 2,
+     "component": "EVStream15"
+    },
+    {
+     "value": 0,
+     "expression": "Z",
+     "count": 2,
+     "component": "EVStream15"
+    },
+    {
+     "value": null,
+     "expression": "DFH",
+     "count": 1,
+     "component": "EVStream319"
+    },
+    {
+     "value": 20,
+     "expression": "20",
+     "count": 1,
+     "component": "EVStream324"
+    }
+   ],
+   "drives": [],
+   "usedBy": [
+    "ASC43",
+    "ASC45"
+   ]
+  },
+  {
+   "name": "DxCh",
+   "value": null,
+   "state": "unresolved",
+   "why": "expression cannot be resolved: the keyword EdgeType",
+   "component": "EVStream15",
+   "expression": "CLFC2",
+   "otherRecords": [
+    {
+     "value": 0,
+     "expression": "DxCh",
+     "count": 1,
+     "component": "EVStream15"
+    },
+    {
+     "value": 0,
+     "expression": "",
+     "count": 1,
+     "component": "EVStream15"
+    },
+    {
+     "value": 0,
+     "expression": "ChL",
+     "count": 1,
+     "component": "EVStream15"
+    },
+    {
+     "value": 0.5,
+     "expression": "0.5",
+     "count": 1,
+     "component": "EVStream332"
+    }
+   ],
+   "drives": [],
+   "usedBy": []
+  },
+  {
+   "name": "DxZY",
+   "value": 3,
+   "state": "value",
+   "why": "box component (declares A, B, H, alpha1, alpha2); record states an expression",
+   "component": "EVStream15",
+   "expression": "3",
+   "otherRecords": [
+    {
+     "value": 0.01,
+     "expression": "0.01",
+     "count": 1,
+     "component": "EVStream15"
+    },
+    {
+     "value": 3,
+     "expression": "DxZY",
+     "count": 2,
+     "component": "EVStream15"
+    },
+    {
+     "value": 0,
+     "expression": "",
+     "count": 2,
+     "component": "EVStream15"
+    },
+    {
+     "value": null,
+     "expression": "DxZY",
+     "count": 1,
+     "component": "EVStream319"
+    },
+    {
+     "value": 3,
+     "expression": "3",
+     "count": 1,
+     "component": "EVStream324"
+    }
+   ],
+   "drives": [],
+   "usedBy": []
+  },
+  {
+   "name": "DyZY",
+   "value": 3,
+   "state": "value",
+   "why": "box component (declares A, B, H, alpha1, alpha2); record states an expression",
+   "component": "EVStream15",
+   "expression": "DxZY",
+   "otherRecords": [
+    {
+     "value": 3,
+     "expression": "DyZY",
+     "count": 2,
+     "component": "EVStream15"
+    },
+    {
+     "value": 0.01,
+     "expression": "0.01",
+     "count": 2,
+     "component": "EVStream15"
+    },
+    {
+     "value": null,
+     "expression": "DyZY",
+     "count": 1,
+     "component": "EVStream319"
+    },
+    {
+     "value": 3,
+     "expression": "3",
+     "count": 1,
+     "component": "EVStream324"
+    }
+   ],
+   "drives": [],
+   "usedBy": []
+  },
+  {
+   "name": "EVF11201",
+   "value": null,
+   "state": "unresolved",
+   "why": "expression cannot be resolved: a cycle at EVF11201",
+   "component": "ZContents",
+   "expression": "EVF11201",
+   "otherRecords": [],
+   "drives": [],
+   "usedBy": []
+  },
+  {
+   "name": "ex",
+   "value": null,
+   "state": "unresolved",
+   "why": "expression cannot be resolved: the keyword EdgeType",
+   "component": "EVStream15",
+   "expression": "1+ExtL+switch(EdgeType,1, 0, 2, 0, 3, -ExtL)",
+   "otherRecords": [
+    {
+     "value": null,
+     "expression": "1+ExtL+switch(EdgeType,1, 0, 2, 0, 3, -ExtL)",
+     "count": 1,
+     "component": "EVStream332"
+    }
+   ],
+   "drives": [],
+   "usedBy": []
+  },
+  {
+   "name": "ExtL",
+   "value": 3,
+   "state": "value",
+   "why": "box component (declares A, B, H, alpha1, alpha2); record states an expression",
+   "component": "EVStream15",
+   "expression": "3",
+   "otherRecords": [
+    {
+     "value": 3,
+     "expression": "ExtL",
+     "count": 1,
+     "component": "EVStream15"
+    },
+    {
+     "value": 0,
+     "expression": "",
+     "count": 1,
+     "component": "EVStream15"
+    },
+    {
+     "value": 0,
+     "expression": "DxCh",
+     "count": 1,
+     "component": "EVStream15"
+    },
+    {
+     "value": 3,
+     "expression": "3",
+     "count": 1,
+     "component": "EVStream332"
+    }
+   ],
+   "drives": [],
+   "usedBy": []
+  },
+  {
+   "name": "ey",
+   "value": null,
+   "state": "unresolved",
+   "why": "expression cannot be resolved: the keyword EdgeType",
+   "component": "EVStream15",
+   "expression": "1+switch(EdgeType, 1, 0, 2, sqrt(ChL*ChL-DxCh*DxCh), 3, 0)",
+   "otherRecords": [
+    {
+     "value": null,
+     "expression": "1+switch(EdgeType, 1, 0, 2, sqrt(ChL*ChL-DxCh*DxCh), 3, 0)",
+     "count": 1,
+     "component": "EVStream332"
+    }
+   ],
+   "drives": [],
+   "usedBy": []
+  },
+  {
+   "name": "FR",
+   "value": 1,
+   "state": "value",
+   "why": "box component (declares A, B, H, alpha1, alpha2); record states an expression",
+   "component": "EVStream15",
+   "expression": "CLFR",
+   "otherRecords": [
+    {
+     "value": 1,
+     "expression": "CLFR",
+     "count": 20,
+     "component": "EVStream15"
+    },
+    {
+     "value": 30,
+     "expression": "30",
+     "count": 1,
+     "component": "EVStream329"
+    }
+   ],
+   "drives": [],
+   "usedBy": [
+    "h",
+    "GAX",
+    "L1",
+    "a1",
+    "d1",
+    "d2",
+    "d4"
+   ]
+  },
+  {
+   "name": "gama",
+   "value": 65,
+   "state": "value",
+   "why": "box component (declares A, B, H, alpha1, alpha2); record states an expression",
+   "component": "EVStream15",
+   "expression": "180-alpha1-alpha2",
+   "otherRecords": [
+    {
+     "value": 0,
+     "expression": "",
+     "count": 3,
+     "component": "EVStream15"
+    },
+    {
+     "value": 65,
+     "expression": "180-alpha1-alpha2",
+     "count": 13,
+     "component": "EVStream15"
+    },
+    {
+     "value": 48,
+     "expression": "180-alpha1-alpha2",
+     "count": 7,
+     "component": "EVStream15"
+    }
+   ],
+   "drives": [],
+   "usedBy": []
+  },
+  {
+   "name": "gama1",
+   "value": 65,
+   "state": "value",
+   "why": "box component (declares A, B, H, alpha1, alpha2); record states an expression",
+   "component": "EVStream15",
+   "expression": "180-45-CLFA",
+   "otherRecords": [],
+   "drives": [],
+   "usedBy": []
+  },
+  {
+   "name": "gama2",
+   "value": 48,
+   "state": "value",
+   "why": "box component (declares A, B, H, alpha1, alpha2); record states an expression",
+   "component": "EVStream15",
+   "expression": "180-45-CLPA",
+   "otherRecords": [],
+   "drives": [],
+   "usedBy": []
+  },
+  {
+   "name": "GAX",
+   "value": 203.331565,
+   "state": "value",
+   "why": "box component (declares A, B, H, alpha1, alpha2); record states an expression",
+   "component": "EVStream15",
+   "expression": "2*CLFC1",
+   "otherRecords": [
+    {
+     "value": 2,
+     "expression": "GAX",
+     "count": 18,
+     "component": "EVStream15"
+    },
+    {
+     "value": 0,
+     "expression": "",
+     "count": 18,
+     "component": "EVStream15"
+    },
+    {
+     "value": 0,
+     "expression": "alpha1",
+     "count": 18,
+     "component": "EVStream15"
+    },
+    {
+     "value": 0,
+     "expression": "(h-FR)/c+0.1",
+     "count": 18,
+     "component": "EVStream15"
+    }
+   ],
+   "drives": [],
+   "usedBy": [
+    "CLFR"
+   ]
+  },
+  {
+   "name": "GL",
+   "value": 10,
+   "state": "value",
+   "why": "box component (declares A, B, H, alpha1, alpha2); record states an expression",
+   "component": "EVStream15",
+   "expression": "10",
+   "otherRecords": [
+    {
+     "value": 0,
+     "expression": "GLA",
+     "count": 2,
+     "component": "EVStream15"
+    },
+    {
+     "value": 10,
+     "expression": "GL",
+     "count": 1,
+     "component": "EVStream15"
+    },
+    {
+     "value": 0,
+     "expression": "",
+     "count": 1,
+     "component": "EVStream15"
+    },
+    {
+     "value": 20,
+     "expression": "20",
+     "count": 1,
+     "component": "EVStream315"
+    }
+   ],
+   "drives": [],
+   "usedBy": [
+    "ASC34"
+   ]
+  },
+  {
+   "name": "GLA",
+   "value": 75,
+   "state": "value",
+   "why": "box component (declares A, B, H, alpha1, alpha2); record states an expression",
+   "component": "EVStream15",
+   "expression": "75",
+   "otherRecords": [
+    {
+     "value": 75,
+     "expression": "GLA",
+     "count": 1,
+     "component": "EVStream15"
+    },
+    {
+     "value": 0,
+     "expression": "",
+     "count": 1,
+     "component": "EVStream15"
+    },
+    {
+     "value": 0,
+     "expression": "GLA1",
+     "count": 1,
+     "component": "EVStream15"
+    },
+    {
+     "value": 75,
+     "expression": "75",
+     "count": 1,
+     "component": "EVStream315"
+    }
+   ],
+   "drives": [],
+   "usedBy": [
+    "GL"
+   ]
+  },
+  {
+   "name": "GLA1",
+   "value": 45,
+   "state": "value",
+   "why": "box component (declares A, B, H, alpha1, alpha2); record states an expression",
+   "component": "EVStream15",
+   "expression": "45",
+   "otherRecords": [
+    {
+     "value": 45,
+     "expression": "GLA1",
+     "count": 1,
+     "component": "EVStream15"
+    },
+    {
+     "value": 0,
+     "expression": "",
+     "count": 1,
+     "component": "EVStream15"
+    },
+    {
+     "value": 0,
+     "expression": "ActiveX",
+     "count": 1,
+     "component": "EVStream15"
+    },
+    {
+     "value": 75,
+     "expression": "75",
+     "count": 1,
+     "component": "EVStream315"
+    }
+   ],
+   "drives": [],
+   "usedBy": [
+    "GLA"
+   ]
+  },
+  {
+   "name": "GLC",
+   "value": null,
+   "state": "unresolved",
+   "why": "expression cannot be resolved: the function d",
+   "component": "EVStream15",
+   "expression": "GlueCorr(d())",
+   "otherRecords": [],
+   "drives": [],
+   "usedBy": [
+    "X1"
+   ]
+  },
+  {
+   "name": "H",
+   "value": 150,
+   "state": "value",
+   "why": "box component (declares A, B, H, alpha1, alpha2); record states an expression",
+   "component": "EVStream15",
+   "expression": "150",
+   "otherRecords": [
+    {
+     "value": 0,
+     "expression": "",
+     "count": 1,
+     "component": "EVStream15"
+    },
+    {
+     "value": 1.466308,
+     "expression": "AX*tan(alpha1)*tan(alpha2)/(tan(alpha1)+tan(alpha2))",
+     "count": 12,
+     "component": "EVStream15"
+    },
+    {
+     "value": 1.900404,
+     "expression": "AX*tan(alpha1)*tan(alpha2)/(tan(alpha1)+tan(alpha2))",
+     "count": 6,
+     "component": "EVStream15"
+    },
+    {
+     "value": 1.817042,
+     "expression": "CLFR/sin(gama1/2)*sin(CLFA+gama1/2)",
+     "count": 1,
+     "component": "EVStream15"
+    },
+    {
+     "value": 52.104374,
+     "expression": "FR/sin(beta/2)*sin(alpha1+beta/2)",
+     "count": 1,
+     "component": "EVStream329"
+    }
+   ],
+   "drives": [],
+   "usedBy": [
+    "A",
+    "B",
+    "CLFR",
+    "GAX",
+    "X5",
+    "CLFC1",
+    "d1",
+    "d3",
+    "d5"
+   ]
+  },
+  {
+   "name": "h1",
+   "value": 2.295295,
+   "state": "value",
+   "why": "box component (declares A, B, H, alpha1, alpha2); record states an expression",
+   "component": "EVStream15",
+   "expression": "CLFR/sin(gama2/2)*sin(CLPA+gama2/2)",
+   "otherRecords": [
+    {
+     "value": 2.295295,
+     "expression": "h1",
+     "count": 4,
+     "component": "EVStream15"
+    },
+    {
+     "value": 0,
+     "expression": "",
+     "count": 4,
+     "component": "EVStream15"
+    },
+    {
+     "value": 0,
+     "expression": "c1",
+     "count": 4,
+     "component": "EVStream15"
+    }
+   ],
+   "drives": [],
+   "usedBy": []
+  },
+  {
+   "name": "HSL",
+   "value": null,
+   "state": "unresolved",
+   "why": "expression cannot be resolved: the function SWITCH",
+   "component": "EVStream15",
+   "expression": "(1-UP1)*c1",
+   "otherRecords": [
+    {
+     "value": 0.127004,
+     "expression": "(1-UP2)*c2",
+     "count": 2,
+     "component": "EVStream15"
+    },
+    {
+     "value": 0,
+     "expression": "(1-UP1)*c1",
+     "count": 2,
+     "component": "EVStream15"
+    },
+    {
+     "value": 0.100595,
+     "expression": "(1-UP2)*c2",
+     "count": 1,
+     "component": "EVStream15"
+    },
+    {
+     "value": 17.71343,
+     "expression": "17.713430",
+     "count": 1,
+     "component": "EVStream325"
+    }
+   ],
+   "drives": [],
+   "usedBy": []
+  },
+  {
+   "name": "L1",
+   "value": 1.569686,
+   "state": "value",
+   "why": "box component (declares A, B, H, alpha1, alpha2); record states an expression",
+   "component": "EVStream15",
+   "expression": "FR/tan(gama/2)",
+   "otherRecords": [
+    {
+     "value": 1.569686,
+     "expression": "FR/tan(gama/2)",
+     "count": 11,
+     "component": "EVStream15"
+    },
+    {
+     "value": 2.246037,
+     "expression": "FR/tan(gama/2)",
+     "count": 6,
+     "component": "EVStream15"
+    },
+    {
+     "value": 1.560412,
+     "expression": "AX*sin(alpha2)/sin(gama)",
+     "count": 1,
+     "component": "EVStream15"
+    }
+   ],
+   "drives": [],
+   "usedBy": [
+    "UP1",
+    "UP2"
+   ]
+  },
+  {
+   "name": "l2",
+   "value": null,
+   "state": "unresolved",
+   "why": "expression cannot be resolved: the name AX",
+   "component": "EVStream15",
+   "expression": "AX*sin(alpha1)/sin(gama)",
+   "otherRecords": [
+    {
+     "value": 2.073672,
+     "expression": "AX*sin(alpha1)/sin(gama)",
+     "count": 5,
+     "component": "EVStream15"
+    },
+    {
+     "value": 2.687577,
+     "expression": "AX*sin(alpha1)/sin(gama)",
+     "count": 3,
+     "component": "EVStream15"
+    }
+   ],
+   "drives": [],
+   "usedBy": []
+  },
+  {
+   "name": "Layout",
+   "value": 64.96063,
+   "state": "value",
+   "why": "only record; it states no expression",
+   "component": "ZContents",
+   "expression": "",
+   "otherRecords": [],
+   "drives": [],
+   "usedBy": []
+  },
+  {
+   "name": "LL",
+   "value": 1,
+   "state": "value",
+   "why": "box component (declares A, B, H, alpha1, alpha2); record states an expression",
+   "component": "EVStream15",
+   "expression": "1",
+   "otherRecords": [
+    {
+     "value": 1,
+     "expression": "1",
+     "count": 1,
+     "component": "EVStream323"
+    }
+   ],
+   "drives": [],
+   "usedBy": [
+    "PH"
+   ]
+  },
+  {
+   "name": "LSC",
+   "value": null,
+   "state": "unresolved",
+   "why": "expression cannot be resolved: the function d",
+   "component": "EVStream15",
+   "expression": "LSCf(d())",
+   "otherRecords": [
+    {
+     "value": 0.5,
+     "expression": "LSC",
+     "count": 1,
+     "component": "EVStream15"
+    },
+    {
+     "value": 0,
+     "expression": "",
+     "count": 1,
+     "component": "EVStream15"
+    },
+    {
+     "value": 0,
+     "expression": "PH",
+     "count": 1,
+     "component": "EVStream15"
+    },
+    {
+     "value": null,
+     "expression": "LSC",
+     "count": 1,
+     "component": "EVStream319"
+    },
+    {
+     "value": null,
+     "expression": "LSCf(d)",
+     "count": 1,
+     "component": "EVStream323"
+    }
+   ],
+   "drives": [],
+   "usedBy": [
+    "UL",
+    "Boolean",
+    "DFH"
+   ]
+  },
+  {
+   "name": "NH",
+   "value": 4,
+   "state": "value",
+   "why": "box component (declares A, B, H, alpha1, alpha2); record states an expression",
+   "component": "EVStream15",
+   "expression": "CPL",
+   "otherRecords": [
+    {
+     "value": 0,
+     "expression": "CLPH1",
+     "count": 2,
+     "component": "EVStream15"
+    },
+    {
+     "value": 4,
+     "expression": "CPL",
+     "count": 1,
+     "component": "EVStream15"
+    },
+    {
+     "value": 3,
+     "expression": "3",
+     "count": 1,
+     "component": "EVStream328"
+    }
+   ],
+   "drives": [],
+   "usedBy": [
+    "CB",
+    "CLPH"
+   ]
+  },
+  {
+   "name": "oy",
+   "value": null,
+   "state": "unresolved",
+   "why": "expression cannot be resolved: the keyword EdgeType",
+   "component": "EVStream15",
+   "expression": "1+switch(EdgeType, 1, 0, 2, sqrt(ChL*ChL-DxCh*DxCh), 3, 0)",
+   "otherRecords": [
+    {
+     "value": null,
+     "expression": "1+switch(EdgeType, 1, 0, 2, sqrt(ChL*ChL-DxCh*DxCh), 3, 0)",
+     "count": 1,
+     "component": "EVStream332"
+    }
+   ],
+   "drives": [],
+   "usedBy": []
+  },
+  {
+   "name": "PH",
+   "value": 58.5,
+   "state": "value",
+   "why": "box component (declares A, B, H, alpha1, alpha2); record states an expression",
+   "component": "EVStream15",
+   "expression": "B-1.5",
+   "otherRecords": [
+    {
+     "value": 58.5,
+     "expression": "PH",
+     "count": 1,
+     "component": "EVStream15"
+    },
+    {
+     "value": 0,
+     "expression": "",
+     "count": 1,
+     "component": "EVStream15"
+    },
+    {
+     "value": 0,
+     "expression": "LL",
+     "count": 1,
+     "component": "EVStream15"
+    },
+    {
+     "value": null,
+     "expression": "PH",
+     "count": 1,
+     "component": "EVStream319"
+    },
+    {
+     "value": 80,
+     "expression": "80",
+     "count": 1,
+     "component": "EVStream323"
+    }
+   ],
+   "drives": [],
+   "usedBy": [
+    "LSC",
+    "DFH"
+   ]
+  },
+  {
+   "name": "SLA",
+   "value": 90,
+   "state": "value",
+   "why": "box component (declares A, B, H, alpha1, alpha2); record states an expression",
+   "component": "EVStream15",
+   "expression": "90",
+   "otherRecords": [
+    {
+     "value": 90,
+     "expression": "SLA",
+     "count": 1,
+     "component": "EVStream15"
+    },
+    {
+     "value": 0,
+     "expression": "",
+     "count": 1,
+     "component": "EVStream15"
+    },
+    {
+     "value": 10011.25,
+     "expression": "TEH1",
+     "count": 1,
+     "component": "EVStream319"
+    },
+    {
+     "value": 90,
+     "expression": "90",
+     "count": 1,
+     "component": "EVStream340"
+    }
+   ],
+   "drives": [],
+   "usedBy": [
+    "SLL"
+   ]
+  },
+  {
+   "name": "SLD",
+   "value": 1.5,
+   "state": "value",
+   "why": "box component (declares A, B, H, alpha1, alpha2); record states an expression",
+   "component": "EVStream15",
+   "expression": "1.50",
+   "otherRecords": [
+    {
+     "value": 1.5,
+     "expression": "SLD",
+     "count": 1,
+     "component": "EVStream15"
+    },
+    {
+     "value": 0,
+     "expression": "",
+     "count": 1,
+     "component": "EVStream15"
+    },
+    {
+     "value": null,
+     "expression": "SLD",
+     "count": 1,
+     "component": "EVStream319"
+    },
+    {
+     "value": 1.5,
+     "expression": "1.50",
+     "count": 1,
+     "component": "EVStream340"
+    }
+   ],
+   "drives": [],
+   "usedBy": [
+    "SLO"
+   ]
+  },
+  {
+   "name": "SLL",
+   "value": 9,
+   "state": "value",
+   "why": "box component (declares A, B, H, alpha1, alpha2); record states an expression",
+   "component": "EVStream15",
+   "expression": "Z+2",
+   "otherRecords": [
+    {
+     "value": 9,
+     "expression": "SLL",
+     "count": 1,
+     "component": "EVStream15"
+    },
+    {
+     "value": 0,
+     "expression": "TEC",
+     "count": 1,
+     "component": "EVStream15"
+    },
+    {
+     "value": 0,
+     "expression": "SLA",
+     "count": 1,
+     "component": "EVStream15"
+    },
+    {
+     "value": null,
+     "expression": "SLL",
+     "count": 1,
+     "component": "EVStream319"
+    },
+    {
+     "value": 12,
+     "expression": "12.00",
+     "count": 1,
+     "component": "EVStream340"
+    }
+   ],
+   "drives": [],
+   "usedBy": []
+  },
+  {
+   "name": "SLO",
+   "value": 0.75,
+   "state": "value",
+   "why": "box component (declares A, B, H, alpha1, alpha2); record states an expression",
+   "component": "EVStream15",
+   "expression": "0.75",
+   "otherRecords": [
+    {
+     "value": 0.75,
+     "expression": "SLO",
+     "count": 1,
+     "component": "EVStream15"
+    },
+    {
+     "value": 0,
+     "expression": "",
+     "count": 1,
+     "component": "EVStream15"
+    },
+    {
+     "value": 0,
+     "expression": "SLD",
+     "count": 1,
+     "component": "EVStream15"
+    },
+    {
+     "value": null,
+     "expression": "SLO",
+     "count": 1,
+     "component": "EVStream319"
+    },
+    {
+     "value": 0.75,
+     "expression": "0.75",
+     "count": 1,
+     "component": "EVStream340"
+    }
+   ],
+   "drives": [],
+   "usedBy": [
+    "TER"
+   ]
+  },
+  {
+   "name": "TA",
+   "value": 0.1,
+   "state": "value",
+   "why": "box component (declares A, B, H, alpha1, alpha2); record states an expression",
+   "component": "EVStream15",
+   "expression": "0.1",
+   "otherRecords": [
+    {
+     "value": 0,
+     "expression": "CLPA",
+     "count": 2,
+     "component": "EVStream15"
+    },
+    {
+     "value": 0.1,
+     "expression": "0.1",
+     "count": 1,
+     "component": "EVStream15"
+    },
+    {
+     "value": 2,
+     "expression": "CLPC1",
+     "count": 1,
+     "component": "EVStream328"
+    }
+   ],
+   "drives": [],
+   "usedBy": []
+  },
+  {
+   "name": "TEC",
+   "value": null,
+   "state": "unresolved",
+   "why": "expression cannot be resolved: the function d",
+   "component": "EVStream15",
+   "expression": "d()",
+   "otherRecords": [
+    {
+     "value": 0.5,
+     "expression": "TEC",
+     "count": 1,
+     "component": "EVStream15"
+    },
+    {
+     "value": 0,
+     "expression": "",
+     "count": 1,
+     "component": "EVStream15"
+    },
+    {
+     "value": null,
+     "expression": "TEC",
+     "count": 1,
+     "component": "EVStream319"
+    },
+    {
+     "value": 0.5,
+     "expression": "0.5",
+     "count": 1,
+     "component": "EVStream340"
+    }
+   ],
+   "drives": [],
+   "usedBy": [
+    "TEH",
+    "SLL"
+   ]
+  },
+  {
+   "name": "TEH",
+   "value": 12,
+   "state": "value",
+   "why": "box component (declares A, B, H, alpha1, alpha2); record states an expression",
+   "component": "EVStream15",
+   "expression": "12",
+   "otherRecords": [
+    {
+     "value": 12,
+     "expression": "TEH",
+     "count": 1,
+     "component": "EVStream15"
+    },
+    {
+     "value": 0,
+     "expression": "",
+     "count": 1,
+     "component": "EVStream15"
+    },
+    {
+     "value": 0,
+     "expression": "TEC",
+     "count": 1,
+     "component": "EVStream15"
+    },
+    {
+     "value": null,
+     "expression": "TEH",
+     "count": 1,
+     "component": "EVStream319"
+    },
+    {
+     "value": 12,
+     "expression": "12",
+     "count": 1,
+     "component": "EVStream340"
+    }
+   ],
+   "drives": [],
+   "usedBy": [
+    "DFH",
+    "TER",
+    "ASC74"
+   ]
+  },
+  {
+   "name": "TEH1",
+   "value": 10011.25,
+   "state": "value",
+   "why": "first record that states an expression",
+   "component": "EVStream319",
+   "expression": "10011.25",
+   "otherRecords": [],
+   "drives": [],
+   "usedBy": [
+    "SLA",
+    "TER"
+   ]
+  },
+  {
+   "name": "TER",
+   "value": 14,
+   "state": "value",
+   "why": "box component (declares A, B, H, alpha1, alpha2); record states an expression",
+   "component": "EVStream15",
+   "expression": "TEH+2",
+   "otherRecords": [
+    {
+     "value": 14,
+     "expression": "TER",
+     "count": 1,
+     "component": "EVStream15"
+    },
+    {
+     "value": 0,
+     "expression": "TEH",
+     "count": 1,
+     "component": "EVStream15"
+    },
+    {
+     "value": 0,
+     "expression": "SLO",
+     "count": 1,
+     "component": "EVStream15"
+    },
+    {
+     "value": null,
+     "expression": "TER",
+     "count": 1,
+     "component": "EVStream319"
+    },
+    {
+     "value": 14,
+     "expression": "TEH+2",
+     "count": 1,
+     "component": "EVStream340"
+    }
+   ],
+   "drives": [],
+   "usedBy": []
+  },
+  {
+   "name": "UL",
+   "value": null,
+   "state": "unresolved",
+   "why": "expression cannot be resolved: no value stated",
+   "component": "EVStream15",
+   "expression": "Yes",
+   "otherRecords": [
+    {
+     "value": 1,
+     "expression": "UL",
+     "count": 1,
+     "component": "EVStream15"
+    },
+    {
+     "value": 0,
+     "expression": "LSC",
+     "count": 1,
+     "component": "EVStream15"
+    },
+    {
+     "value": null,
+     "expression": "UL",
+     "count": 1,
+     "component": "EVStream319"
+    },
+    {
+     "value": null,
+     "expression": "Yes",
+     "count": 1,
+     "component": "EVStream323"
+    }
+   ],
+   "drives": [],
+   "usedBy": [
+    "DFH"
+   ]
+  },
+  {
+   "name": "UP1",
+   "value": null,
+   "state": "unresolved",
+   "why": "expression cannot be resolved: the function SWITCH",
+   "component": "EVStream15",
+   "expression": "SWITCH(L1-l1,1,1,-1,0)",
+   "otherRecords": [
+    {
+     "value": 1,
+     "expression": "SWITCH(L1-l1,1,1,-1,0)",
+     "count": 8,
+     "component": "EVStream15"
+    }
+   ],
+   "drives": [],
+   "usedBy": [
+    "CL",
+    "HSL"
+   ]
+  },
+  {
+   "name": "UP2",
+   "value": null,
+   "state": "unresolved",
+   "why": "expression cannot be resolved: the name AX",
+   "component": "EVStream15",
+   "expression": "SWITCH(L1-l2,1,1,-1,0)",
+   "otherRecords": [
+    {
+     "value": 0,
+     "expression": "SWITCH(L1-l2,1,1,-1,0)",
+     "count": 8,
+     "component": "EVStream15"
+    }
+   ],
+   "drives": [],
+   "usedBy": [
+    "CL",
+    "HSL"
+   ]
+  },
+  {
+   "name": "X1",
+   "value": null,
+   "state": "unresolved",
+   "why": "expression cannot be resolved: the function d",
+   "component": "EVStream15",
+   "expression": "B-GLC",
+   "otherRecords": [
+    {
+     "value": 0,
+     "expression": "X2",
+     "count": 1,
+     "component": "EVStream15"
+    },
+    {
+     "value": 60,
+     "expression": "60",
+     "count": 1,
+     "component": "EVStream318"
+    }
+   ],
+   "drives": [],
+   "usedBy": [
+    "BSC1"
+   ]
+  },
+  {
+   "name": "X2",
+   "value": 90,
+   "state": "value",
+   "why": "box component (declares A, B, H, alpha1, alpha2); record states an expression",
+   "component": "EVStream15",
+   "expression": "A",
+   "otherRecords": [
+    {
+     "value": 0,
+     "expression": "X3",
+     "count": 1,
+     "component": "EVStream15"
+    },
+    {
+     "value": 90,
+     "expression": "90",
+     "count": 1,
+     "component": "EVStream318"
+    }
+   ],
+   "drives": [],
+   "usedBy": [
+    "X1"
+   ]
+  },
+  {
+   "name": "X3",
+   "value": 60,
+   "state": "value",
+   "why": "box component (declares A, B, H, alpha1, alpha2); record states an expression",
+   "component": "EVStream15",
+   "expression": "B",
+   "otherRecords": [
+    {
+     "value": 0,
+     "expression": "X4",
+     "count": 1,
+     "component": "EVStream15"
+    },
+    {
+     "value": 60,
+     "expression": "60",
+     "count": 1,
+     "component": "EVStream318"
+    }
+   ],
+   "drives": [],
+   "usedBy": [
+    "X2"
+   ]
+  },
+  {
+   "name": "X4",
+   "value": 90,
+   "state": "value",
+   "why": "box component (declares A, B, H, alpha1, alpha2); record states an expression",
+   "component": "EVStream15",
+   "expression": "A",
+   "otherRecords": [
+    {
+     "value": 0,
+     "expression": "X5",
+     "count": 1,
+     "component": "EVStream15"
+    },
+    {
+     "value": 90,
+     "expression": "90",
+     "count": 1,
+     "component": "EVStream318"
+    }
+   ],
+   "drives": [],
+   "usedBy": [
+    "X3"
+   ]
+  },
+  {
+   "name": "X5",
+   "value": 150,
+   "state": "value",
+   "why": "box component (declares A, B, H, alpha1, alpha2); record states an expression",
+   "component": "EVStream15",
+   "expression": "H",
+   "otherRecords": [
+    {
+     "value": 150,
+     "expression": "150",
+     "count": 1,
+     "component": "EVStream318"
+    }
+   ],
+   "drives": [],
+   "usedBy": [
+    "X4"
+   ]
+  },
+  {
+   "name": "Z",
+   "value": 7,
+   "state": "value",
+   "why": "box component (declares A, B, H, alpha1, alpha2); record states an expression",
+   "component": "EVStream15",
+   "expression": "7",
+   "otherRecords": [
+    {
+     "value": 7,
+     "expression": "Z",
+     "count": 2,
+     "component": "EVStream15"
+    },
+    {
+     "value": 0,
+     "expression": "",
+     "count": 2,
+     "component": "EVStream15"
+    },
+    {
+     "value": 0,
+     "expression": "ZZ",
+     "count": 2,
+     "component": "EVStream15"
+    },
+    {
+     "value": null,
+     "expression": "Z",
+     "count": 1,
+     "component": "EVStream319"
+    },
+    {
+     "value": 4,
+     "expression": "4",
+     "count": 1,
+     "component": "EVStream324"
+    }
+   ],
+   "drives": [],
+   "usedBy": [
+    "DFH",
+    "SLL"
+   ]
+  },
+  {
+   "name": "ZX",
+   "value": 5,
+   "state": "value",
+   "why": "box component (declares A, B, H, alpha1, alpha2); record states an expression",
+   "component": "EVStream15",
+   "expression": "5",
+   "otherRecords": [
+    {
+     "value": 5,
+     "expression": "ZX",
+     "count": 2,
+     "component": "EVStream15"
+    },
+    {
+     "value": 0,
+     "expression": "DxZY",
+     "count": 2,
+     "component": "EVStream15"
+    },
+    {
+     "value": 0,
+     "expression": "DFC",
+     "count": 2,
+     "component": "EVStream15"
+    },
+    {
+     "value": null,
+     "expression": "ZX",
+     "count": 1,
+     "component": "EVStream319"
+    },
+    {
+     "value": 5,
+     "expression": "5",
+     "count": 1,
+     "component": "EVStream324"
+    }
+   ],
+   "drives": [],
+   "usedBy": []
+  },
+  {
+   "name": "ZZ",
+   "value": 2,
+   "state": "value",
+   "why": "box component (declares A, B, H, alpha1, alpha2); record states an expression",
+   "component": "EVStream15",
+   "expression": "2",
+   "otherRecords": [
+    {
+     "value": 2,
+     "expression": "ZZ",
+     "count": 2,
+     "component": "EVStream15"
+    },
+    {
+     "value": 0,
+     "expression": "",
+     "count": 2,
+     "component": "EVStream15"
+    },
+    {
+     "value": 0,
+     "expression": "beta",
+     "count": 2,
+     "component": "EVStream15"
+    },
+    {
+     "value": null,
+     "expression": "ZZ",
+     "count": 1,
+     "component": "EVStream319"
+    },
+    {
+     "value": 2,
+     "expression": "2",
+     "count": 1,
+     "component": "EVStream324"
+    }
+   ],
+   "drives": [],
+   "usedBy": [
+    "Z"
+   ]
+  }
+ ],
+ "summary": {
+  "names": 121,
+  "withValue": 92,
+  "unresolved": 29,
+  "withOtherRecords": 74
+ }
+}

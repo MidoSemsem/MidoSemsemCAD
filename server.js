@@ -41,6 +41,9 @@ app.use((_req, res, next) => {
   next();
 });
 
+app.get('/vendor/fflate.js', (_req, res) => {
+  res.sendFile(path.join(__dirname, 'node_modules', 'fflate', 'umd', 'index.js'));
+});
 app.use('/unpacked', express.static(UNPACKED_DIR, { maxAge: 0, etag: true }));
 app.use(express.static(PUBLIC_DIR, { index: false }));
 

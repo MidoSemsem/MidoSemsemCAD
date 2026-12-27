@@ -10,9 +10,13 @@
  *      4. Displaced wall -> FAIL naming displaced wall face ID
  */
 import assert from 'node:assert/strict';
+import * as fflate from 'fflate';
+globalThis.fflate = fflate;
+import '../unpacked/evdEngine.js';
 import '../unpacked/engineFixes.js';
 
 const fixes = globalThis.__MSCAD_FIXES__;
+const evdBridge = globalThis.__MSCAD_EVD__;
 
 const INCH = 25.4;
 let passed = 0;
@@ -655,7 +659,193 @@ test('Review #1: Distance-based T-junction split treats a 2 mm step identically 
   }
 });
 
+test('Work Order #2: Knife gap enforces 0 mm OR >= 3 mm (carton) / >= 5 mm (corrugated), never in between', () => {
+  assert.equal(fixes.enforceKnifeGapRule(0.5, 'common-knife', 0, 0), 0);
+  assert.equal(fixes.enforceKnifeGapRule(1.5, 'common-knife', 0, 0), 0);
+  assert.equal(fixes.enforceKnifeGapRule(0.5, 'auto-stripping', 0, 0), 3);
+  assert.equal(fixes.enforceKnifeGapRule(1.5, 'auto-stripping', 0, 0), 5);
+  // Forbidden-band custom inputs (e.g., 1.5 mm on carton or 3 mm on corrugated) clamp up to legal minimum
+  assert.equal(fixes.enforceKnifeGapRule(0.5, 'custom', 1.5, 0), 3);
+  assert.equal(fixes.enforceKnifeGapRule(1.5, 'custom', 3.0, 0), 5);
+  assert.equal(fixes.enforceKnifeGapRule(0.5, 'custom', 0, 0), 0);
+  assert.equal(fixes.enforceKnifeGapRule(1.5, 'custom', 7.5, 0), 7.5);
+});
+
+test('Nesting Optimizer: Mixed 0°+90° guillotine beats pure straight grid when remainder strip fits rotated blanks', () => {
+  // Blank 320 x 210 mm on usable sheet 980 x 680 mm with 3 mm gap:
+  //   Pure 0° grid: floor((983)/323)=3 x floor((683)/213)=3 = 9-Up
+  //   Pure 90° grid: floor((983)/213)=4 x floor((683)/323)=2 = 8-Up
+  //   Mixed 0° (2 cols x 3 rows = 6) + 90° remainder right (1 col x 2 rows = 2 -> 8) OR
+  //   Blank 360 x 210 on 980 x 680:
+  //     Pure 0°: 2 x 3 = 6-Up
+  //     Pure 90°: 4 x 1 = 4-Up
+  //     Mixed 0° (2x3=6) + 90° right strip (remW = 980 - 723 - 3 = 254 >= 210 -> 1x1=1) = 7-Up!
+  const cands = fixes.generateOptimizedNestCandidates({
+    A: 360, j: 210, D: 980, O: 680, y: 5, S: 12, H: 3, d: 0.5,
+    allowRotation90: true, allowInterlock180: false, mode: 'auto', forcedGrid: null,
+    checkFits: () => true,
+    checkPairOverlap: () => false,
+    checkBand: () => 'clear',
+    buildGrid: () => [],
+    round2: (v) => Math.round(v * 100) / 100,
+    computeOverhang: () => 0,
+  });
+  const best = cands.reduce((a, b) => (!a || b.totalUp > a.totalUp ? b : a), null);
+  assert.ok(best, 'Expected mixed nesting candidate');
+  assert.equal(best.strategy, 'mixed-0-90');
+  assert.equal(best.totalUp, 7, `Expected 7-Up mixed layout beating 6-Up straight grid, got ${best.totalUp}`);
+});
+
+test('Work Order #3: evdEngine reads EVERY stream via fflate (zlib & raw deflate) across all depths, not only depth-3 main', () => {
+  const mkStr = (s) => {
+    const out = new Uint8Array(8 + s.length);
+    const dv = new DataView(out.buffer);
+    dv.setUint32(0, 0x1010, true);
+    dv.setUint32(4, s.length, true);
+    for (let i = 0; i < s.length; i++) out[8 + i] = s.charCodeAt(i);
+    return out;
+  };
+  const mkDrawingType = (kind, name, idx) => {
+    const out = new Uint8Array(12 + name.length * 2);
+    const dv = new DataView(out.buffer);
+    dv.setUint32(0, kind, true);
+    dv.setUint32(4, name.length, true);
+    for (let i = 0; i < name.length; i++) dv.setUint16(8 + i * 2, name.charCodeAt(i), true);
+    dv.setUint32(8 + name.length * 2, idx, true);
+    return out;
+  };
+
+  const mainRaw = mkStr('MAIN_STREAM');
+  const compRaw = mkStr('COMP_STREAM');
+  const depth2Raw = mkStr('DEPTH2_EVR_STREAM');
+
+  const oleStreams = [
+    { path: 'Root Entry/EVStream0/ZContents', name: 'ZContents', size: 0, bytes: fflate.zlibSync(mainRaw) },
+    { path: 'Root Entry/EVStream0/DrawingType', name: 'DrawingType', size: 0, bytes: mkDrawingType(17, 'EVF41041 Main', 0) },
+    { path: 'Root Entry/MMCompTemplatesStg4.0.int/CompA/ZContents', name: 'ZContents', size: 0, bytes: fflate.deflateSync(compRaw) },
+    { path: 'Root Entry/MMCompTemplatesStg4.0.int/CompA/DrawingType', name: 'DrawingType', size: 0, bytes: mkDrawingType(19, 'SideFlap', 1) },
+    { path: 'Root Entry/ZContents', name: 'ZContents', size: 0, bytes: fflate.zlibSync(depth2Raw) },
+    { path: 'Root Entry/ParamTemplates', name: 'ParamTemplates', size: 12, bytes: new Uint8Array(12) },
+  ];
+  const byPath = new Map(oleStreams.map((s) => [s.path, s]));
+
+  const mockParse = (buf) => {
+    const text = new TextDecoder().decode(buf.subarray(8));
+    return {
+      entities: [{ name: 'L1', layer: 'Cutting', type: 'cut', x1: 0, y1: 0, x2: 100, y2: 0 }],
+      arcs: [],
+      params: [{ name: 'Tag', formula: text, value: 1 }],
+    };
+  };
+  const mockReadType = (bytes) => {
+    if (!bytes || bytes.length < 8) return '';
+    const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    const n = dv.getUint32(4, true);
+    let s = '';
+    for (let i = 0; i < n; i++) s += String.fromCharCode(dv.getUint16(8 + i * 2, true));
+    return s;
+  };
+
+  const warnings = [];
+  const res = evdBridge.readAllStreamsAndPickPrimary(oleStreams, byPath, {}, mockParse, mockReadType, null, null, warnings);
+  assert.equal(res.allStreams.length, 6, 'Every OLE stream must be recorded');
+  assert.equal(res.allDrawings.length, 3, 'All 3 ZContents streams (depth 3, depth 4 raw-deflate, depth 2) must be read');
+  assert.equal(res.componentDrawings.length, 1, 'Component drawing under MMCompTemplatesStg must be captured');
+  assert.equal(res.best.stream.path, 'Root Entry/EVStream0/ZContents', 'Main drawing selected as primary');
+  assert.equal(warnings.length, 0, 'Both zlibSync and raw deflateSync streams must decompress with 0 warnings');
+});
+
+test('Work Order #4: Library parameter table reads by name, formula, and value with FIRST name declaring value', () => {
+  const rawTable = {
+    streamPath: 'Root Entry/EVStream0/ZContents',
+    declaredCount: 5,
+    parsedCount: 5,
+    params: [
+      { name: 'L', formula: '200', value: 200, type: 'Length', id: 1, index: 0 },
+      { name: 'W', formula: '120', value: 120, type: 'Length', id: 2, index: 1 },
+      { name: 'L', formula: 'W', value: 999, type: 'Length', id: 3, index: 2 },
+      { name: 'h', formula: '50', value: 50, type: 'Length', id: 4, index: 3 },
+      { name: 'H', formula: '0', value: 0, type: 'Length', id: 5, index: 4 },
+    ],
+    problems: [],
+  };
+  const norm = evdBridge.normalizeLibraryTable(rawTable);
+  assert.equal(norm.params.length, 3, 'Duplicate names collapsed to 3 canonical declarations');
+  assert.equal(norm.rawParams.length, 5, 'All 5 raw records preserved for diagnostics');
+  assert.equal(norm.declaredValues.L.value, 200, 'First L=200 must win over later L=999');
+  assert.equal(norm.declaredValues.L.formula, '200');
+  assert.equal(norm.declaredValues.W.value, 120);
+  assert.equal(norm.declaredValues.H.value, 50, 'First h=50 must win over later H=0 (case-insensitive)');
+
+  const named = evdBridge.extractNamedParamsFirstWins(
+    { params: [{ name: 'L', value: 777 }, { name: 'd', value: 0.5 }] },
+    { mainDrawing: { table: norm } }
+  );
+  assert.equal(named.L, 200, 'Library first-name L=200 wins over trailing/secondary L=777');
+  assert.equal(named.W, 120);
+  assert.equal(named.h, 50);
+  assert.equal(named.d, 0.5);
+});
+
+test('Work Order #5: Component geometry is assembled into main drawing with component own 2D transform (translate + 90 deg rotate)', () => {
+  // Main drawing: 100 x 50 mm rectangle
+  const mainGeo = {
+    streamPath: 'Root Entry/EVStream0/ZContents',
+    shapes: [
+      { name: 'L1', layer: 'Cutting', kind: 'line', x1: 0, y1: 0, x2: 100, y2: 0, cx: null, cy: null, radius: null },
+      { name: 'L2', layer: 'Cutting', kind: 'line', x1: 100, y1: 0, x2: 100, y2: 50, cx: null, cy: null, radius: null },
+      { name: 'L3', layer: 'Cutting', kind: 'line', x1: 100, y1: 50, x2: 0, y2: 50, cx: null, cy: null, radius: null },
+      { name: 'L4', layer: 'Cutting', kind: 'line', x1: 0, y1: 50, x2: 0, y2: 0, cx: null, cy: null, radius: null },
+    ],
+  };
+  // Component drawing: local line (0,0)->(40,0) and (40,0)->(40,20) with its OWN Axes frame:
+  // Origin Pt-1 at (100, 50), X-axis L-2 pointing +Y (0, 1) [90 deg CCW], Y-axis L-3 pointing -X (-1, 0)
+  const compGeo = {
+    streamPath: 'Root Entry/MMCompTemplatesStg4.0.int/LidComp/ZContents',
+    shapes: [
+      { name: 'Pt-1', layer: 'Axes', kind: 'point2', x1: 100, y1: 50, x2: 100, y2: 50, cx: null, cy: null, radius: null },
+      { name: 'L-2', layer: 'Axes', kind: 'line', x1: 100, y1: 50, x2: 100, y2: 60, cx: null, cy: null, radius: null },
+      { name: 'L-3', layer: 'Axes', kind: 'line', x1: 100, y1: 50, x2: 90, y2: 50, cx: null, cy: null, radius: null },
+      { name: 'L10', layer: 'Cutting', kind: 'line', x1: 0, y1: 0, x2: 40, y2: 0, cx: null, cy: null, radius: null },
+      { name: 'L11', layer: 'Cutting', kind: 'line', x1: 40, y1: 0, x2: 40, y2: 20, cx: null, cy: null, radius: null },
+    ],
+  };
+
+  const mainBytes = fflate.zlibSync(new Uint8Array([1]));
+  const compBytes = fflate.zlibSync(new Uint8Array([2]));
+  const oleStreams = [
+    { path: mainGeo.streamPath, name: 'ZContents', size: mainBytes.length, bytes: mainBytes },
+    { path: compGeo.streamPath, name: 'ZContents', size: compBytes.length, bytes: compBytes },
+  ];
+  const mockReadGeo = (_buf, streamPath) => (streamPath === mainGeo.streamPath ? mainGeo : compGeo);
+  const mockLib = {
+    mainDrawing: { path: 'Root Entry/EVStream0', name: 'Main' },
+    components: [{ path: 'Root Entry/MMCompTemplatesStg4.0.int/LidComp', name: 'LidComp' }],
+  };
+
+  const assembled = evdBridge.assembleEvdComponents(oleStreams, mockReadGeo, mockLib);
+  assert.ok(assembled, 'assembleEvdComponents must return assembled geometry');
+  assert.equal(assembled.components.length, 1);
+  assert.equal(assembled.components[0].transform.source, 'axes-frame');
+  assert.equal(Math.round(assembled.components[0].transform.angleDeg), 90);
+  assert.equal(Math.round(assembled.components[0].transform.tx), 100);
+  assert.equal(Math.round(assembled.components[0].transform.ty), 50);
+  assert.equal(assembled.assembledShapes.length, 6, '4 main lines + 2 transformed component lines');
+
+  // Verify exact transformed coordinates:
+  // Local (0,0)->(40,0) rotated +90 deg and translated (100,50) => (100,50)->(100,90)
+  // Local (40,0)->(40,20) rotated +90 deg and translated (100,50) => (100,90)->(80,90)
+  const l10 = assembled.components[0].transformedShapes[0];
+  const l11 = assembled.components[0].transformedShapes[1];
+  assert.ok(Math.abs(l10.x1 - 100) < 1e-6 && Math.abs(l10.y1 - 50) < 1e-6, 'L10 start at (100,50)');
+  assert.ok(Math.abs(l10.x2 - 100) < 1e-6 && Math.abs(l10.y2 - 90) < 1e-6, 'L10 end at (100,90)');
+  assert.ok(Math.abs(l11.x1 - 100) < 1e-6 && Math.abs(l11.y1 - 90) < 1e-6, 'L11 start at (100,90)');
+  assert.ok(Math.abs(l11.x2 - 80) < 1e-6 && Math.abs(l11.y2 - 90) < 1e-6, 'L11 end at (80,90)');
+  assert.equal(Math.round(assembled.maxY), 90, 'Assembled bounding box expands to Y=90');
+});
+
 console.log(`\nSummary: ${passed} tests passed.`);
 if (process.exitCode) process.exit(process.exitCode);
+
 
 

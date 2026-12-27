@@ -920,7 +920,20 @@
       options = options.filter((o) => o.sheetTier !== 'full' || o.isCustom);
     }
 
-    // Enrich each option with exact gross sheets & cost per 1,000 for active run quantity
+    // Compute straight-grid baseline per sheet so operator sees real nesting gain (+N Up vs grid)
+    const gridBaselineBySheet = new Map();
+    if (impState.impositionMode !== 'pattern') {
+      try {
+        const gridRes = eng.impose(st.computed, p, { ...baseCfg, impositionMode: 'pattern', allowInterlock180: false }, costCfg);
+        for (const g of (gridRes && gridRes.optimalOptions) || []) {
+          gridBaselineBySheet.set(g.id, g.totalUp);
+        }
+      } catch (_e) {
+        // optional baseline
+      }
+    }
+
+    // Enrich each option with exact gross sheets, cost per 1,000, and nesting gain vs straight grid
     const effGutter = result.effectiveGutterMM || 0;
     const spoilagePct = baseCfg.spoilagePct || 3;
     const enriched = options.map((opt) => {
@@ -935,6 +948,8 @@
       const oneUpCrease = (result.oneUp && result.oneUp.creaseRuleM) || 0;
       const oneUpGlue = (result.oneUp && result.oneUp.glueMarkRuleM) || 0;
       const totalRuleM = Number(((oneUpCut + oneUpCrease + oneUpGlue) * opt.totalUp).toFixed(2));
+      const gridUp = gridBaselineBySheet.get(opt.id);
+      const nestGainUp = typeof gridUp === 'number' ? opt.totalUp - gridUp : 0;
       return {
         ...opt,
         netSheets,
@@ -944,6 +959,7 @@
         costPer1000,
         totalRunCost,
         totalRuleM,
+        nestGainUp,
       };
     });
 
@@ -1240,11 +1256,12 @@
       const util = Number(opt.bboxUtilizationPct || opt.trueUtilizationPct || 0);
       const utilCls = util >= 75 ? 'good' : util >= 58 ? 'mid' : 'low';
       const isStar = String(opt.tierLabel || '').startsWith('★');
+      const gainBadge = opt.nestGainUp > 0 ? ` <span style="color:#059669;font-weight:700">(+${opt.nestGainUp} vs grid)</span>` : '';
 
       tr.innerHTML = `
         <td>
           <span class="mscad-imp-sheetname">${isStar ? `<span class="mscad-imp-best">${opt.tierLabel}</span>` : ''}${opt.sheetName}</span>
-          <span class="mscad-imp-sheetmeta">${opt.strategyLabel} · ${opt.sheetW}×${opt.sheetH} mm</span>
+          <span class="mscad-imp-sheetmeta">${opt.strategyLabel}${gainBadge} · ${opt.sheetW}×${opt.sheetH} mm</span>
         </td>
         <td class="num"><strong>${opt.totalUp}-Up</strong><br><span class="mscad-imp-sheetmeta">${opt.cols}×${opt.rows}</span></td>
         <td class="num">

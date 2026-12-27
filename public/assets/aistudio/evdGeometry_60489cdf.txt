@@ -1,0 +1,382 @@
+/**
+ * Geometry reader for an .evd drawing: the cut and crease shapes, the construction points and the arcs.
+ *
+ * Object framing, proven from the bytes of seven library files: a name string, then a payload, then the tag
+ * 0b 10 00 00 and the layer name string. The tag TERMINATES the object and names its layer, so an object
+ * belongs to the layer named after it.
+ *
+ *   payload 68 bytes  a line:      f64 x1, y1, z1, f64 x2, y2, z2, f64 angle (radians), f64 signed distance
+ *                                  from the origin, u32 zero
+ *   payload 16 bytes  a 2D point:  f64 x, y
+ *   payload 24 bytes  a 3D point:  f64 x, y, z
+ *   payload 73 bytes  an arc:      the six line coordinates, then the centre (x, y, z), then one byte
+ *   payload 97 bytes  an arc with a second extra point (a full circle is written this way), then one byte
+ *
+ * Coordinates are inches; everything returned here is millimetres.
+ *
+ * The arc's centre is proved: it is exactly equidistant from the arc's two ends in every one of the 43
+ * records with the 73-byte payload and in 15 of the 16 with the 97-byte payload. The arc's SWEEP DIRECTION
+ * is not proved, so `sweepVerified` is false and the reader must say so rather than draw a confident arc.
+ */
+import { unzlibSync } from 'fflate';
+import { readOleStreams } from './evdReader';
+
+export type EvdShapeKind = 'line' | 'arc' | 'point2' | 'point3' | 'unknown';
+
+export interface EvdShape {
+  name: string;
+  layer: string;
+  kind: EvdShapeKind;
+  /** Payload size in bytes, the field that identifies the kind. */
+  payload: number;
+  /** End points in millimetres for a line or an arc; for a point, both ends equal the point. */
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+  /** Arc centre in millimetres, null for a line or a point. */
+  cx: number | null;
+  cy: number | null;
+  /** Arc radius in millimetres, null for a line or a point. */
+  radius: number | null;
+  /** True when the stored angle agrees with the two end points, or when the line has no length at all. */
+  geometryAgrees: boolean;
+  /** True when both end points are identical, so the line carries no direction of its own. */
+  zeroLength: boolean;
+  /** The single byte at the end of an arc record. Its meaning is not proved. */
+  trailingByte: number | null;
+}
+
+export interface EvdGeometryInfo {
+  streamPath: string;
+  shapes: EvdShape[];
+  countsByLayer: Record<string, Record<string, number>>;
+  /** Bounding box of every cut and crease end point, in millimetres. */
+  minX: number;
+  minY: number;
+  maxX: number;
+  maxY: number;
+  /** Objects whose payload size matched no known kind. */
+  unknownCount: number;
+  /** Lines whose stored angle disagreed with their end points, not counting zero-length lines. */
+  angleDisagreements: number;
+  /** Lines whose two end points are identical. Their stored angle still agrees with the point. */
+  zeroLengthLines: number;
+  warnings: string[];
+}
+
+const INCH_TO_MM = 25.4;
+const LAYER_TAG = 0x100b; // bytes 0b 10 00 00 read as a little-endian u32
+const STRING_TAG = 0x1010;
+const LINE_PAYLOAD = 68;
+/**
+ * A LINE STORED AS TWO 3D POINTS: x1, y1, z1, x2, y2, z2 and nothing else (Mido, 2026-12-26: his files are right and
+ * a reader that cannot read one is our defect).
+ *
+ * Measured over the 182 files: 1,798 records carry this payload, 472 of them on a Cutting layer and 179 on Creasing -
+ * real knife and fold geometry, named C2, 10 to 15 mm long. The library reader (`readEvd`) has read this form since
+ * 2026-12-18, so the studio's import drew them; THIS reader did not, so the reader's picture was missing cuts that
+ * his file carries, and the same file looked different in the two places. z is 0.000 in every one measured, so the
+ * record is a line in the plane like the 68-byte form, without the angle and distance tail.
+ */
+const LINE3_PAYLOAD = 48;
+const POINT2_PAYLOAD = 16;
+const POINT3_PAYLOAD = 24;
+const ARC_PAYLOAD = 73;
+const LAYER_TABLE_PAYLOAD = 18;
+/** Layers that carry no knife and no fold: a record on one of these is an attribute, not a shape. */
+const NON_DRAWING_LAYERS = new Set(['Normal', 'Axes', 'Dimensions', 'Active Dimensions']);
+/** The words his files use as layer names. A record with one of these names is a layer's style, not a shape. */
+const LAYER_STYLE_NAMES = new Set([
+  'Cutting', 'Creasing', 'CutCrease', 'Dimensions', 'Axes', 'Normal', 'Bleed', 'Perforating', 'HalfCut',
+  'Plotting', 'Slot Cutting', 'Wheel Cutting', 'Wheel Creasing', 'Bevel Cut', 'V-Cut', 'Fill', 'Separator',
+  'Board', 'Sheet', 'Nocut', 'Compensating', 'Dashed Knife', 'Active Dimensions',
+]);
+const ARC2_PAYLOAD = 97;
+
+function u32(b: Uint8Array, o: number): number {
+  return (b[o] | (b[o + 1] << 8) | (b[o + 2] << 16) | (b[o + 3] << 24)) >>> 0;
+}
+function f64(b: Uint8Array, o: number): number | null {
+  if (o < 0 || o + 8 > b.length) return null;
+  return new DataView(b.buffer, b.byteOffset + o, 8).getFloat64(0, true);
+}
+
+interface Str {
+  text: string;
+  start: number;
+  end: number;
+}
+
+function scanStrings(b: Uint8Array): Str[] {
+  const out: Str[] = [];
+  let i = 0;
+  while (i + 8 <= b.length) {
+    if (u32(b, i) === STRING_TAG) {
+      const len = u32(b, i + 4);
+      if (len <= 400 && i + 8 + len <= b.length) {
+        let text = '';
+        let ok = true;
+        for (let k = 0; k < len; k++) {
+          const c = b[i + 8 + k];
+          if (c > 127) {
+            ok = false;
+            break;
+          }
+          text += String.fromCharCode(c);
+        }
+        if (ok) {
+          out.push({ text, start: i, end: i + 8 + len });
+          i += 8 + len;
+          continue;
+        }
+      }
+    }
+    i += 1;
+  }
+  return out;
+}
+
+/** Read one inflated drawing stream. */
+export function readEvdGeometry(buf: Uint8Array, streamPath = ''): EvdGeometryInfo {
+  const warnings: string[] = [];
+  const strings = scanStrings(buf);
+  const ends = strings.map((s) => s.end);
+  const shapes: EvdShape[] = [];
+  const countsByLayer: Record<string, Record<string, number>> = {};
+  let unknownCount = 0;
+  let layerTableRecords = 0;
+  let layerStyleRecords = 0;
+  let attributeRecords = 0;
+  let angleDisagreements = 0;
+  let zeroLengthLines = 0;
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+
+  let cursor = 0;
+  for (let t = 0; t + 4 <= buf.length; t++) {
+    if (u32(buf, t) !== LAYER_TAG) continue;
+    // The name of the object that ends just before this tag.
+    let lo = 0;
+    let hi = strings.length - 1;
+    let found = -1;
+    while (lo <= hi) {
+      const mid = (lo + hi) >> 1;
+      if (ends[mid] <= t) {
+        found = mid;
+        lo = mid + 1;
+      } else {
+        hi = mid - 1;
+      }
+    }
+    if (found < 0) continue;
+    const nameStr = strings[found];
+    if (nameStr.start < cursor) continue;
+    cursor = nameStr.start;
+    const payload = t - nameStr.end;
+    let layer = '';
+    if (u32(buf, t + 4) === STRING_TAG) {
+      const len = u32(buf, t + 8);
+      if (len < 200 && t + 12 + len <= buf.length) {
+        for (let k = 0; k < len; k++) layer += String.fromCharCode(buf[t + 12 + k]);
+      }
+    }
+    const key = layer || '(none)';
+    if (!countsByLayer[key]) countsByLayer[key] = {};
+
+    const o = nameStr.end;
+    if (payload === LINE3_PAYLOAD) {
+      // Two 3D points. The z of both is not used: nothing in this reader draws in 3D, and every one measured is 0.000.
+      const x1 = f64(buf, o);
+      const y1 = f64(buf, o + 8);
+      const x2 = f64(buf, o + 24);
+      const y2 = f64(buf, o + 32);
+      if (x1 === null || y1 === null || x2 === null || y2 === null) continue;
+      const zeroLength = Math.abs(x2 - x1) < 1e-12 && Math.abs(y2 - y1) < 1e-12;
+      if (zeroLength) zeroLengthLines++;
+      shapes.push({
+        name: nameStr.text,
+        layer,
+        kind: 'line',
+        payload,
+        x1: x1 * INCH_TO_MM,
+        y1: y1 * INCH_TO_MM,
+        x2: x2 * INCH_TO_MM,
+        y2: y2 * INCH_TO_MM,
+        cx: null,
+        cy: null,
+        radius: null,
+        geometryAgrees: true,
+        zeroLength,
+        trailingByte: null,
+      });
+      countsByLayer[key].line = (countsByLayer[key].line ?? 0) + 1;
+    } else if (payload === LINE_PAYLOAD) {
+      const x1 = f64(buf, o);
+      const y1 = f64(buf, o + 8);
+      const x2 = f64(buf, o + 24);
+      const y2 = f64(buf, o + 32);
+      const angle = f64(buf, o + 48);
+      if (x1 === null || y1 === null || x2 === null || y2 === null || angle === null) continue;
+      const fromPoints = Math.atan2(y2 - y1, x2 - x1);
+      const norm = (a: number) => ((a % Math.PI) + Math.PI) % Math.PI;
+      const zeroLength = Math.abs(x2 - x1) < 1e-12 && Math.abs(y2 - y1) < 1e-12;
+      const d = Math.abs(norm(angle) - norm(fromPoints));
+      const angleOk = d < 1e-9 || Math.abs(d - Math.PI) < 1e-9;
+      if (zeroLength) zeroLengthLines++;
+      else if (!angleOk) angleDisagreements++;
+      const agrees = angleOk || zeroLength;
+      shapes.push({
+        name: nameStr.text,
+        layer,
+        kind: 'line',
+        payload,
+        x1: x1 * INCH_TO_MM,
+        y1: y1 * INCH_TO_MM,
+        x2: x2 * INCH_TO_MM,
+        y2: y2 * INCH_TO_MM,
+        cx: null,
+        cy: null,
+        radius: null,
+        geometryAgrees: agrees,
+        zeroLength,
+        trailingByte: null,
+      });
+      countsByLayer[key].line = (countsByLayer[key].line ?? 0) + 1;
+    } else if (payload === POINT2_PAYLOAD || payload === POINT3_PAYLOAD) {
+      const x = f64(buf, o);
+      const y = f64(buf, o + 8);
+      if (x === null || y === null) continue;
+      const kind: EvdShapeKind = payload === POINT2_PAYLOAD ? 'point2' : 'point3';
+      shapes.push({
+        name: nameStr.text,
+        layer,
+        kind,
+        payload,
+        x1: x * INCH_TO_MM,
+        y1: y * INCH_TO_MM,
+        x2: x * INCH_TO_MM,
+        y2: y * INCH_TO_MM,
+        cx: null,
+        cy: null,
+        radius: null,
+        geometryAgrees: true,
+        zeroLength: false,
+        trailingByte: null,
+      });
+      countsByLayer[key][kind] = (countsByLayer[key][kind] ?? 0) + 1;
+    } else if (payload === ARC_PAYLOAD || payload === ARC2_PAYLOAD) {
+      const x1 = f64(buf, o);
+      const y1 = f64(buf, o + 8);
+      const x2 = f64(buf, o + 24);
+      const y2 = f64(buf, o + 32);
+      if (x1 === null || y1 === null || x2 === null || y2 === null) continue;
+      const extra = (payload - 49) / 24;
+      let cx: number | null = null;
+      let cy: number | null = null;
+      for (let k = 0; k < extra; k++) {
+        const px = f64(buf, o + 48 + 24 * k);
+        const py = f64(buf, o + 56 + 24 * k);
+        if (px === null || py === null) continue;
+        const d1 = Math.hypot(px - x1, py - y1);
+        const d2 = Math.hypot(px - x2, py - y2);
+        if (Math.abs(d1 - d2) < 1e-9) {
+          cx = px;
+          cy = py;
+          break;
+        }
+      }
+      const radius = cx !== null && cy !== null ? Math.hypot(x1 - cx, y1 - cy) : null;
+      shapes.push({
+        name: nameStr.text,
+        layer,
+        kind: 'arc',
+        payload,
+        x1: x1 * INCH_TO_MM,
+        y1: y1 * INCH_TO_MM,
+        x2: x2 * INCH_TO_MM,
+        y2: y2 * INCH_TO_MM,
+        cx: cx === null ? null : cx * INCH_TO_MM,
+        cy: cy === null ? null : cy * INCH_TO_MM,
+        radius: radius === null ? null : radius * INCH_TO_MM,
+        geometryAgrees: cx !== null,
+        zeroLength: false,
+        trailingByte: buf[t - 1],
+      });
+      countsByLayer[key].arc = (countsByLayer[key].arc ?? 0) + 1;
+    } else if (payload === LAYER_TABLE_PAYLOAD) {
+      // THE LAYER TABLE, NOT A SHAPE (measured 2026-12-26). Four records per file sit in the Root Entry stream - one
+      // for Axes, Cutting, Creasing and Dimensions - each two doubles at 0.000 with no name and two bytes after them.
+      // They are the file's own layer list; nothing in them can be drawn, and counting them as unread shapes made
+      // every file in the corpus report a defect it does not have.
+      layerTableRecords++;
+      continue;
+    } else if (LAYER_STYLE_NAMES.has(nameStr.text.trim())) {
+      // A LAYER'S STYLE IS NOT A SHAPE (measured 2026-12-26). These records are named after a layer - "Cutting",
+      // "Creasing" - and sit on the style layers ("Slot Cutting", "Wheel Cutting", "Bevel Cut", "Wheel Creasing").
+      // Their payloads hold no usable coordinates: the doubles are 0.000, or not doubles at all (measured 4.5e+217).
+      // A record that carries geometry has two points inside the blank; these carry none.
+      layerStyleRecords++;
+      continue;
+    } else if (payload === 0 || !layer || NON_DRAWING_LAYERS.has(layer)) {
+      // A RECORD THAT CANNOT BE A SHAPE IS NAMED AS ONE (measured 2026-12-26). What is left after the line, point,
+      // arc, 3D-line and layer records: empty objects, and small attribute records on the layers that carry no knife -
+      // Normal (a panel's own name, measured "Board Panel" / "Corner Panel"), Axes, Dimensions. None of them holds two
+      // points that could be drawn. They are counted here, not drawn and not called a defect.
+      attributeRecords++;
+      continue;
+    } else {
+      unknownCount++;
+      countsByLayer[key].unknown = (countsByLayer[key].unknown ?? 0) + 1;
+      continue;
+    }
+
+    const shape = shapes[shapes.length - 1];
+    if (shape.layer === 'Cutting' || shape.layer === 'Creasing' || shape.layer === 'CutCrease') {
+      minX = Math.min(minX, shape.x1, shape.x2);
+      minY = Math.min(minY, shape.y1, shape.y2);
+      maxX = Math.max(maxX, shape.x1, shape.x2);
+      maxY = Math.max(maxY, shape.y1, shape.y2);
+    }
+  }
+
+  if (shapes.length === 0) warnings.push('No geometry objects were read from this drawing.');
+  if (unknownCount > 0) warnings.push(`${unknownCount} objects had a payload size this reader does not know.`);
+  if (angleDisagreements > 0) {
+    warnings.push(`${angleDisagreements} lines store an angle that disagrees with their own end points.`);
+  }
+  if (zeroLengthLines > 0) {
+    warnings.push(`${zeroLengthLines} lines have identical end points; their stored angle still agrees with the point.`);
+  }
+  return {
+    streamPath,
+    shapes,
+    countsByLayer,
+    minX: Number.isFinite(minX) ? minX : 0,
+    minY: Number.isFinite(minY) ? minY : 0,
+    maxX: Number.isFinite(maxX) ? maxX : 0,
+    maxY: Number.isFinite(maxY) ? maxY : 0,
+    unknownCount,
+    angleDisagreements,
+    zeroLengthLines,
+    warnings,
+  };
+}
+
+/** Read the geometry of every drawing in a container, keyed by storage path. */
+export function readEvdContainerGeometry(bytes: Uint8Array): Map<string, EvdGeometryInfo> {
+  const out = new Map<string, EvdGeometryInfo>();
+  for (const s of readOleStreams(bytes)) {
+    if (s.name !== 'ZContents') continue;
+    let buf: Uint8Array;
+    try {
+      buf = unzlibSync(s.bytes);
+    } catch {
+      continue;
+    }
+    out.set(s.path, readEvdGeometry(buf, s.path));
+  }
+  return out;
+}
