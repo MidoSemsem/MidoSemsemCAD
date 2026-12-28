@@ -690,6 +690,39 @@
    */
   function groupCutComponents(edges, tol = 3) {
     if (!edges || edges.length === 0) return [];
+
+    // Item 4, 9, 13: When a multi-piece sheet carries explicit piece/part tags AND a shared knife,
+    // group per piece so each piece closes its own perimeter loop (with the shared knife included in every
+    // piece that owns it, so the cover's loop closes cleanly through the shared knife).
+    const partNames = new Set();
+    let hasShared = false;
+    for (let i = 0; i < edges.length; i++) {
+      const e = edges[i];
+      if (e.part) partNames.add(e.part);
+      if (Array.isArray(e.shared) && e.shared.length > 1) {
+        hasShared = true;
+        for (const sp of e.shared) partNames.add(sp);
+      }
+    }
+    if (partNames.size > 1 && hasShared) {
+      const out = [];
+      for (const piece of partNames) {
+        const pieceEdges = edges.filter(
+          (e) => e.part === piece || (Array.isArray(e.shared) && e.shared.includes(piece))
+        );
+        if (!pieceEdges.length) continue;
+        let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+        for (const e of pieceEdges) {
+          if (e.minX < minX) minX = e.minX;
+          if (e.maxX > maxX) maxX = e.maxX;
+          if (e.minY < minY) minY = e.minY;
+          if (e.maxY > maxY) maxY = e.maxY;
+        }
+        out.push({ piece, edges: pieceEdges, minX, maxX, minY, maxY });
+      }
+      return out.sort((a, b) => a.minX - b.minX || a.minY - b.minY);
+    }
+
     const n = edges.length;
     const parent = new Int32Array(n);
     for (let i = 0; i < n; i++) parent[i] = i;
@@ -736,6 +769,157 @@
       if (e.maxY > g.maxY) g.maxY = e.maxY;
     }
     return [...groups.values()].sort((a, b) => a.minX - b.minX || a.minY - b.minY);
+  }
+
+  /**
+   * Item 10: Detect T-junctions where a cut rule ends on the interior of another cut rule,
+   * reporting BOTH pieces by name ("the base piece's rule ends on the interior of the cover piece's rule").
+   */
+  function checkCutOutlineBranches(cutSegs, tol = 0.05) {
+    if (!Array.isArray(cutSegs) || cutSegs.length < 2) return [];
+    const pts = [];
+    for (let i = 0; i < cutSegs.length; i++) {
+      const s = cutSegs[i];
+      if (s.isArc) continue;
+      pts.push({ x: s.p1.x, y: s.p1.y, part: s.part || s.piece || '' });
+      pts.push({ x: s.p2.x, y: s.p2.y, part: s.part || s.piece || '' });
+    }
+    const labelOf = (p) => (p ? `the ${p} piece's rule` : 'a rule');
+    const out = [];
+    const seen = (x, y) => out.some((f) => Math.hypot(f.x - x, f.y - y) <= 0.6);
+    for (let i = 0; i < cutSegs.length; i++) {
+      const e = cutSegs[i];
+      if (e.isArc) continue;
+      const dx = e.p2.x - e.p1.x, dy = e.p2.y - e.p1.y;
+      const l2 = dx * dx + dy * dy;
+      if (l2 < 1e-9) continue;
+      const len = Math.sqrt(l2);
+      const hostPart = e.part || e.piece || '';
+      for (let j = 0; j < pts.length; j++) {
+        const a = pts[j];
+        const t = ((a.x - e.p1.x) * dx + (a.y - e.p1.y) * dy) / l2;
+        if (t * len <= tol || (1 - t) * len <= tol) continue;
+        const cx = e.p1.x + t * dx, cy = e.p1.y + t * dy;
+        if (Math.hypot(a.x - cx, a.y - cy) > tol || seen(cx, cy)) continue;
+        const differentPieces = hostPart && a.part && hostPart !== a.part;
+        out.push({
+          checkId: 'no-overlaps',
+          basis: 'sourced',
+          severity: 'fail',
+          kind: 'cut-outline-branch',
+          x: cx,
+          y: cy,
+          pieceA: a.part || null,
+          pieceB: hostPart || null,
+          detail:
+            `The cut outline has a branch at (${cx.toFixed(2)}, ${cy.toFixed(2)}) mm: ` +
+            `${labelOf(a.part)} ends on the interior of ${labelOf(hostPart)}, so the outline is a T where a knife path is a vertex. ` +
+            (differentPieces
+              ? 'The two rules belong to different pieces and meet on one line, so they should meet at a shared vertex rather than a T.'
+              : 'Split the long rule at this point, or end the short one on a corner.'),
+        });
+      }
+    }
+    return out;
+  }
+
+  /**
+   * Splits straight cut line segments wherever any other cut line or arc endpoint lands
+   * strictly in their interior (within tol), so every cut rule terminates at a shared vertex
+   * with zero T-junction cut-outline branches. Preserves path/piece/part/shared metadata.
+   */
+  function splitParametricCutJunctions(paths, tol = 0.05) {
+    if (!Array.isArray(paths) || paths.length === 0) return paths;
+    const cutPts = [];
+    for (let pi = 0; pi < paths.length; pi++) {
+      const p = paths[pi];
+      if (!p || !Array.isArray(p.segments)) continue;
+      for (let si = 0; si < p.segments.length; si++) {
+        const seg = p.segments[si];
+        if (!seg) continue;
+        const stype = seg.type || p.type;
+        if (stype !== 'cut') continue;
+        if (seg.p1 && Number.isFinite(seg.p1.x) && Number.isFinite(seg.p1.y)) {
+          cutPts.push(seg.p1);
+        }
+        if (seg.p2 && Number.isFinite(seg.p2.x) && Number.isFinite(seg.p2.y)) {
+          cutPts.push(seg.p2);
+        }
+      }
+    }
+    if (cutPts.length === 0) return paths;
+
+    const minStub = 0.01;
+    const mergeDist = Math.max(0.02, tol * 0.5);
+    for (let pi = 0; pi < paths.length; pi++) {
+      const p = paths[pi];
+      if (!p || !Array.isArray(p.segments) || p.segments.length === 0) continue;
+      let changed = false;
+      const nextSegs = [];
+      for (let si = 0; si < p.segments.length; si++) {
+        const seg = p.segments[si];
+        const stype = seg && (seg.type || p.type);
+        if (!seg || stype !== 'cut' || seg.kind !== 'line' || !seg.p1 || !seg.p2) {
+          nextSegs.push(seg);
+          continue;
+        }
+        const dx = seg.p2.x - seg.p1.x;
+        const dy = seg.p2.y - seg.p1.y;
+        const l2 = dx * dx + dy * dy;
+        if (l2 < 1e-9) {
+          nextSegs.push(seg);
+          continue;
+        }
+        const len = Math.sqrt(l2);
+        if (len <= tol * 2 + minStub) {
+          nextSegs.push(seg);
+          continue;
+        }
+        const minX = Math.min(seg.p1.x, seg.p2.x) - tol;
+        const maxX = Math.max(seg.p1.x, seg.p2.x) + tol;
+        const minY = Math.min(seg.p1.y, seg.p2.y) - tol;
+        const maxY = Math.max(seg.p1.y, seg.p2.y) + tol;
+        const hits = [];
+        for (let j = 0; j < cutPts.length; j++) {
+          const pt = cutPts[j];
+          if (pt.x < minX || pt.x > maxX || pt.y < minY || pt.y > maxY) continue;
+          const t = ((pt.x - seg.p1.x) * dx + (pt.y - seg.p1.y) * dy) / l2;
+          const dStart = t * len;
+          if (dStart <= tol || len - dStart <= tol) continue;
+          const px = seg.p1.x + t * dx;
+          const py = seg.p1.y + t * dy;
+          if (Math.hypot(pt.x - px, pt.y - py) <= tol) {
+            hits.push({ t, dStart, pt: { x: pt.x, y: pt.y } });
+          }
+        }
+        if (hits.length === 0) {
+          nextSegs.push(seg);
+          continue;
+        }
+        hits.sort((a, b) => a.dStart - b.dStart);
+        const dedup = [];
+        for (const h of hits) {
+          if (dedup.length === 0 || h.dStart - dedup[dedup.length - 1].dStart > mergeDist) {
+            dedup.push(h);
+          }
+        }
+        changed = true;
+        let prev = seg.p1;
+        for (const h of dedup) {
+          if (Math.hypot(h.pt.x - prev.x, h.pt.y - prev.y) >= minStub) {
+            nextSegs.push({ ...seg, p1: prev, p2: h.pt });
+            prev = h.pt;
+          }
+        }
+        if (Math.hypot(seg.p2.x - prev.x, seg.p2.y - prev.y) >= minStub) {
+          nextSegs.push({ ...seg, p1: prev, p2: seg.p2 });
+        }
+      }
+      if (changed) {
+        p.segments = nextSegs;
+      }
+    }
+    return paths;
   }
 
   /**
@@ -850,6 +1034,8 @@
     'tray-2pc-rollover',
     'sleeve-tray',
     'tray-dw-cover',
+    '25050835',
+    'grid-insert',
   ]);
 
   function isMultiPartBoxType(boxType, computed) {
@@ -857,7 +1043,8 @@
     if (computed && computed.paths) {
       const parts = new Set();
       for (const p of computed.paths) {
-        if (p && p.part) parts.add(p.part);
+        const tag = p && (p.piece || p.part);
+        if (tag) parts.add(tag);
       }
       if (parts.size > 1) return true;
     }
@@ -2794,6 +2981,8 @@
     buildCompleteFaceAdjacency,
     tessellateArcSegments,
     groupCutComponents,
+    checkCutOutlineBranches,
+    splitParametricCutJunctions,
     buildCutGraphWithCrossings,
     isMultiPartBoxType,
     bridgeDetachedSinglePieceFaces,

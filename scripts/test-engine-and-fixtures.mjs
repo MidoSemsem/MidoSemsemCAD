@@ -13,10 +13,12 @@ import assert from 'node:assert/strict';
 import * as fflate from 'fflate';
 globalThis.fflate = fflate;
 import '../unpacked/evdEngine.js';
+import '../unpacked/tray25050835.js';
 import '../unpacked/engineFixes.js';
 
 const fixes = globalThis.__MSCAD_FIXES__;
 const evdBridge = globalThis.__MSCAD_EVD__;
+const tray25 = globalThis.__MSCAD_25050835__;
 
 const INCH = 25.4;
 let passed = 0;
@@ -842,6 +844,282 @@ test('Work Order #5: Component geometry is assembled into main drawing with comp
   assert.ok(Math.abs(l11.x1 - 100) < 1e-6 && Math.abs(l11.y1 - 90) < 1e-6, 'L11 start at (100,90)');
   assert.ok(Math.abs(l11.x2 - 80) < 1e-6 && Math.abs(l11.y2 - 90) < 1e-6, 'L11 end at (80,90)');
   assert.equal(Math.round(assembled.maxY), 90, 'Assembled bounding box expands to Y=90');
+});
+
+// ---------------------------------------------------------------------------
+// Items 1–4, 14–16: EVD Arc Rules, R-Rule, Leaning Edge Snapping, Clean Merge,
+//                   Shared-Point Cut Splitting & Standalone Crease Preservation
+// ---------------------------------------------------------------------------
+test('Item 1 (Arc rules): chord-center arc draws as straight run, edge arc curves INTO material, two-half circle stays closed', () => {
+  const box = { minX: 0, minY: 0, maxX: 200, maxY: 120 };
+  const entities = [
+    { name: 'L1', type: 'cut', x1: 0, y1: 0, x2: 200, y2: 0, piece: 'main' },
+    { name: 'L2', type: 'cut', x1: 200, y1: 0, x2: 200, y2: 120, piece: 'main' },
+    { name: 'L3', type: 'cut', x1: 200, y1: 120, x2: 0, y2: 120, piece: 'main' },
+    { name: 'L4', type: 'cut', x1: 0, y1: 120, x2: 0, y2: 0, piece: 'main' },
+  ];
+  const arcs = [
+    // 1) Unpaired interior arc with center on its chord -> MUST flatten to straight line
+    {
+      name: 'A_flat', type: 'cut', piece: 'main',
+      cx: 100, cy: 60, r: 10,
+      p1: { x: 90, y: 60 }, p3: { x: 110, y: 60 }, ccw: true,
+    },
+    // 2) Edge thumb-notch arc on top edge (y=120) with wrong ccw -> MUST curve INTO material (y < 120)
+    {
+      name: 'A_edge', type: 'cut', piece: 'main',
+      cx: 100, cy: 120, r: 12,
+      p1: { x: 88, y: 120 }, p3: { x: 112, y: 120 }, ccw: false,
+    },
+    // 3) Closed two-half circular hole inside sheet -> MUST stay 2 arcs (NOT flattened!)
+    {
+      name: 'A_hole1', type: 'cut', piece: 'main',
+      cx: 50, cy: 50, r: 5,
+      p1: { x: 45, y: 50 }, p3: { x: 55, y: 50 }, ccw: true,
+    },
+    {
+      name: 'A_hole2', type: 'cut', piece: 'main',
+      cx: 50, cy: 50, r: 5,
+      p1: { x: 55, y: 50 }, p3: { x: 45, y: 50 }, ccw: true,
+    },
+  ];
+  const fin = evdBridge.finalizeImportedEvdGeometry(entities, arcs, box);
+  assert.equal(fin.report.chordArcsFlattened, 1, 'Unpaired chord-center arc must flatten to 1 straight run');
+  assert.equal(fin.arcs.length, 3, 'Edge notch arc + 2 circular hole halves must remain arcs');
+  const edgeArc = fin.arcs.find((a) => a.name === 'A_edge');
+  assert.ok(edgeArc, 'Edge arc retained');
+  // Verify edge arc midpoint curves INTO material (y < 120)
+  const a1 = Math.atan2(edgeArc.p1.y - edgeArc.cy, edgeArc.p1.x - edgeArc.cx);
+  const a2 = Math.atan2(edgeArc.p3.y - edgeArc.cy, edgeArc.p3.x - edgeArc.cx);
+  let sweep = edgeArc.ccw ? a2 - a1 : a1 - a2;
+  while (sweep <= 0) sweep += Math.PI * 2;
+  const midA = edgeArc.ccw ? a1 + sweep / 2 : a1 - sweep / 2;
+  const midY = edgeArc.cy + edgeArc.r * Math.sin(midA);
+  assert.ok(midY < 115, `Edge arc midpoint must curve INTO material (y=${midY.toFixed(2)} < 115)`);
+});
+
+test('Item 1 (R-rule & clean merge): fillet trims corner legs, extension strips underlying base line, zero internal cut on crease', () => {
+  const entities = [
+    // Sharp corner at (0,0) with R=5 fillet arc
+    { name: 'L_h', type: 'cut', x1: 0, y1: 0, x2: 100, y2: 0, piece: 'main' },
+    { name: 'L_v', type: 'cut', x1: 0, y1: 0, x2: 0, y2: 60, piece: 'main' },
+    // Extension segment overwriting base line along x=100 from y=0..60
+    { name: 'L_base', type: 'cut', x1: 100, y1: 0, x2: 100, y2: 40, piece: 'main' },
+    { name: 'L_ext', type: 'cut', x1: 100, y1: 0, x2: 100, y2: 60, piece: 'main' },
+    // Internal duplicate cut lying directly on top of a crease -> must be stripped
+    { name: 'C_fold', type: 'crease', x1: 0, y1: 30, x2: 100, y2: 30, piece: 'main' },
+    { name: 'L_dupCutOnCrease', type: 'cut', x1: 0, y1: 30, x2: 100, y2: 30, piece: 'main' },
+  ];
+  const arcs = [
+    {
+      name: 'R_corner', type: 'cut', piece: 'main',
+      cx: 5, cy: 5, r: 5,
+      p1: { x: 5, y: 0 }, p3: { x: 0, y: 5 }, ccw: false,
+    },
+  ];
+  const fin = evdBridge.finalizeImportedEvdGeometry(entities, arcs, { minX: 0, minY: 0, maxX: 100, maxY: 60 });
+  assert.equal(fin.report.linesTrimmed, 2, 'Both legs meeting the R=5 corner must trim back to tangency');
+  assert.ok(fin.report.baseLinesStripped >= 1, 'Shorter base line underneath extension must be stripped');
+  assert.ok(fin.report.internalCutsRemoved >= 1, 'Internal cut coinciding with crease must be removed');
+  const hSeg = fin.lines.find((l) => l.type === 'cut' && Math.abs(l.y1) < 0.01 && Math.abs(l.y2) < 0.01);
+  assert.ok(hSeg && Math.abs(Math.min(hSeg.x1, hSeg.x2) - 5) < 0.05, 'Horizontal leg starts at R=5 tangency (x=5)');
+  const onCreaseCut = fin.lines.find((l) => l.type === 'cut' && Math.abs(l.y1 - 30) < 0.05 && Math.abs(l.y2 - 30) < 0.05);
+  assert.equal(onCreaseCut, undefined, 'No cut left on top of crease at y=30');
+});
+
+test('Item 2, 3, 15, 16: leaning-edge snapping (0.94 mm lean), shared-point T/X cut splitting, and 0.006 mm gap closing', () => {
+  // Leaning window edge leans 0.94 mm over height 100 mm: x(0)=50.00 -> x(100)=50.94
+  const entities = [
+    { name: 'L_lean', type: 'cut', x1: 50.0, y1: 0, x2: 50.94, y2: 100, piece: 'main' },
+    // T-junction cut landing in the middle of horizontal cut y=0
+    { name: 'L_host', type: 'cut', x1: 0, y1: 0, x2: 100, y2: 0, piece: 'base' },
+    { name: 'L_branch', type: 'cut', x1: 50.006, y1: 0, x2: 50.006, y2: -20, piece: 'cover' },
+    // X-crossing pair (overlapping hook perimeter)
+    { name: 'L_x1', type: 'cut', x1: 10, y1: 10, x2: 30, y2: 30, piece: 'main' },
+    { name: 'L_x2', type: 'cut', x1: 10, y1: 30, x2: 30, y2: 10, piece: 'main' },
+  ];
+  // Arc drawn at constant x=50.00 floats 0.47 mm off the leaning edge at y=50 (true x=50.47)
+  const arcs = [
+    {
+      name: 'A_notch', type: 'cut', piece: 'main',
+      cx: 45, cy: 50, r: 5,
+      p1: { x: 50.0, y: 45 }, p3: { x: 50.0, y: 55 }, ccw: false,
+    },
+  ];
+  const fin = evdBridge.finalizeImportedEvdGeometry(entities, arcs, { minX: 0, minY: -20, maxX: 100, maxY: 100 });
+  const aNotch = fin.arcs.find((a) => a.name === 'A_notch');
+  const expectedX1 = 50.0 + 0.94 * (45 / 100);
+  const expectedX3 = 50.0 + 0.94 * (55 / 100);
+  assert.ok(Math.abs(aNotch.p1.x - expectedX1) < 0.02, `Arc p1 snapped to leaning edge x=${expectedX1.toFixed(3)} (got ${aNotch.p1.x.toFixed(3)})`);
+  assert.ok(Math.abs(aNotch.p3.x - expectedX3) < 0.02, `Arc p3 snapped to leaning edge x=${expectedX3.toFixed(3)} (got ${aNotch.p3.x.toFixed(3)})`);
+  assert.ok(fin.report.cutSplits >= 3, 'Host cut split at T-junction AND X-crossing segments split at (20,20)');
+  // Confirm zero T-junction branches remain after split!
+  const flatCuts = fin.lines
+    .filter((l) => l.type === 'cut')
+    .map((l, idx) => ({ id: idx, type: 'cut', piece: l.piece, part: l.piece, p1: { x: l.x1, y: l.y1 }, p2: { x: l.x2, y: l.y2 } }));
+  const remainingBranches = fixes.checkCutOutlineBranches(flatCuts, 0.05);
+  assert.equal(remainingBranches.length, 0, 'After shared-point splitting, zero cut rules end inside another cut rule');
+});
+
+test('Item 14: findMergedChildStream preserves standalone parent creases (e.g. all 18 burger creases)', () => {
+  const parentShapes = [
+    // 15 main creases + 3 standalone bottom-row creases
+    ...Array.from({ length: 18 }, (_, i) => ({
+      name: `C${i + 1}`, layer: 'Creasing', kind: 'line',
+      x1: 10 + i * 10, y1: 10, x2: 10 + i * 10, y2: 30,
+    })),
+    { name: 'L1', layer: 'Cutting', kind: 'line', x1: 0, y1: 0, x2: 250, y2: 0 },
+  ];
+  // Child merged stream has cleaner cuts + 15 creases, but missed 3 standalone creases
+  const childShapes = [
+    ...Array.from({ length: 15 }, (_, i) => ({
+      name: `C${i + 1}`, layer: 'Creasing', kind: 'line',
+      x1: 10 + i * 10, y1: 10, x2: 10 + i * 10, y2: 30,
+    })),
+    { name: 'L1', layer: 'Cutting', kind: 'line', x1: 0, y1: 0, x2: 250, y2: 0 },
+    { name: 'L2', layer: 'Cutting', kind: 'line', x1: 250, y1: 0, x2: 250, y2: 120 },
+    { name: 'L3', layer: 'Cutting', kind: 'line', x1: 250, y1: 120, x2: 0, y2: 120 },
+    { name: 'L4', layer: 'Cutting', kind: 'line', x1: 0, y1: 120, x2: 0, y2: 0 },
+  ];
+  const parentGeo = {
+    minX: 0, minY: 0, maxX: 250, maxY: 120,
+    shapes: [
+      ...parentShapes,
+      { name: 'L2', layer: 'Cutting', kind: 'line', x1: 250, y1: 0, x2: 250, y2: 120 },
+      { name: 'L3', layer: 'Cutting', kind: 'line', x1: 250, y1: 120, x2: 0, y2: 120 },
+      { name: 'L4', layer: 'Cutting', kind: 'line', x1: 0, y1: 120, x2: 0, y2: 0 },
+      { name: 'D1', layer: 'Dimensions', kind: 'line', x1: 0, y1: -10, x2: 250, y2: -10 },
+    ],
+  };
+  const childGeo = {
+    minX: 0, minY: 0, maxX: 250, maxY: 120,
+    shapes: childShapes,
+  };
+  const geoMap = new Map([
+    ['Root Entry/EVStream0/ZContents', parentGeo],
+    ['Root Entry/EVStream0/MergedChild/ZContents', childGeo],
+  ]);
+  const merged = evdBridge.findMergedChildStream(geoMap, 'Root Entry/EVStream0/ZContents');
+  assert.ok(merged, 'Merged child stream selected');
+  const creases = merged.info.shapes.filter((s) => /creas/i.test(s.layer));
+  assert.equal(creases.length, 18, 'All 18 creases preserved (15 child + 3 recovered standalone parent creases)');
+});
+
+// ---------------------------------------------------------------------------
+// Items 7–13 & 20: Two-Piece Tray 25050835 (geometry, shared knife, seating,
+//                  glue, unused window/notch, named-piece findings, >= 1mm cuts)
+// ---------------------------------------------------------------------------
+test('Items 7, 8, 9, 11, 12, 13, 20: Two-piece tray 25050835 exact 693.00 x 447.99 blank, shared knife, degree-2 loops, 16 glue lines, zero <1mm cuts', () => {
+  const res = tray25.build25050835({ A: 170, B: 270, H: 40, d: 0.5, seatD: 0.5, showGlueMarks: true });
+  assert.equal(res.blankWidthMM, 693.00, 'Default blank width must be 693.00 mm');
+  assert.equal(res.blankHeightMM, 447.99, 'Default blank height must be 447.99 mm');
+
+  // Item 20: ZERO cut fragments under 1.00 mm anywhere on the blank
+  let minCutLen = Infinity;
+  let sharedPaths = [];
+  let glueLines = [];
+  for (const p of res.paths) {
+    assert.ok(p.piece === 'base' || p.piece === 'cover', 'Every path carries piece (base or cover)');
+    assert.equal(p.part, p.piece, 'Every path carries matching part');
+    if (Array.isArray(p.shared) && p.shared.length) sharedPaths.push(p);
+    if (p.type === 'glueMark') glueLines.push(...p.segments);
+    if (p.type === 'cut') {
+      for (const s of p.segments) {
+        if (s.kind === 'line') {
+          const len = Math.hypot(s.p2.x - s.p1.x, s.p2.y - s.p1.y);
+          if (len < minCutLen) minCutLen = len;
+        }
+      }
+    }
+  }
+  assert.ok(minCutLen >= 1.0 - 1e-6, `Zero cut fragments under 1.00 mm (min=${minCutLen.toFixed(4)} mm)`);
+
+  // Item 9: Single shared central knife at x=348.00 + zero T-junctions
+  assert.equal(sharedPaths.length, 1, 'Shared stretch at x=348.00 stored ONCE');
+  assert.deepEqual(sharedPaths[0].shared, ['base', 'cover'], 'Shared knife belongs to both base and cover');
+  const flatCuts = [];
+  let id = 0;
+  for (const p of res.paths) {
+    if (p.type !== 'cut') continue;
+    for (const s of p.segments) {
+      flatCuts.push({ id: id++, type: 'cut', piece: p.piece, part: p.part, shared: p.shared, p1: s.p1, p2: s.p2 });
+    }
+  }
+  const tBranches = fixes.checkCutOutlineBranches(flatCuts, 0.05);
+  assert.equal(tBranches.length, 0, 'Shared knife and cover extensions meet at vertices, NOT at a T');
+
+  // Item 13: Both pieces close cleanly with every vertex at exact degree 2 (cover closing through shared knife)
+  assert.equal(res.loops.base.closed, true, 'Base cut loop closed with every vertex at degree 2');
+  assert.equal(res.loops.base.nonDegree2.length, 0);
+  assert.equal(res.loops.cover.closed, true, 'Cover cut loop closed with every vertex at degree 2 via shared knife');
+  assert.equal(res.loops.cover.nonDegree2.length, 0);
+
+  // Item 8: Seating parameter seatD=0.5 marked chosen (not derived), 25050835 only, 2.50 mm base showing
+  assert.equal(tray25.TRAY_25050835_SEAT_META.param, 'seatD');
+  assert.equal(tray25.TRAY_25050835_SEAT_META.defaultMM, 0.5);
+  assert.equal(tray25.TRAY_25050835_SEAT_META.basis, 'chosen');
+  assert.equal(tray25.TRAY_25050835_SEAT_META.derived, false);
+  assert.equal(tray25.TRAY_25050835_SEAT_META.appliesOnlyTo, '25050835');
+  assert.equal(res.usedParams.exposedBaseBelowMM, 2.5);
+
+  // Item 11: No window and no hand notch emitted; unused reference geometry kept named in module
+  assert.equal(tray25.TRAY_25050835_UNUSED_COVER_WINDOW_AND_NOTCH.used, false);
+  assert.equal(tray25.TRAY_25050835_UNUSED_COVER_WINDOW_AND_NOTCH.notchArcs.length, 3);
+  assert.equal(res.paths.filter((p) => p.segments.some((s) => s.kind === 'arc')).length, 0, 'No cover notch arcs emitted');
+
+  // Item 12: 16 parametric glue lines (8 per piece) on glueMark layer
+  assert.equal(glueLines.length, 16, 'Exactly 16 parametric glue lines (8 base + 8 cover)');
+  assert.equal(res.paths.filter((p) => p.type === 'glueMark' && p.piece === 'base').length, 8);
+  assert.equal(res.paths.filter((p) => p.type === 'glueMark' && p.piece === 'cover').length, 8);
+});
+
+test('Item 10: Cut-branch finding names BOTH pieces explicitly ("the base piece\'s rule ends on the interior of the cover piece\'s rule")', () => {
+  const segs = [
+    { id: 1, type: 'cut', piece: 'cover', part: 'cover', p1: { x: 348, y: 91.5 }, p2: { x: 348, y: 353.5 } },
+    { id: 2, type: 'cut', piece: 'base', part: 'base', p1: { x: 259, y: 95.5 }, p2: { x: 348, y: 95.5 } },
+  ];
+  const findings = fixes.checkCutOutlineBranches(segs, 0.05);
+  assert.equal(findings.length, 1, 'T-junction at (348, 95.5) must be detected');
+  assert.ok(
+    findings[0].detail.includes("the base piece's rule ends on the interior of the cover piece's rule"),
+    `Finding must name both pieces verbatim (got: ${findings[0].detail})`
+  );
+  assert.equal(findings[0].pieceA, 'base');
+  assert.equal(findings[0].pieceB, 'cover');
+});
+
+test('Section 12: splitParametricCutJunctions splits T-junction cut rules at shared endpoints leaving 0 branches', () => {
+  const paths = [
+    {
+      type: 'cut',
+      piece: 'main',
+      part: 'main',
+      segments: [
+        { kind: 'line', type: 'cut', p1: { x: 0, y: 0 }, p2: { x: 200, y: 0 } },
+      ],
+    },
+    {
+      type: 'cut',
+      piece: 'main',
+      part: 'main',
+      segments: [
+        { kind: 'line', type: 'cut', p1: { x: 40, y: 0 }, p2: { x: 48, y: -20 } },
+        { kind: 'line', type: 'cut', p1: { x: 160, y: 0 }, p2: { x: 152, y: -20 } },
+      ],
+    },
+  ];
+  fixes.splitParametricCutJunctions(paths, 0.05);
+  assert.equal(paths[0].segments.length, 3, 'Host horizontal cut split cleanly into 3 sub-segments at x=40 and x=160');
+  assert.equal(paths[0].segments[0].p2.x, 40);
+  assert.equal(paths[0].segments[1].p1.x, 40);
+  assert.equal(paths[0].segments[1].p2.x, 160);
+  assert.equal(paths[0].segments[2].p1.x, 160);
+  const flatCuts = [];
+  let id = 0;
+  for (const p of paths) {
+    for (const s of p.segments) flatCuts.push({ id: id++, type: 'cut', piece: p.piece, part: p.part, p1: s.p1, p2: s.p2 });
+  }
+  assert.equal(fixes.checkCutOutlineBranches(flatCuts, 0.05).length, 0, 'Zero cut-outline branches remain after split');
 });
 
 console.log(`\nSummary: ${passed} tests passed.`);

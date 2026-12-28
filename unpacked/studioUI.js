@@ -109,6 +109,10 @@
       TCR2: 'TCR2',
       H2: 'burgerLidHeight',
       H1: 'LH',
+      CSW: 'CSW',
+      FPH: 'trayFPH',
+      ALid: 'trayLidAllowance',
+      RedEdgeTrim: 'redEdgeTrim',
     };
     const mapped = directMap[code];
     if (mapped && Object.prototype.hasOwnProperty.call(params, mapped)) {
@@ -139,8 +143,11 @@
       min = min === null ? 15 : Math.max(min, 15);
       max = max === null ? 2000 : max;
     } else if (code === 'd') {
-      min = 0.5;
+      min = 0.2;
       max = 8;
+    } else if (code === 'RedEdgeTrim') {
+      min = 0;
+      max = 3;
     } else if (code === 'GL') {
       min = Math.max(4, min === null ? 4 : min);
       max = max === null ? 60 : max;
@@ -205,6 +212,13 @@
       if (key === 'LH') next.trayLidHeightAuto = false;
       if (key === 'FH') next.rscFlapAuto = false;
       if (key === 'SW') next.rscSlotGapAuto = false;
+      if (key === 'trayFPH') next.trayFPHAuto = false;
+      if (key === 'trayLidAllowance') next.trayLidAllowanceAuto = false;
+      if (key === 'redEdgeTrim') next.redEdgeTrimAuto = false;
+      if (key === 'DxT' || key === 'DyT') {
+        next.DxT = value;
+        next.DyT = value;
+      }
       return next;
     });
   }

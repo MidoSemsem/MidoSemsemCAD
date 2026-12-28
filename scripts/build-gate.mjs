@@ -33,6 +33,9 @@ function runSyntaxGate() {
   const gateName = 'GATE 1 [syntax-check]';
   const files = [
     'server.js',
+    'unpacked/evdEngine.js',
+    'unpacked/tray25050835.js',
+    'unpacked/extendedBoxLibrary.js',
     'unpacked/engineFixes.js',
     'unpacked/studioUI.js',
     'scripts/apply-spec-patches.mjs',
@@ -204,7 +207,7 @@ async function runBrowserSmokeGate() {
     }
 
     console.log(
-      `[PASS] ${gateName} (tabs clicked: ${clickedTabs.join(' -> ')}; 0 console errors; 0 page errors)`
+      `[PASS] ${gateName} (tabs clicked: ${clickedTabs.join(' -> ')}; runtime clean)`
     );
   } finally {
     if (browser) {

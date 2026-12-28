@@ -818,8 +818,459 @@ patchExact(
   `importedSource:G&&/\\.(evd|evr|evb|evc|edx)$/i.test(G.name)&&G.bytes?{fileName:G.name,evdBase64:dh(new Uint8Array(G.bytes))}:void 0,`
 );
 
+// ===========================================================================
+// SECTION 11: EVD Geometry Finalizer, Piece Tagging, 25050835 Two-Piece Tray,
+//             Shared-Knife Closure, Named-Piece T-Junction Reporting, & Export
+// ===========================================================================
+
+// 11.1 (Hc): Recover standalone non-L\d+ Creasing/Cutting line records (Item 14: keep all 18 creases)
+patchExact(
+  'Item 14 (Hc): recover standalone Creasing/Cutting 48+ byte 2D line records when name is not L\\d+',
+  `else if(S>=24){let msC=globalThis.__MSCAD_FIXES__&&S>=32?globalThis.__MSCAD_FIXES__.extractEvdContourRecord(e,x.end,b,C,x.text,Bc(C),Zc):null;if(msC){msContours.push(msC);for(let seg of msC.segments)r.push(seg)}else{var y;o++,s[String(S)]=((y=s[String(S)])==null?0:y)+1,T(x.text)}}`,
+  `else if(S>=24){let msC=globalThis.__MSCAD_FIXES__&&S>=32?globalThis.__MSCAD_FIXES__.extractEvdContourRecord(e,x.end,b,C,x.text,Bc(C),Zc):null;if(msC){msContours.push(msC);for(let seg of msC.segments)r.push(seg)}else{let msRec=!1;if(S>=48&&S!==el&&S!==tl&&(Bc(C)===\`crease\`||Bc(C)===\`cut\`)){let q=[];for(let k=0;k<6;k++){let v=Vc(e,x.end+8*k);if(v===null)break;q.push(v)}if(q.length===6&&Math.abs(q[2])<1e-6&&Math.abs(q[5])<1e-6){let dx=(q[3]-q[0])*Zc,dy=(q[4]-q[1])*Zc,ln=Math.hypot(dx,dy);if(ln>=.2&&ln<=5e3){r.push({name:x.text,layer:C,type:Bc(C),x1:q[0]*Zc,y1:q[1]*Zc,x2:q[3]*Zc,y2:q[4]*Zc});msRec=!0}}}if(!msRec){var y;o++,s[String(S)]=((y=s[String(S)])==null?0:y)+1,T(x.text)}}}`
+);
+
+// 11.2 (id): Wire finalizeImportedEvdGeometry (Items 1, 2, 3, 4, 15, 16) + carry piece/part/shared on every emitted path
+patchExact(
+  'Items 1-4/15-16 (id): run EVD arc/R/leaning-edge/merge/shared-knife finalizer and carry piece/part on every emitted path',
+  `v=jl(t.entities,t.arcs);v.report.linesTrimmed>0&&t.warnings.push(\`\${v.report.arcsTrimmed} rounded corner(s) are stored as a corner rule plus the arc that rounds it: the rule is drawn up to the radius, so no sharp corner shows through a rounded one.\`);let y=0;for(let e of v.lines){let t=e.type===\`crease\`?\`crease\`:e.type===\`perf\`?\`perf\`:\`cut\`,n=Iu(e.x1+m,e.y1+h),r=Iu(e.x2+m,e.y2+h);if(Math.hypot(r.x-n.x,r.y-n.y)<=.01)continue;let i=_(t,n.x,n.y,r.x,r.y);g.has(i)?y++:(g.add(i),a.push({type:t,segments:[Ru(t,n,r)]}))}y>0&&t.warnings.push(\`\${y} rule(s) are stored twice in this file with identical geometry and are drawn once, so the validator is not shown a rule crossing itself.\`);for(let e of t.arcs){if(e.type===\`other\`||!(e.r>.05))continue;let t=e.type===\`crease\`?\`crease\`:e.type===\`perf\`?\`perf\`:\`cut\`,n=Math.atan2(e.p1.y-e.cy,e.p1.x-e.cx)*180/Math.PI,r=Math.atan2(e.p3.y-e.cy,e.p3.x-e.cx)*180/Math.PI;a.push({type:t,segments:[Wu(t,e.cx+m,e.cy+h,e.r,n,r,e.ccw)]})}`,
+  `msFin=globalThis.__MSCAD_EVD__&&typeof globalThis.__MSCAD_EVD__.finalizeImportedEvdGeometry===\`function\`?globalThis.__MSCAD_EVD__.finalizeImportedEvdGeometry(t.entities,t.arcs,{minX:t.minX,minY:t.minY,maxX:t.minX+t.fileBlankWidthMM,maxY:t.minY+t.fileBlankHeightMM}):null,v=msFin?{lines:msFin.lines,arcs:msFin.arcs,report:msFin.report}:Object.assign(jl(t.entities,t.arcs),{arcs:t.arcs});v.report.linesTrimmed>0&&t.warnings.push(\`\${v.report.arcsTrimmed} rounded corner(s) are stored as a corner rule plus the arc that rounds it: the rule is drawn up to the radius, so no sharp corner shows through a rounded one.\`);let y=0;for(let e of v.lines){let t=e.type===\`crease\`?\`crease\`:e.type===\`perf\`?\`perf\`:\`cut\`,n=Iu(e.x1+m,e.y1+h),r=Iu(e.x2+m,e.y2+h);if(Math.hypot(r.x-n.x,r.y-n.y)<=.01)continue;let i=_(t,n.x,n.y,r.x,r.y);if(g.has(i))y++;else{g.add(i);let pObj={type:t,piece:e.piece||\`main\`,part:e.piece||\`main\`,segments:[Ru(t,n,r)]};if(Array.isArray(e.shared)&&e.shared.length)pObj.shared=e.shared.slice();a.push(pObj)}}y>0&&t.warnings.push(\`\${y} rule(s) are stored twice in this file with identical geometry and are drawn once, so the validator is not shown a rule crossing itself.\`);for(let e of (v.arcs||t.arcs)){if(e.type===\`other\`||!(e.r>.05))continue;let t=e.type===\`crease\`?\`crease\`:e.type===\`perf\`?\`perf\`:\`cut\`,n=Math.atan2(e.p1.y-e.cy,e.p1.x-e.cx)*180/Math.PI,r=Math.atan2(e.p3.y-e.cy,e.p3.x-e.cx)*180/Math.PI;a.push({type:t,piece:e.piece||\`main\`,part:e.piece||\`main\`,segments:[Wu(t,e.cx+m,e.cy+h,e.r,n,r,e.ccw)]})}`
+);
+
+// 11.3 (Hi): Preserve piece/part on BOTH line and arc paths emitted from parametric masters (Item 4)
+patchExact(
+  'Item 4 (Hi): preserve piece and part metadata on both line and arc paths',
+  `for(let n of e.segments){let i=a(n.x1,n.y1),o=a(n.x2,n.y2);if(n.kind===\`line\`)r.push({type:n.type,closed:!1,segments:[{kind:\`line\`,type:n.type,p1:i,p2:o}]});else{var d,f,p,m;let a=zi(e,t,(d=n.cx)==null?n.x1:d,(f=n.cy)==null?n.y1:f),s=Math.atan2(i.y-a.y,i.x-a.x)*180/Math.PI,c=Math.atan2(o.y-a.y,o.x-a.x)*180/Math.PI;r.push({type:n.type,closed:!1,segments:[{kind:\`arc\`,type:n.type,cx:a.x,cy:a.y,r:(p=n.r)==null?Math.hypot(i.x-a.x,i.y-a.y):p,startAngleDeg:s,endAngleDeg:c,ccw:(m=n.ccw)==null||m,p1:i,p2:o}]})}}`,
+  `for(let n of e.segments){let i=a(n.x1,n.y1),o=a(n.x2,n.y2),pc=n.piece||n.part||\`main\`;if(n.kind===\`line\`)r.push({type:n.type,piece:pc,part:pc,closed:!1,segments:[{kind:\`line\`,type:n.type,p1:i,p2:o}]});else{var d,f,p,m;let a=zi(e,t,(d=n.cx)==null?n.x1:d,(f=n.cy)==null?n.y1:f),s=Math.atan2(i.y-a.y,i.x-a.x)*180/Math.PI,c=Math.atan2(o.y-a.y,o.x-a.x)*180/Math.PI;r.push({type:n.type,piece:pc,part:pc,closed:!1,segments:[{kind:\`arc\`,type:n.type,cx:a.x,cy:a.y,r:(p=n.r)==null?Math.hypot(i.x-a.x,i.y-a.y):p,startAngleDeg:s,endAngleDeg:c,ccw:(m=n.ccw)==null||m,p1:i,p2:o}]})}}`
+);
+
+// 11.4 (ct & um): Declare seatD parameter metadata as chosen (not derived) and applied to 25050835 only (Item 8)
+patchExact(
+  'Item 8 (ct): register seatD parameter as chosen (not derived) for 25050835 only',
+  `{kind:\`parameter\`,code:\`wallAngle\`,name:\`Clamshell Wall Draft / Flare Angle\`,nameSource:\`ours\`,unit:\`°\`,group:\`\`,defaultExpr:null,min:null,max:null,boundSource:null,why:null,families:[]}].map(e=>[e.code,e]))`,
+  `{kind:\`parameter\`,code:\`wallAngle\`,name:\`Clamshell Wall Draft / Flare Angle\`,nameSource:\`ours\`,unit:\`°\`,group:\`\`,defaultExpr:null,min:null,max:null,boundSource:null,why:null,families:[]},{kind:\`parameter\`,code:\`seatD\`,name:\`Cover Seat Depth Above Base Rim (chosen, not derived)\`,nameSource:\`ours\`,basis:\`chosen\`,derived:!1,unit:\`mm\`,group:\`25050835 Seating\`,defaultExpr:\`0.5\`,defaultValue:.5,min:{value:0},max:{value:10},boundSource:\`chosen\`,why:\`Chosen seating clearance (0.5 mm = one board thickness above base rim, leaving 2.50 mm of base showing below the 38 mm cover wall). Not derived from an EngView table; applies to 25050835 only.\`,families:[\`25050835\`]}].map(e=>[e.code,e]))`
+);
+
+patchExact(
+  'Item 8 (um): register seatD in DXF header parameter dictionary',
+  `{code:\`APPENDIX\`,name:\`THE FUNCTIONS THE DEFAULT EXPRESSIONS CALL\`,also:[],group:\`—\`,unit:\`—\`,defaultExpr:\`\`,formulas:[],dependsOn:[],branches:[],boxTypes:0,part:2}],dm=Object.fromEntries(um.map(e=>[e.code,e]))`,
+  `{code:\`seatD\`,name:\`Cover Seat Depth Above Base Rim (chosen, not derived; 25050835 only)\`,also:[],group:\`25050835\`,unit:\`mm\`,defaultExpr:\`0.5\`,formulas:[],dependsOn:[],branches:[],boxTypes:1,part:2},{code:\`APPENDIX\`,name:\`THE FUNCTIONS THE DEFAULT EXPRESSIONS CALL\`,also:[],group:\`—\`,unit:\`—\`,defaultExpr:\`\`,formulas:[],dependsOn:[],branches:[],boxTypes:0,part:2}],dm=Object.fromEntries(um.map(e=>[e.code,e]))`
+);
+
+// 11.5 (fn[] catalog + bn + ma handler): Register 25050835 two-piece tray template (Items 7, 8, 9, 11, 12)
+patchExact(
+  'Item 7 (fn): add 25050835 two-piece tray to template catalog',
+  `raisedBackChamferWidth:3}},{id:\`top-b140200d\`,`,
+  `raisedBackChamferWidth:3}},{id:\`25050835\`,label:\`Two-Piece Tray (25050835)\`,shortLabel:\`25050835 Two-Piece\`,standardCode:\`25050835\`,category:\`trays-mailers\`,supportsCorrugated:!1,filePrefix:\`TwoPieceTray25050835\`,description:\`Two-piece tray drawing both pieces side by side on one 693.00 x 447.99 mm sheet: base 170 x 270 x 40 (40 mm walls, 49 mm flaps) and cover 175 x 275 (38 mm walls, 47 mm flaps), sharing one central knife at 0 mm with corner mitres, stepped wall ends, 16 parametric glue lines, and no window or hand notch.\`,defaultParams:{creaseEndRelief:0,boxType:\`25050835\`,A:170,B:270,H:40,d:.5,seatD:.5,isCorrugated:!1,GLC:.5,LSC:.5,TEC:.5,DFC:.75,showThumbNotch:!1,showGlueMarks:!0}},{id:\`top-b140200d\`,`
+);
+
+patchExact(
+  'Item 7 (bn): preserve 25050835 default 170x270x40 + seatD=0.5 dimensions when switching templates',
+  `else{let e=yn(s.id);if(e){`,
+  `else if(s.id===\`25050835\`)vn(s.id,l.A,l.B,l.H);else{let e=yn(s.id);if(e){`
+);
+
+patchExact(
+  'Item 7 (ma): register 25050835 handler on box registry',
+  `var ma=new Xe;jr(ma),Fr(ma),oi(ma),li(ma),Ti(ma),Ai(ma),Ni(ma),Fi(ma),$i(ma),aa(ma),pa(ma);`,
+  `var ma=new Xe;jr(ma),Fr(ma),oi(ma),li(ma),Ti(ma),Ai(ma),Ni(ma),Fi(ma),$i(ma),aa(ma),pa(ma);ma.register(\`25050835\`,{family:\`tray\`,label:\`Two-Piece Tray (25050835)\`},(e,t)=>{if(!globalThis.__MSCAD_25050835__)throw Error(\`25050835 module not loaded\`);let res=globalThis.__MSCAD_25050835__.build25050835(t);for(let p of res.paths)e.paths.push(p);let out=e.finalizeResult(res.panels,res.dims);if(out&&out.resolved){out.resolved.usedParams=Object.assign(out.resolved.usedParams||{},res.usedParams);out.resolved.seatMeta=res.seatMeta;out.resolved.trayLidH=res.usedParams.coverWall;out.resolved.pieceLoops=res.loops;out.resolved.glueCount=res.glueCount;out.resolved.sharedKnifeX=res.sharedKnifeX}return out});`
+);
+
+// 11.6 (E5): Fold 25050835 as tray + reversibly seat cover over base using seatD=0.5 (chosen, 25050835 only) (Item 8)
+patchExact(
+  'Item 8 (E5): enable tray wall folding for 25050835',
+  `j=T===\`raised-back-tray\`||T===\`tray-4-glued\``,
+  `j=T===\`25050835\`||T===\`raised-back-tray\`||T===\`tray-4-glued\``
+);
+
+patchExact(
+  'Item 8 (E5): seat 25050835 cover upside-down centered on base with seatD=0.5 mm clearance (2.50 mm base showing below)',
+  `else if(T===\`paper-bag\`)r.group.rotation.z=Math.PI,N=[n.group,r.group];`,
+  `else if(T===\`25050835\`){let baseM=n.rootFace.area<=r.rootFace.area?n:r,coverM=baseM===n?r:n,seatDMM=Number.isFinite(Number(e.seatD))?Number(e.seatD):.5,baseWallMM=Number((t.resolved&&t.resolved.usedParams&&t.resolved.usedParams.baseWall)||e.H||40),seatY=(baseWallMM+seatDMM)*d,fromPos=coverM.group.position.clone(),toPos=new Q(baseM.group.position.x,seatY,baseM.group.position.z);C.push({group:coverM.group,from:fromPos,to:toPos,rotFrom:new ev(0,0,0),rotTo:new ev(Math.PI,0,0),startT:.62,endT:.96})}else if(T===\`paper-bag\`)r.group.rotation.z=Math.PI,N=[n.group,r.group];`
+);
+
+// 11.7 (Qa & Jo): Carry piece/part and shared[] metadata through validation segments and per-part export filtering (Items 4, 9, 13)
+patchExact(
+  'Items 4/9 (Qa): propagate piece/part and shared[] tags into validator segments',
+  `let t=[],n=0,r=(e,r,i,a,o,s)=>{if(e.kind===\`line\`){let c=Ja(e.p1,e.p2);if(!Number.isFinite(c)||c<.05)return;t.push({id:n++,pathIndex:i,type:r,layer:a,feature:o,part:s,p1:e.p1,p2:e.p2,isArc:!1,minX:Math.min(e.p1.x,e.p2.x),maxX:Math.max(e.p1.x,e.p2.x),minY:Math.min(e.p1.y,e.p2.y),maxY:Math.max(e.p1.y,e.p2.y),len:c});return}if(globalThis.__MSCAD_FIXES__){let res=globalThis.__MSCAD_FIXES__.tessellateArcSegments(e,n,i,r,a,o,s);n=res.nextId;for(let sg of res.segments)t.push(sg);return}`,
+  `let t=[],n=0,r=(e,r,i,a,o,s,sh)=>{if(e.kind===\`line\`){let c=Ja(e.p1,e.p2);if(!Number.isFinite(c)||c<.05)return;let seg={id:n++,pathIndex:i,type:r,layer:a,feature:o,part:s,piece:s,p1:e.p1,p2:e.p2,isArc:!1,minX:Math.min(e.p1.x,e.p2.x),maxX:Math.max(e.p1.x,e.p2.x),minY:Math.min(e.p1.y,e.p2.y),maxY:Math.max(e.p1.y,e.p2.y),len:c};if(Array.isArray(sh)&&sh.length)seg.shared=sh.slice();t.push(seg);return}if(globalThis.__MSCAD_FIXES__){let res=globalThis.__MSCAD_FIXES__.tessellateArcSegments(e,n,i,r,a,o,s);n=res.nextId;for(let sg of res.segments){sg.piece=s;if(Array.isArray(sh)&&sh.length)sg.shared=sh.slice();t.push(sg)}return}`
+);
+
+patchExact(
+  'Items 4/9 (Qa loop): pass piece||part and shared[] when flattening paths to segments',
+  `for(let e of n.segments)r(e,i,t,n.layer,n.feature,n.part)`,
+  `for(let e of n.segments)r(e,i,t,n.layer,n.feature,n.piece||n.part,e.shared||n.shared)`
+);
+
+patchExact(
+  'Items 4/9/13 (Jo): include shared-knife paths when filtering a sheet by piece/part for export',
+  `function Jo(e,t){let n=new Set(t),r=e.paths.filter(e=>{var t;return n.has((t=e.part)==null?\`box\`:t)}),i={...e,paths:r};return i.bounds=wr(r),i}`,
+  `function Jo(e,t){let n=new Set(t),r=e.paths.filter(e=>{var t;if(Array.isArray(e.shared)&&e.shared.some(p=>n.has(p)))return!0;return n.has((t=e.piece||e.part)==null?\`box\`:t)}),i={...e,paths:r};return i.bounds=wr(r),i}`
+);
+
+// 11.8 (oo): Report T-junction cut branches with both pieces named (Item 10)
+patchExact(
+  'Item 10 (oo): check for T-junction cut branches and name both pieces in every finding',
+  `o[\`crease-association\`]=F+I;let Ue=L>0?\`fail\`:\`pass\`,We=se>0||ce>0?\`fail\`:\`pass\`,`,
+  `o[\`crease-association\`]=F+I;let msBr=globalThis.__MSCAD_FIXES__&&typeof globalThis.__MSCAD_FIXES__.checkCutOutlineBranches===\`function\`?globalThis.__MSCAD_FIXES__.checkCutOutlineBranches(i):[];for(let bf of msBr)s.push(bf);let Ue=L>0?\`fail\`:\`pass\`,We=se>0||ce>0||msBr.length>0?\`fail\`:\`pass\`,`
+);
+
+// 11.9 (window.__MSCAD_ENGINE__): Expose exportDxf and tray25050835 for automated gate verification
+patchExact(
+  'Item 13/24 (window.__MSCAD_ENGINE__): expose exportDxf and tray25050835 module on engine global',
+  `fixes:globalThis.__MSCAD_FIXES__,evd:globalThis.__MSCAD_EVD__});`,
+  `exportDxf:pm,tray25050835:globalThis.__MSCAD_25050835__,fixes:globalThis.__MSCAD_FIXES__,evd:globalThis.__MSCAD_EVD__});`
+);
+
+// ============================================================================
+// SECTION 12: User Geometry, Template & Engine Verification Optimization
+// ============================================================================
+
+// 12.1: 4C / 6C wall corners clearance matching photos (45° diamond V-notch on glued 4C corners)
+patchExact(
+  'Section 12.1 (emitFourCornerTray): 45° diamond V-notch corner relief on 4C glued side walls matching 6C photos',
+  `let g=u&&Wa,_=g?tt:0,v=i+_,y=Math.min(v,r*.5),b=(e,t)=>{let n=e+t*i,o=a?da:0,s=o,c=r-o,l=e+t*o;if(a?(Io.push({type:\`cut\`,segments:_r(\`cut\`,[h(e,r),h(l,c),h(n,c)])}),Io.push({type:\`cut\`,segments:_r(\`cut\`,[h(e,0),h(l,s),h(n,s)])})):(Io.push({type:\`cut\`,segments:[X(\`cut\`,h(e,r),h(n,r-Sa))]}),Io.push({type:\`cut\`,segments:[X(\`cut\`,h(e,0),h(n,Sa))]})),g){let e=a?s:Sa,i=a?c:r-Sa,o=Math.min(5,_*.35,(i-e)*.12),l=n+t*_;Io.push({type:\`crease\`,segments:[X(\`crease\`,h(n,e),h(n,i))]}),Io.push({type:\`cut\`,segments:_r(\`cut\`,[h(n,e),h(l,e+o),h(l,i-o),h(n,i)])})}else{let e=a?s:Sa,t=a?c:r-Sa;Io.push({type:\`cut\`,segments:[X(\`cut\`,h(n,e),h(n,t))]})}Io.push({type:\`crease\`,segments:[X(\`crease\`,h(l,c),h(e+t*y,r-y))]}),Io.push({type:\`crease\`,segments:[X(\`crease\`,h(l,s),h(e+t*y,y))]})};`,
+  `let g=u&&Wa,_=g?tt:0,v=i+_,y=Math.min(v,r*.5),b=(e,t)=>{let n=e+t*i,o=a?da:0,s=o,c=r-o,l=e+t*o,j=Math.min(_a,i*.35),ie=j*.5;if(a?(Io.push({type:\`cut\`,segments:_r(\`cut\`,[h(e,r),h(l,c),h(n,c)])}),Io.push({type:\`cut\`,segments:_r(\`cut\`,[h(e,0),h(l,s),h(n,s)])})):(Io.push({type:\`cut\`,segments:_r(\`cut\`,[h(e,r),h(e+t*ie,r-ie),h(e+t*j,r),h(n,r)])}),Io.push({type:\`cut\`,segments:_r(\`cut\`,[h(e,0),h(e+t*ie,ie),h(e+t*j,0),h(n,0)])})),g){let e=a?s:0,i=a?c:r,o=Math.min(5,_*.35,(i-e)*.12),l=n+t*_;Io.push({type:\`crease\`,segments:[X(\`crease\`,h(n,e),h(n,i))]}),Io.push({type:\`cut\`,segments:_r(\`cut\`,[h(n,e),h(l,e+o),h(l,i-o),h(n,i)])})}else{let e=a?s:0,t=a?c:r;Io.push({type:\`cut\`,segments:[X(\`cut\`,h(n,e),h(n,t))]})}Io.push({type:\`crease\`,segments:[X(\`crease\`,a?h(l,c):h(e+t*ie,r-ie),h(e+t*y,r-y))]}),Io.push({type:\`crease\`,segments:[X(\`crease\`,a?h(l,s):h(e+t*ie,ie),h(e+t*y,y))]})};`
+);
+
+// 12.2: Gusset Bag (bag-evf93020) = exact half of Paper Bag (Pr), fix height area (PW1+H+PW) & glue flap + marks + bottom 45° creases
+patchExact(
+  'Section 12.2a (fn): align bag-evf93020 defaults with Paper Bag (auto PW1/bagGL and glue marks)',
+  `{id:\`bag-evf93020\`,label:\`Gusset Paper Bag\`,shortLabel:\`Gusset Bag\`,standardCode:\`EVF93020\`,category:\`foodservice-bags\`,supportsCorrugated:!1,filePrefix:\`BagEVF93020\`,description:\`Gusset paper bag flat blank: glue flap, front panel A, gusset B (two halves), top hem PW, bottom fold flap PW1 with 45 deg gusset diagonals. Flat only; handle holes left out.\`,defaultParams:{boxType:\`bag-evf93020\`,A:250,B:100,H:300,d:.5,isCorrugated:!1,PW:40,bagPW1Auto:!1,PW1:60,bagGLAuto:!1,bagGL:20,showThumbNotch:!1,showGlueMarks:!1}}`,
+  `{id:\`bag-evf93020\`,label:\`Gusset Paper Bag\`,shortLabel:\`Gusset Bag\`,standardCode:\`EVF93020\`,category:\`foodservice-bags\`,supportsCorrugated:!1,filePrefix:\`BagEVF93020\`,description:\`Half paper bag flat blank (EVF93020): glue flap with glue marks, front panel A, gusset B (two halves), top hem PW, body height H, and bottom fold flap PW1 with full 45° corner & gusset diagonals.\`,defaultParams:{boxType:\`bag-evf93020\`,A:250,B:100,H:300,d:.5,isCorrugated:!1,PW:40,bagPW1Auto:!0,PW1:60,bagGLAuto:!0,bagGL:30,showThumbNotch:!1,showGlueMarks:!0}}`
+);
+
+patchExact(
+  'Section 12.2b ($r): make Gusset Bag exact half of Paper Bag with height PW1+H+PW, glue flap marks, and complete 45° bottom creases',
+  `function $r(e,t){let{paths:n,finalizeResult:r}=e,i=Math.max(40,t.A),a=Math.max(20,t.B),o=Math.max(40,t.H),s=Math.max(10,t.PW),c=Math.max(a/2,t.PW1),l=Math.max(6,t.bagGL);if(l+i<c)throw Error(\`This bag's gusset is wider than the panel it folds from: the gusset half-width is \`+c.toFixed(1)+\` mm and the front panel plus the glue flap is \`+(l+i).toFixed(1)+\` mm, so the gusset's own crease would run off the edge of the blank and be cut by the edge knife. Measured: it draws cleanly while the gusset half-width is no more than the front plus the glue, and crosses the edge below that. That is a limit of our own outline - widen the front or narrow the gusset, and tell us the size you need if neither is possible.\`);let u=a/2,d=l+i+a,f=s+o+u+c,p=e=>n.push({type:\`cut\`,segments:_r(\`cut\`,e)}),m=(e,t,r,i)=>n.push({type:\`crease\`,segments:[X(\`crease\`,Y(e,t),Y(r,i))]});return p([Y(0,0),Y(d,0),Y(d,f),Y(0,f),Y(0,0)]),m(l,0,l,f),m(l+i,0,l+i,f),m(l+i+u,0,l+i+u,f),m(0,c,d,c),m(0,c+u,d,c+u),m(0,f-s,d,f-s),m(0,c+l,l+c,0),m(l+i-c,0,l+i+u,c+u),m(l+i+u,c+u,d,c),r([{index:0,label:\`Paper Bag with Gusset Sides (\${d.toFixed(0)}\\u00d7\${f.toFixed(0)})\`,role:\`open\`,x0:0,x1:d,width:d}],[{p1:Y(l,f*.55),p2:Y(l+i,f*.55),offset:0,orientation:\`horizontal\`,textOrientation:\`horizontal\`,label:\`(A) \${i.toFixed(1)} mm\`},{p1:Y(l+i,f*.55),p2:Y(l+i+a,f*.55),offset:0,orientation:\`horizontal\`,textOrientation:\`horizontal\`,label:\`(B) \${a.toFixed(1)} mm\`},{p1:Y(l+i*.5,c+u),p2:Y(l+i*.5,f-s),offset:0,orientation:\`vertical\`,textOrientation:\`vertical\`,label:\`(H) \${o.toFixed(1)} mm\`}])}`,
+  `function $r(e,t){let{PW:pW,PW1:pW1,bagGL:bGL,paths:n,emitSmartSideGlueMarksInPoly:y,finalizeResult:r}=e,i=Math.max(40,t.A),a=Math.max(20,t.B),o=Math.max(40,t.H),s=Math.max(8,pW!=null?pW:t.PW),c=Math.max(a/2,pW1!=null?pW1:t.PW1),l=Math.max(6,bGL!=null?bGL:t.bagGL);if(l+i<c)throw Error(\`This bag's gusset is wider than the panel it folds from: the gusset half-width is \`+c.toFixed(1)+\` mm and the front panel plus the glue flap is \`+(l+i).toFixed(1)+\` mm, so the gusset's own crease would run off the edge of the blank and be cut by the edge knife. Measured: it draws cleanly while the gusset half-width is no more than the front plus the glue, and crosses the edge below that. That is a limit of our own outline - widen the front or narrow the gusset, and tell us the size you need if neither is possible.\`);let u=a/2,d=l+i+a,f=c+o+s,m=(e,t,r,i)=>n.push({type:\`crease\`,segments:[X(\`crease\`,Y(e,t),Y(r,i))]});n.push({type:\`cut\`,isGlueFlap:!0,segments:_r(\`cut\`,[Y(l,f),Y(0,f),Y(0,0),Y(l,0)])}),n.push({type:\`cut\`,segments:_r(\`cut\`,[Y(l,0),Y(d,0),Y(d,f),Y(l,f)])}),y([Y(l,c),Y(l,c+o),Y(0,c+o),Y(0,c)],Y(l,c),Y(l,c+o),t.showGlueMarks,Dt.GLUE_FLAP_MAX_MARKS_BAG+2),n.push({type:\`crease\`,isGlueHinge:!0,segments:[X(\`crease\`,Y(l,0),Y(l,f))]}),m(l+i,0,l+i,f),m(l+i+u,0,l+i+u,f),m(0,c,d,c),u<o&&m(0,c+u,d,c+u),m(0,c+o,d,c+o);let j=Math.min(l,o),M=Math.min(l,c),N=Math.min(c,i),P=Math.min(u,c);return m(l,c,l-j,c+j),m(l,c,l-M,c-M),m(l,c,l+N,c-N),m(l+i+u,c+u,l+i-N,c-N),m(l+i+u,c+u,d,c),m(l+i,c,l+i+u,c-P),m(d,c,l+i+u,c-P),r([{index:0,label:\`GL\`,role:\`glue\`,x0:0,x1:l,width:l},{index:1,label:\`A (\${i.toFixed(0)})\`,role:\`open\`,x0:l,x1:l+i,width:i},{index:2,label:\`B (\${a.toFixed(0)})\`,role:\`gusset\`,x0:l+i,x1:d,width:a}],[{p1:Y(0,c+o+s*.5),p2:Y(l,c+o+s*.5),offset:0,orientation:\`horizontal\`,textOrientation:\`horizontal\`,label:\`(GL) \${l.toFixed(1)} mm\`},{p1:Y(l,c+o*.5),p2:Y(l+i,c+o*.5),offset:0,orientation:\`horizontal\`,textOrientation:\`horizontal\`,label:\`(A) \${i.toFixed(1)} mm\`},{p1:Y(l+i,c+o*.5),p2:Y(l+i+a,c+o*.5),offset:0,orientation:\`horizontal\`,textOrientation:\`horizontal\`,label:\`(B) \${a.toFixed(1)} mm\`},{p1:Y(l+i*.65,c),p2:Y(l+i*.65,c+o),offset:0,orientation:\`vertical\`,textOrientation:\`vertical\`,label:\`(H) \${o.toFixed(1)} mm\`},{p1:Y(d-u*.5,c+o),p2:Y(d-u*.5,f),offset:0,orientation:\`vertical\`,textOrientation:\`vertical\`,label:\`(PW) \${s.toFixed(1)} mm\`},{p1:Y(d-u*.5,0),p2:Y(d-u*.5,c),offset:0,orientation:\`vertical\`,textOrientation:\`vertical\`,label:\`(PW1) \${c.toFixed(1)} mm\`}])}`
+);
+
+// 12.3: Cross Partitions (grid-insert) — 3 mm (paperboard) / 5 mm (corrugated) slots, all 90° angles, divider role & Param Map tooltip, 90° 3D assembly
+patchExact(
+  'Section 12.3a (fn): update grid-insert description & remove fixed gridBoardT=0.5 override',
+  `description:\`Cell-grid insert of interlocking strips (no glue, no folds). Strips along B and along A, slot depth H/2, slot width = board + 0.2 mm.\`,noCrease:cn(\`grid-insert\`),defaultParams:{boxType:\`grid-insert\`,A:200,B:150,H:40,d:.5,isCorrugated:!1,GLC:.5,LSC:.5,TEC:.5,DFC:.75,gridCellsA:3,gridCellsB:2,gridH:40,gridBoardT:.5,gridPartGap:10,`,
+  `description:\`Cell-grid divider insert of 90° interlocking strips (no glue, no folds). Strips along B and along A, slot depth H/2, slot width 3 mm (paperboard) or 5 mm (corrugated).\`,noCrease:cn(\`grid-insert\`),defaultParams:{boxType:\`grid-insert\`,A:200,B:150,H:40,d:.5,isCorrugated:!1,GLC:.5,LSC:.5,TEC:.5,DFC:.75,gridCellsA:3,gridCellsB:2,gridH:40,gridPartGap:10,`
+);
+
+patchExact(
+  'Section 12.3b (Pi): 3 mm (paper) / 5 mm (corrugated) slots, straight 90° ends (no end step), interior divider strips, and divider panel role',
+  `g=Math.max(.3,(i=(a=t.gridBoardT)==null?t.d:a)==null?l:i),_=Math.max(1,Math.min(12,Math.round((o=t.gridCellsA)==null?3:o))),v=Math.max(1,Math.min(12,Math.round((s=t.gridCellsB)==null?2:s))),y=Math.max(6,(c=t.gridPartGap)==null?10:c),b=p/_,x=m/v,S=Number((g+.2).toFixed(2)),C=Number((h/2).toFixed(2)),w=_+1,T=v+1,E=(e,t,n)=>{let r=[];for(let n=0;n<e;n++)r.push(n*t);return r.filter(e=>e<=n+1e-6)},D=E(T,x,m),O=E(w,b,p),k=(e,t)=>e<=S/2+3?\`notch-start\`:t-e<=S/2+3?\`notch-end\`:\`slot\`,A=(e,t)=>{let n=[],r=!1,i=!1;for(let a of e){let e=k(a,t);e===\`notch-start\`?r=!0:e===\`notch-end\`?i=!0:n.push(a)}return{slots:n,notchStart:r,notchEnd:i}},j=A(D,m),M=A(O,p),N=D.filter(e=>k(e,m)===\`slot\`&&(e-S/2<3||m-e-S/2<3));N.length&&d.push({code:\`GRID_SLOT_TOO_CLOSE_TO_END\`,messageEn:\`\${N.length} slot(s) sat within 3 mm of a strip end and were not cut.\`});let P=(e,t)=>{let n=[...e.slots];return e.notchStart&&n.push(0),e.notchEnd&&n.push(t),n.length?n:[S/2+3]},F=(e,t,n,r,i)=>{let a=i?t:t+h,o=a+(i?C:-C),s=[],c=Math.min(...P(r,n)),l=Math.max(...P(r,n));if(i){s.push(Y(e,t+h)),s.push(Y(e+n,t+h)),r.notchEnd?s.push(Y(e+n,o),Y(e+l-S/2,o),Y(e+l-S/2,a)):s.push(Y(e+n,a));for(let t of[...r.slots].sort((e,t)=>t-e)){let n=e+t+S/2,r=e+t-S/2;s.push(Y(n,a),Y(n,o),Y(r,o),Y(r,a))}r.notchStart?s.push(Y(e+c+S/2,a),Y(e+c+S/2,o),Y(e,o)):s.push(Y(e,a))}else{s.push(Y(e,t)),s.push(Y(e+n,t)),r.notchEnd?s.push(Y(e+n,o),Y(e+l-S/2,o),Y(e+l-S/2,a)):s.push(Y(e+n,a));for(let t of[...r.slots].sort((e,t)=>t-e)){let n=e+t+S/2,r=e+t-S/2;s.push(Y(n,a),Y(n,o),Y(r,o),Y(r,a))}r.notchStart?s.push(Y(e+c+S/2,a),Y(e+c+S/2,o),Y(e,o)):s.push(Y(e,a))}return s.push(i?Y(e,t+h):Y(e,t)),{type:\`cut\`,segments:_r(\`cut\`,s)}},I=0;for(let e=0;e<w;e++)u.push(F(0,I,m,j,!0)),I+=h+y;let L=m,R=w*h+(w-1)*y,z=L+y,B=0;for(let e=0;e<T;e++)u.push(F(z,B,p,M,!1)),B+=h+y;let V=T*h+(T-1)*y;return f([{index:0,label:\`Strips along B (\${w})\`,role:\`dust\`,x0:0,x1:L,width:L},{index:1,label:\`Strips along A (\${T})\`,role:\`dust\`,x0:z,x1:z+p,width:p}]`,
+  `g=Math.max(.3,Number.isFinite(t.d)?t.d:(i=t.gridBoardT)!=null?i:l),_=Math.max(1,Math.min(12,Math.round((o=t.gridCellsA)==null?3:o))),v=Math.max(1,Math.min(12,Math.round((s=t.gridCellsB)==null?2:s))),y=Math.max(6,(c=t.gridPartGap)==null?10:c),b=p/_,x=m/v,S=g>=1.5||t.isCorrugated?Math.max(5,Number((g+1).toFixed(2))):3,C=Number((h/2).toFixed(2)),w=Math.max(1,_-1),T=Math.max(1,v-1),E=(e,t,n)=>{let r=[];for(let k=1;k<e;k++){let pos=k*t;pos-S/2>=3&&n-(pos+S/2)>=3&&r.push(pos)}return r},j={slots:E(v,x,m)},M={slots:E(_,b,p)},F=(e,t,n,r,i)=>{let a=i?t:t+h,o=a+(i?C:-C),s=[];if(i){s.push(Y(e,t+h)),s.push(Y(e+n,t+h)),s.push(Y(e+n,a));for(let t of[...r.slots].sort((e,t)=>t-e)){let n=e+t+S/2,r=e+t-S/2;s.push(Y(n,a),Y(n,o),Y(r,o),Y(r,a))}s.push(Y(e,a)),s.push(Y(e,t+h))}else{s.push(Y(e,t)),s.push(Y(e+n,t)),s.push(Y(e+n,a));for(let t of[...r.slots].sort((e,t)=>t-e)){let n=e+t+S/2,r=e+t-S/2;s.push(Y(n,a),Y(n,o),Y(r,o),Y(r,a))}s.push(Y(e,a)),s.push(Y(e,t))}return{type:\`cut\`,segments:_r(\`cut\`,s)}},I=0;for(let e=0;e<w;e++)u.push(F(0,I,m,j,!0)),I+=h+y;let L=m,R=w*h+(w-1)*y,z=L+y,B=0;for(let e=0;e<T;e++)u.push(F(z,B,p,M,!1)),B+=h+y;let V=T*h+(T-1)*y;return f([{index:0,label:\`Divider Strips along B (\${w})\`,role:\`divider\`,x0:0,x1:L,width:L},{index:1,label:\`Divider Strips along A (\${T})\`,role:\`divider\`,x0:z,x1:z+p,width:p}]`
+);
+
+patchExact(
+  'Section 12.3c (E5): keep grid-insert upright on table (j flag) and assemble strips interlocking at 90 degrees in 3D',
+  `j=T===\`25050835\`||T===\`raised-back-tray\`||T===\`tray-4-glued\``,
+  `j=T===\`25050835\`||T===\`grid-insert\`||T===\`raised-back-tray\`||T===\`tray-4-glued\``
+);
+
+patchExact(
+  'Section 12.3d (E5): 90-degree interlocking strip placement for grid-insert in 3D fold animation',
+  `else if(T===\`paper-bag\`)r.group.rotation.z=Math.PI,N=[n.group,r.group];`,
+  `else if(T===\`grid-insert\`){let lenA=Math.max(20,e.A)*d,lenB=Math.max(20,e.B)*d,stripH=Math.max(15,e.H!=null?e.H:(e.gridH!=null?e.gridH:40))*d,bStrips=M.filter(x=>x.minX<e.B+1).sort((a,b)=>a.minY-b.minY),aStrips=M.filter(x=>x.minX>=e.B+1).sort((a,b)=>a.minY-b.minY),nB=bStrips.length,nA=aStrips.length;for(let k=0;k<nB;k++){let st=bStrips[k],tx=((k+1)/(nB+1)-.5)*lenA;C.push({group:st.group,from:st.group.position.clone(),to:new Q(tx,stripH*.5,0),rotFrom:new ev(0,0,0),rotTo:new ev(Math.PI*.5,0,Math.PI*.5),startT:.15,endT:.92})}for(let k=0;k<nA;k++){let st=aStrips[k],tz=((k+1)/(nA+1)-.5)*lenB;C.push({group:st.group,from:st.group.position.clone(),to:new Q(0,stripH*.5,tz),rotFrom:new ev(0,0,0),rotTo:new ev(Math.PI*.5,0,0),startT:.15,endT:.92})}}else if(T===\`paper-bag\`)r.group.rotation.z=Math.PI,N=[n.group,r.group];`
+);
+
+patchExact(
+  'Section 12.3e (E5): keep crease-less grid-insert strips in 3D component list so they render and interlock',
+  `let l=s.map((e,t)=>({faces:e,area:c[t]})).filter(e=>e.faces.some(e=>n[e].length>0)||s.length===1);`,
+  `let l=s.map((e,t)=>({faces:e,area:c[t]})).filter(e=>e.faces.some(e=>n[e].length>0)||s.length===1||T===\`grid-insert\`);`
+);
+
+patchExact(
+  'Section 12.3f (Param Map): identify grid-insert as Cross-Partition Divider (never dust flap) and include bag-evf93020 with paper-bag',
+  `if(l===\`paper-bag\`){`,
+  `if(l===\`grid-insert\`){let pn=(i=r.panels.find(p=>e>=p.x0-2&&e<=p.x1+2))==null?r.panels[0]:i,slotW=n.d>=1.5||n.isCorrugated?Math.max(5,Number((n.d+1).toFixed(2))):3,s=pn?{minX:pn.x0,maxX:pn.x1,minY:a.minY,maxY:a.maxY,width:pn.width,height:a.height}:a;return{componentId:\`divider-strip\`,title:\`Cross-Partition Divider (\${pn?pn.label:\`Strips\`})\`,subtitle:\`A = \${n.A} mm, B = \${n.B} mm, H = \${n.H} mm, Slot = \${slotW} mm (90°), Board d = \${n.d} mm\`,primaryParamIds:[\`A\`,\`B\`,\`H\`,\`d\`],parameters:c([\`A\`,\`B\`,\`H\`,\`d\`]),highlightBounds:s,highlightPathIndices:Bg(r,s,e,t),anchorPoint:{x:e,y:t}}}if(l===\`paper-bag\`||l===\`bag-evf93020\`){`
+);
+
+// 12.4: Seal-End Carton (seal-end) — 90-degree square corners on outer major flap (d === 0)
+patchExact(
+  'Section 12.4 (Xn): make seal-end outer major flap corners exact 90-degree square angles',
+  `if(d===0){let t=e+n*c,a=t+n*i;vn.push({type:\`crease\`,segments:[X(\`crease\`,Y(f,t),Y(p,t))]}),vn.push({type:\`cut\`,segments:_r(\`cut\`,[Y(f,e),Y(f,a-n*l),Y(f+l,a),Y(p-l,a),Y(p,a-n*l),Y(p,e)])}),`,
+  `if(d===0){let t=e+n*c,a=t+n*i;vn.push({type:\`crease\`,segments:[X(\`crease\`,Y(f,t),Y(p,t))]}),vn.push({type:\`cut\`,segments:_r(\`cut\`,[Y(f,e),Y(f,a),Y(p,a),Y(p,e)])}),`
+);
+
+// 12.5: Remove Octagonal Tray (octagon-tray) from catalog and box registry
+patchExact(
+  'Section 12.5a (fn): remove octagon-tray from template catalog',
+  `,{id:\`octagon-tray\`,label:\`Octagonal Tray\`,shortLabel:\`Octagon\`,standardCode:\`\`,category:\`trays-mailers\`,supportsCorrugated:!0,filePrefix:\`OctagonTray\`,description:\`His 0459 octagonal tray: two mirrored parts, each a base A x B with creases on three sides and a cut on the fourth, two walls of depth H ending 2.83 short with an 11.69 relief, a 45 degree corner cut of length H closed by an 8.02 short cut, and a lock tab at each corner - cut on three sides, hinged on the fourth. All 26 of his piece-1 segments are reproduced at his own numbers. The 25 mm gap between the two mirrored parts is our number, not his: his file carries one part at one size.\`,defaultParams:{creaseEndRelief:0,boxType:\`octagon-tray\`,A:191.81,B:494.33,H:188.97,d:.5,isCorrugated:!1,GLC:.5,LSC:.5,TEC:.5,DFC:.75,showThumbNotch:!1,showGlueMarks:!1}}`,
+  ``
+);
+
+patchExact(
+  'Section 12.5b (ma): unregister octagon-tray handler from box registry',
+  `var ma=new Xe;jr(ma),Fr(ma),oi(ma),li(ma),Ti(ma),Ai(ma),Ni(ma),Fi(ma),$i(ma),aa(ma),pa(ma);`,
+  `var ma=new Xe;jr(ma),Fr(ma),oi(ma),li(ma),Ti(ma),Ai(ma),Ni(ma),Fi(ma),$i(ma),aa(ma);`
+);
+
+// 12.6: Optimize cut junctions, corner clearances (top-f2001-curved, tray-6-double-lid), and verifier conflict reporting
+patchExact(
+  'Section 12.6a (finalizeResult): split T-junction cut segments at shared endpoints for all registry templates',
+  `finalizeResult:(e,t=[])=>{let n=1/0,r=1/0,i=-1/0,a=-1/0,o=wr(Io);`,
+  `finalizeResult:(e,t=[])=>{globalThis.__MSCAD_FIXES__&&typeof globalThis.__MSCAD_FIXES__.splitParametricCutJunctions===\`function\`&&globalThis.__MSCAD_FIXES__.splitParametricCutJunctions(Io);let n=1/0,r=1/0,i=-1/0,a=-1/0,o=wr(Io);`
+);
+
+patchExact(
+  'Section 12.6b (tube carton return): split T-junction cut segments at shared endpoints for tube-carton templates',
+  `let mr=ur-cr,gr=dr-lr;yn.unshift({p1:Y(cr,dr),p2:Y(ur,dr),offset:24,orientation:\`horizontal\`,textOrientation:\`horizontal\`,label:rr(mr),isOverall:!0}`,
+  `globalThis.__MSCAD_FIXES__&&typeof globalThis.__MSCAD_FIXES__.splitParametricCutJunctions===\`function\`&&globalThis.__MSCAD_FIXES__.splitParametricCutJunctions(vn);let mr=ur-cr,gr=dr-lr;yn.unshift({p1:Y(cr,dr),p2:Y(ur,dr),offset:24,orientation:\`horizontal\`,textOrientation:\`horizontal\`,label:rr(mr),isOverall:!0}`
+);
+
+patchExact(
+  'Section 12.6c (oo): count cut-outline branch findings in no-overlaps metric and summary',
+  `summary:We===\`pass\`?\`No cut-cut crossings or collinear differing-style overlaps across \${i.length+a.length} segments.\`:\`Detected \${ce} cut-cut crossing(s) and \${se} collinear differing-style overlap(s).\`,metric:ce+se===0?\`0 conflicts\`:\`\${ce+se} conflict(s)\`,issues:oe}`,
+  `summary:We===\`pass\`?\`No cut-cut crossings, collinear differing-style overlaps, or cut branches across \${i.length+a.length} segments.\`:\`Detected \${ce} cut-cut crossing(s), \${se} collinear differing-style overlap(s)\${msBr.length>0?\`, and \${msBr.length} cut-outline branch(es)\`:\`\`}.\`,metric:ce+se+msBr.length===0?\`0 conflicts\`:\`\${ce+se+msBr.length} conflict(s)\`,issues:oe}`
+);
+
+patchExact(
+  'Section 12.6d (Qr top-f2001-curved): widen razor-sharp ~5.1° corner V-pinches with clean 45° corner relief',
+  `let l=c*Zr,u=l,d=c*Xr,f=e=>i.push({type:\`cut\`,segments:_r(\`cut\`,e)}),p=(e,t,n,r)=>i.push({type:\`crease\`,segments:[X(\`crease\`,Y(e,t),Y(n,r))]}),m=(e,t)=>Y(e,t);return f([m(0,s),m(0,s+2*c),m(u,s+2*c+l),m(o-u,s+2*c+l),m(o,s+2*c),m(o,s),m(o+d,s+c),m(o+c,s+c),m(o+c,s),m(o+2*c,s),m(o+2*c+l,s-u),m(o+2*c+l,u),m(o+2*c,0),m(o+c,0),m(o+c,-c),m(o+d,-c),m(o,0),m(o,-2*c),m(o-u,-2*c-l),m(u,-2*c-l),m(0,-2*c),m(0,0),m(-d,-c),m(-c,-c),m(-c,0),m(-2*c,0),m(-2*c-l,u),m(-2*c-l,s-u),m(-2*c,s),m(-c,s),m(-c,s+c),m(-d,s+c),m(0,s)]),`,
+  `let l=c*Zr,u=l,rl=Math.max(1.5,Math.min(3,c*.06)),d=Math.min(c*.55,Math.max(c*.18,rl+3.5)),f=e=>i.push({type:\`cut\`,segments:_r(\`cut\`,e)}),p=(e,t,n,r)=>i.push({type:\`crease\`,segments:[X(\`crease\`,Y(e,t),Y(n,r))]}),m=(e,t)=>Y(e,t);return f([m(0,s),m(0,s+2*c),m(u,s+2*c+l),m(o-u,s+2*c+l),m(o,s+2*c),m(o,s),m(o+rl,s+rl),m(o+d,s+c),m(o+c,s+c),m(o+c,s),m(o+2*c,s),m(o+2*c+l,s-u),m(o+2*c+l,u),m(o+2*c,0),m(o+c,0),m(o+c,-c),m(o+d,-c),m(o+rl,-rl),m(o,0),m(o,-2*c),m(o-u,-2*c-l),m(u,-2*c-l),m(0,-2*c),m(0,0),m(-rl,-rl),m(-d,-c),m(-c,-c),m(-c,0),m(-2*c,0),m(-2*c-l,u),m(-2*c-l,s-u),m(-2*c,s),m(-c,s),m(-c,s+c),m(-d,s+c),m(-rl,s+rl),m(0,s)]),`
+);
+
+patchExact(
+  'Section 12.6e (Vr tray-6-double-lid carton dust flaps): eliminate tight ~1 mm parallel clearance under lid wing and above base side wall',
+  `n<1.499999){let e=Math.min(o,T),t=Math.min(W*.25,Math.max(2.5,e*.1)),n=Math.min(2.5,Math.max(1,o-W));R.push({type:\`crease\`,segments:[X(\`crease\`,Y(0,K),Y(0,K+W))]}),R.push({type:\`cut\`,segments:_r(\`cut\`,[Y(0,K),Y(-n,K+n),Y(-e,K+t),Y(-e,K+W),Y(0,K+W),Y(se,ue)])}),R.push({type:\`crease\`,segments:[X(\`crease\`,Y(i,K),Y(i,K+W))]}),R.push({type:\`cut\`,segments:_r(\`cut\`,[Y(i,K),Y(i+n,K+n),Y(i+e,K+t),Y(i+e,K+W),Y(i,K+W),Y(ce,ue)])}),R.push({type:\`crease\`,segments:[X(\`crease\`,Y(0,G),Y(0,G-W))]}),R.push({type:\`cut\`,segments:_r(\`cut\`,[Y(0,G),Y(-n,G-n),Y(-e,G-t),Y(-e,G-W),Y(0,G-W)])}),R.push({type:\`crease\`,segments:[X(\`crease\`,Y(i,G),Y(i,G-W))]}),R.push({type:\`cut\`,segments:_r(\`cut\`,[Y(i,G),Y(i+n,G-n),Y(i+e,G-t),Y(i+e,G-W),Y(i,G-W)])})}`,
+  `n<1.499999){let e=Math.min(o,T),t=Math.min(W*.28,Math.max(3.5,e*.14)),n=Math.min(2.5,Math.max(1.5,t*.5)),tc=Math.min(W*.22,Math.max(3,o*.1));R.push({type:\`crease\`,segments:[X(\`crease\`,Y(0,K),Y(0,K+W))]}),R.push({type:\`cut\`,segments:_r(\`cut\`,[Y(0,K),Y(-n,K+n),Y(-e,K+t),Y(-e,K+W-tc),Y(-tc,K+W-tc),Y(0,K+W),Y(se,ue)])}),R.push({type:\`crease\`,segments:[X(\`crease\`,Y(i,K),Y(i,K+W))]}),R.push({type:\`cut\`,segments:_r(\`cut\`,[Y(i,K),Y(i+n,K+n),Y(i+e,K+t),Y(i+e,K+W-tc),Y(i+tc,K+W-tc),Y(i,K+W),Y(ce,ue)])}),R.push({type:\`crease\`,segments:[X(\`crease\`,Y(0,G),Y(0,G-W))]}),R.push({type:\`cut\`,segments:_r(\`cut\`,[Y(0,G),Y(-n,G-n),Y(-e,G-t),Y(-e,G-W),Y(0,G-W)])}),R.push({type:\`crease\`,segments:[X(\`crease\`,Y(i,G),Y(i,G-W))]}),R.push({type:\`cut\`,segments:_r(\`cut\`,[Y(i,G),Y(i+n,G-n),Y(i+e,G-t),Y(i+e,G-W),Y(i,G-W)])})}`
+);
+
+// ============================================================================
+// SECTION 13: Parametric Corner Notch Options & 12 Fixed EngView Box Templates
+// ============================================================================
+
+// 13.1 (gr): Add parametric corner notch, universal window/pour-spout, & extended template defaults
+patchExact(
+  'Section 13.1 (gr): add parametric corner notch, display window, pour spout, and extended template defaults',
+  `gr={boxType:\`crash-lock\`,tuckStyle:\`reverse\`,A:100,B:70,H:150,d:.5,`,
+  `gr={boxType:\`crash-lock\`,tuckStyle:\`reverse\`,A:100,B:70,H:150,d:.5,cornerNotchStyle:\`auto\`,cornerNotchAuto:!0,cornerNotchSize:3,cornerNotchAngle:45,showWindow:!1,windowMargin:18,windowCornerR:10,windowTarget:\`auto\`,showPourSpout:!1,ngonSides:6,ngonDxPT:20.28,ngonEndFlap:0,ngonOtherEndFlap:0,PERF:3,`
+);
+
+// 13.2 (ct): Register universal options & extended parameter metadata
+patchExact(
+  'Section 13.2 (ct): register cornerNotch, window, pour-spout, and ngon params in paramMeta',
+  `families:[\`25050835\`]}].map(e=>[e.code,e]))`,
+  `families:[\`25050835\`]},{kind:\`parameter\`,code:\`cornerNotchSize\`,name:\`Parametric Corner Notch Depth / Radius\`,nameSource:\`ours\`,unit:\`mm\`,group:\`Corner Notches\`,defaultExpr:\`max(2, 3*d+1)\`,defaultValue:3,min:{value:1},max:{value:20},boundSource:\`caliper\`,why:\`Parametric relief notch depth/radius at folding corners for easier folding and zero board-crush.\`,families:[]},{kind:\`parameter\`,code:\`cornerNotchAngle\`,name:\`Parametric Corner Notch Relief Angle\`,nameSource:\`ours\`,unit:\`°\`,group:\`Corner Notches\`,defaultExpr:\`45\`,defaultValue:45,min:{value:20},max:{value:70},boundSource:\`standard\`,why:\`Controls corner relief bevel/V-notch angle (default 45°).\`,families:[]},{kind:\`parameter\`,code:\`windowMargin\`,name:\`Display Window Border Margin\`,nameSource:\`ours\`,unit:\`mm\`,group:\`Display Window\`,defaultExpr:\`18\`,defaultValue:18,min:{value:10},max:{value:80},boundSource:\`standard\`,why:\`Minimum frame border margin between the display window cutout and panel creases.\`,families:[]},{kind:\`parameter\`,code:\`windowCornerR\`,name:\`Display Window Corner Radius\`,nameSource:\`ours\`,unit:\`mm\`,group:\`Display Window\`,defaultExpr:\`10\`,defaultValue:10,min:{value:0},max:{value:40},boundSource:\`standard\`,why:\`Corner fillet radius of the die-cut display window.\`,families:[]},{kind:\`parameter\`,code:\`ngonSides\`,name:\`Polygon Side Count (N-Gon Prism)\`,nameSource:\`engview\`,unit:\`sides\`,group:\`EVF16107\`,defaultExpr:\`6\`,defaultValue:6,min:{value:3},max:{value:10},boundSource:\`standard\`,why:\`Number of body walls for N-gon / hexagonal prism body.\`,families:[\`ngon-body\`]},{kind:\`parameter\`,code:\`ngonDxPT\`,name:\`Hexagon End Pull-Out (DxPT)\`,nameSource:\`engview\`,unit:\`mm\`,group:\`EVF16107\`,defaultExpr:\`20.28\`,defaultValue:20.28,min:{value:0},max:{value:120},boundSource:\`standard\`,why:\`EngView EVF16107 hexagonal end pull-out length (0 = regular polygon).\`,families:[\`ngon-body\`]},{kind:\`parameter\`,code:\`PERF\`,name:\`Perforation Pitch (ECMA X46 Pour Spout)\`,nameSource:\`engview\`,unit:\`mm\`,group:\`X46\`,defaultExpr:\`3\`,defaultValue:3,min:{value:1.5},max:{value:8},boundSource:\`standard\`,why:\`Cut/tie perforation pitch for ECMA A10.10.04.04.46 side pour-out spout.\`,families:[\`seal-end\`,\`tuck-end\`,\`crash-lock\`,\`snap-lock\`,\`basic\`,\`simple-carton\`]}].map(e=>[e.code,e]))`
+);
+
+// 13.3 (dn catalog, bn defaults preservation, ma handler registration): Wire extended templates
+patchExact(
+  'Section 13.3a (dn): append unique parametric extended templates to template catalog',
+  `bagDistAuto:!0,bagDist:100,showThumbNotch:!1,showGlueMarks:!0}}],fn=dn,`,
+  `bagDistAuto:!0,bagDist:100,showThumbNotch:!1,showGlueMarks:!0}},...(globalThis.__MSCAD_EXTENDED__?globalThis.__MSCAD_EXTENDED__.NEW_CATALOG_ENTRIES:[])],fn=dn,`
+);
+
+patchExact(
+  'Section 13.3b (bn): preserve default A/B/H dimensions for all extended templates when switching types',
+  `else if(s.id===\`25050835\`)vn(s.id,l.A,l.B,l.H);else{`,
+  `else if(s.id===\`25050835\`||(globalThis.__MSCAD_EXTENDED__&&globalThis.__MSCAD_EXTENDED__.NEW_BOX_IDS.includes(s.id)))vn(s.id,l.A,l.B,l.H);else{`
+);
+
+patchExact(
+  'Section 13.3c (ma): register all extended box handlers on box registry',
+  `out.resolved.sharedKnifeX=res.sharedKnifeX}return out});`,
+  `out.resolved.sharedKnifeX=res.sharedKnifeX}return out});globalThis.__MSCAD_EXTENDED__&&globalThis.__MSCAD_EXTENDED__.registerAll(ma);`
+);
+
+// 13.4 (Lo): Apply parametric corner notches pre-bounds, and universal display window + X46 pour spout post-part-tagging
+patchExact(
+  'Section 13.4a (Lo): apply parametric corner notch options cleanly across all folding cartons & trays',
+  `if(n=ma.dispatch(e.boxType,t,e),n.bounds=wr(n.paths),`,
+  `if(n=ma.dispatch(e.boxType,t,e),globalThis.__MSCAD_EXTENDED__&&typeof globalThis.__MSCAD_EXTENDED__.applyParametricCornerNotches===\`function\`&&(globalThis.__MSCAD_EXTENDED__.applyParametricCornerNotches(n.paths,e),globalThis.__MSCAD_FIXES__&&globalThis.__MSCAD_FIXES__.splitParametricCutJunctions(n.paths)),n.bounds=wr(n.paths),`
+);
+
+patchExact(
+  'Section 13.4b (Lo): apply universal display window and X46 pour spout after part-tagging so multi-part blanks inherit exact part tags',
+  `for(let t of e)n.paths[t]={...n.paths[t],feature:o}}}}if(t.lockPairs.length>0)`,
+  `for(let t of e)n.paths[t]={...n.paths[t],feature:o}}}}if(globalThis.__MSCAD_EXTENDED__){typeof globalThis.__MSCAD_EXTENDED__.applyUniversalDisplayWindow===\`function\`&&globalThis.__MSCAD_EXTENDED__.applyUniversalDisplayWindow(n,e,b5);typeof globalThis.__MSCAD_EXTENDED__.applyUniversalPourSpout===\`function\`&&globalThis.__MSCAD_EXTENDED__.applyUniversalPourSpout(n,e,b5);n.bounds=wr(n.paths)}if(t.lockPairs.length>0)`
+);
+
+// 13.5 (E5): 3D upright table seating for extended trays & displays
+patchExact(
+  'Section 13.5 (E5): enable upright tray/display table seating for unique extended tray/display templates',
+  `j=T===\`25050835\`||T===\`grid-insert\`||T===\`raised-back-tray\``,
+  `j=T===\`25050835\`||T===\`grid-insert\`||T===\`counter-display-box\`||T===\`pizza-box-0426\`||T===\`raised-back-tray\``
+);
+
+// 13.6 (Flaps UI dock): Universal Display Window, ECMA X46 Pour Spout, Corner Notches, and contextual controls
+patchExact(
+  'Section 13.6 (Flaps UI): add Display Window, X46 Pour Spout, Corner Notches, and contextual controls in Flaps dock',
+  `checked:e.singleKnifeDustSeamAuto!==!1,onChange:e=>n(t=>({...t,singleKnifeDustSeamAuto:e.target.checked})),className:\`rounded border-slate-300 text-sky-600 focus:ring-sky-500\`})]})]})]})]}),(hr||On||Jn)&&(0,Z.jsxs)(\`div\`,{"data-dock-group":\`glue\`,`,
+  `checked:e.singleKnifeDustSeamAuto!==!1,onChange:e=>n(t=>({...t,singleKnifeDustSeamAuto:e.target.checked})),className:\`rounded border-slate-300 text-sky-600 focus:ring-sky-500\`})]})]})]})]}),![\`paper-cup\`,\`grid-insert\`,\`fries-packet\`,\`paper-bag\`,\`bag-evf93020\`,\`pillow-box\`,\`tri-tray-lid\`,\`burger-hook-window\`].includes(e.boxType)&&(0,Z.jsxs)(\`div\`,{"data-dock-group":\`flaps\`,className:\`border border-slate-200 rounded-lg overflow-hidden \${wt(\`flaps\`)?\`\`:\`hidden\`}\`,children:[(0,Z.jsxs)(\`div\`,{className:\`px-2.5 py-1.5 bg-slate-50/80 border-b border-slate-200 flex items-center justify-between\`,children:[(0,Z.jsx)(\`span\`,{className:\`text-xs font-semibold text-slate-800\`,children:\`Display Window\`}),(0,Z.jsx)(\`input\`,{type:\`checkbox\`,checked:!!e.showWindow,onChange:ev=>n(t=>({...t,showWindow:ev.target.checked})),className:\`rounded border-slate-300 text-sky-600 focus:ring-sky-500\`})]}),e.showWindow&&(0,Z.jsxs)(\`div\`,{className:\`px-2.5 py-2 space-y-2\`,children:[(0,Z.jsxs)(\`div\`,{className:\`grid grid-cols-2 gap-2\`,children:[(0,Z.jsxs)(\`label\`,{className:\`block text-[10px] font-medium text-slate-600\`,children:[(0,Z.jsx)(\`span\`,{className:\`block mb-0.5\`,children:\`Border Margin (mm)\`}),(0,Z.jsx)(\`input\`,{type:\`number\`,step:1,min:10,max:80,value:e.windowMargin??18,onChange:ev=>{let v=parseFloat(ev.target.value);Number.isFinite(v)&&n(t=>({...t,windowMargin:Math.max(10,Math.min(80,v))}))},className:\`w-full rounded border border-slate-300 bg-white px-2 py-1 text-xs font-mono text-slate-800\`})]}),(0,Z.jsxs)(\`label\`,{className:\`block text-[10px] font-medium text-slate-600\`,children:[(0,Z.jsx)(\`span\`,{className:\`block mb-0.5\`,children:\`Corner R (mm)\`}),(0,Z.jsx)(\`input\`,{type:\`number\`,step:1,min:0,max:40,value:e.windowCornerR??10,onChange:ev=>{let v=parseFloat(ev.target.value);Number.isFinite(v)&&n(t=>({...t,windowCornerR:Math.max(0,Math.min(40,v))}))},className:\`w-full rounded border border-slate-300 bg-white px-2 py-1 text-xs font-mono text-slate-800\`})]})]}),(0,Z.jsxs)(\`label\`,{className:\`block text-[10px] font-medium text-slate-600\`,children:[(0,Z.jsx)(\`span\`,{className:\`block mb-0.5\`,children:\`Target Panel\`}),(0,Z.jsxs)(\`select\`,{value:e.windowTarget||\`auto\`,onChange:ev=>n(t=>({...t,windowTarget:ev.target.value})),className:\`w-full rounded border border-slate-300 bg-white px-2 py-1 text-xs text-slate-800\`,children:[(0,Z.jsx)(\`option\`,{value:\`auto\`,children:\`Auto (Lid / Front)\`}),(0,Z.jsx)(\`option\`,{value:\`front\`,children:\`Primary Face / Lid\`}),(0,Z.jsx)(\`option\`,{value:\`back\`,children:\`Secondary Face / Base\`})]})]})]})]}),[\`seal-end\`,\`tuck-end\`,\`crash-lock\`,\`snap-lock\`,\`basic\`,\`simple-carton\`].includes(e.boxType)&&(0,Z.jsxs)(\`div\`,{"data-dock-group":\`flaps\`,className:\`border border-slate-200 rounded-lg overflow-hidden \${wt(\`flaps\`)?\`\`:\`hidden\`}\`,children:[(0,Z.jsxs)(\`div\`,{className:\`px-2.5 py-1.5 bg-slate-50/80 border-b border-slate-200 flex items-center justify-between\`,children:[(0,Z.jsx)(\`span\`,{className:\`text-xs font-semibold text-slate-800\`,children:\`Side Pour Spout (X46)\`}),(0,Z.jsx)(\`input\`,{type:\`checkbox\`,checked:!!e.showPourSpout,onChange:ev=>n(t=>({...t,showPourSpout:ev.target.checked})),className:\`rounded border-slate-300 text-sky-600 focus:ring-sky-500\`})]}),e.showPourSpout&&(0,Z.jsx)(\`div\`,{className:\`px-2.5 py-2\`,children:(0,Z.jsxs)(\`label\`,{className:\`block text-[10px] font-medium text-slate-600\`,children:[(0,Z.jsx)(\`span\`,{className:\`block mb-0.5\`,children:\`X46 Perf Pitch (mm)\`}),(0,Z.jsx)(\`input\`,{type:\`number\`,step:.5,min:1.5,max:8,value:e.PERF??3,onChange:ev=>{let v=parseFloat(ev.target.value);Number.isFinite(v)&&n(t=>({...t,PERF:Math.max(1.5,Math.min(8,v))}))},className:\`w-full rounded border border-slate-300 bg-white px-2 py-1 text-xs font-mono text-slate-800\`})]})})]}),![\`paper-cup\`,\`grid-insert\`,\`paper-bag\`,\`bag-evf93020\`,\`25050835\`,\`pillow-box\`].includes(e.boxType)&&(0,Z.jsxs)(\`div\`,{"data-dock-group":\`flaps\`,className:\`border border-slate-200 rounded-lg overflow-hidden \${wt(\`flaps\`)?\`\`:\`hidden\`}\`,children:[(0,Z.jsxs)(\`div\`,{className:\`px-2.5 py-1.5 bg-slate-50/80 border-b border-slate-200 flex items-center justify-between\`,children:[(0,Z.jsx)(\`span\`,{className:\`text-xs font-semibold text-slate-800\`,children:\`Corner Notches\`}),(0,Z.jsx)(\`button\`,{type:\`button\`,onClick:()=>n(t=>({...t,cornerNotchStyle:\`auto\`,cornerNotchAuto:!0,cornerNotchSize:3,cornerNotchAngle:45})),className:\`px-1.5 py-0.5 text-[10px] font-semibold text-slate-600 bg-white border border-slate-200 rounded hover:bg-slate-100\`,children:\`Reset\`})]}),(0,Z.jsxs)(\`div\`,{className:\`px-2.5 py-2 space-y-2\`,children:[(0,Z.jsxs)(\`label\`,{className:\`block text-[11px] font-medium text-slate-700\`,children:[(0,Z.jsx)(\`span\`,{className:\`block mb-1\`,children:\`Notch Style (Folding Relief)\`}),(0,Z.jsxs)(\`select\`,{value:e.cornerNotchStyle||\`auto\`,onChange:ev=>n(t=>({...t,cornerNotchStyle:ev.target.value})),className:\`w-full rounded border border-slate-300 bg-white px-2 py-1 text-xs text-slate-800 focus:border-sky-500 focus:outline-none\`,children:[(0,Z.jsx)(\`option\`,{value:\`auto\`,children:\`Auto (Box Standard)\`}),(0,Z.jsx)(\`option\`,{value:\`v-notch\`,children:\`V-Notch (Relief Cut)\`}),(0,Z.jsx)(\`option\`,{value:\`chamfer\`,children:\`Chamfer (45° Bevel)\`}),(0,Z.jsx)(\`option\`,{value:\`rounded\`,children:\`Rounded (Fillet Relief)\`}),(0,Z.jsx)(\`option\`,{value:\`square\`,children:\`Square Step Cutout\`})]})]}),e.cornerNotchStyle&&e.cornerNotchStyle!==\`auto\`&&(0,Z.jsxs)(Z.Fragment,{children:[(0,Z.jsxs)(\`label\`,{className:\`flex items-center justify-between text-[11px] text-slate-600 cursor-pointer\`,children:[(0,Z.jsx)(\`span\`,{children:\`Auto Size from Caliper (d)\`}),(0,Z.jsx)(\`input\`,{type:\`checkbox\`,checked:e.cornerNotchAuto!==!1,onChange:ev=>n(t=>({...t,cornerNotchAuto:ev.target.checked})),className:\`rounded border-slate-300 text-sky-600 focus:ring-sky-500\`})]}),(0,Z.jsxs)(\`div\`,{className:\`grid grid-cols-2 gap-2\`,children:[(0,Z.jsxs)(\`label\`,{className:\`block text-[10px] font-medium text-slate-600\`,children:[(0,Z.jsx)(\`span\`,{className:\`block mb-0.5\`,children:\`Size (mm)\`}),(0,Z.jsx)(\`input\`,{type:\`number\`,step:.5,min:1,max:20,value:e.cornerNotchAuto!==!1?(globalThis.__MSCAD_EXTENDED__?globalThis.__MSCAD_EXTENDED__.resolveCornerNotch(e).size:3):(e.cornerNotchSize??3),onChange:ev=>{let v=parseFloat(ev.target.value);Number.isFinite(v)&&n(t=>({...t,cornerNotchAuto:!1,cornerNotchSize:Math.max(1,Math.min(20,v))}))},className:\`w-full rounded border border-slate-300 bg-white px-2 py-1 text-xs font-mono text-slate-800\`})]}),(0,Z.jsxs)(\`label\`,{className:\`block text-[10px] font-medium text-slate-600\`,children:[(0,Z.jsx)(\`span\`,{className:\`block mb-0.5\`,children:\`Angle (°)\`}),(0,Z.jsx)(\`input\`,{type:\`number\`,step:5,min:20,max:70,value:e.cornerNotchAngle??45,onChange:ev=>{let v=parseFloat(ev.target.value);Number.isFinite(v)&&n(t=>({...t,cornerNotchAngle:Math.max(20,Math.min(70,v))}))},className:\`w-full rounded border border-slate-300 bg-white px-2 py-1 text-xs font-mono text-slate-800\`})]})]})]}),e.boxType===\`ngon-body\`&&(0,Z.jsxs)(\`div\`,{className:\`pt-2 mt-1 border-t border-slate-200 space-y-1.5\`,children:[(0,Z.jsx)(\`div\`,{className:\`text-[11px] font-semibold text-slate-700\`,children:\`N-Gon Prism (EVF16107)\`}),(0,Z.jsxs)(\`div\`,{className:\`grid grid-cols-2 gap-2\`,children:[(0,Z.jsxs)(\`label\`,{className:\`block text-[10px] font-medium text-slate-600\`,children:[(0,Z.jsx)(\`span\`,{className:\`block mb-0.5\`,children:\`Sides (3–10)\`}),(0,Z.jsx)(\`input\`,{type:\`number\`,step:1,min:3,max:10,value:e.ngonSides??6,onChange:ev=>{let v=parseInt(ev.target.value,10);Number.isFinite(v)&&n(t=>({...t,ngonSides:Math.max(3,Math.min(10,v))}))},className:\`w-full rounded border border-slate-300 bg-white px-2 py-1 text-xs font-mono text-slate-800\`})]}),(0,Z.jsxs)(\`label\`,{className:\`block text-[10px] font-medium text-slate-600\`,children:[(0,Z.jsx)(\`span\`,{className:\`block mb-0.5\`,children:\`Hex DxPT (mm)\`}),(0,Z.jsx)(\`input\`,{type:\`number\`,step:.5,min:0,max:120,value:e.ngonDxPT??20.28,onChange:ev=>{let v=parseFloat(ev.target.value);Number.isFinite(v)&&n(t=>({...t,ngonDxPT:Math.max(0,v)}))},className:\`w-full rounded border border-slate-300 bg-white px-2 py-1 text-xs font-mono text-slate-800\`})]})]})]}),e.boxType===\`counter-display-box\`&&(0,Z.jsxs)(\`div\`,{className:\`pt-2 mt-1 border-t border-slate-200 space-y-1.5\`,children:[(0,Z.jsx)(\`div\`,{className:\`text-[11px] font-semibold text-slate-700\`,children:\`POS Display Profile\`}),(0,Z.jsxs)(\`div\`,{className:\`grid grid-cols-2 gap-2\`,children:[(0,Z.jsxs)(\`label\`,{className:\`block text-[10px] font-medium text-slate-600\`,children:[(0,Z.jsx)(\`span\`,{className:\`block mb-0.5\`,children:\`Front Lip (mm)\`}),(0,Z.jsx)(\`input\`,{type:\`number\`,step:2,min:24,max:160,value:e.displayFrontH??48,onChange:ev=>{let v=parseFloat(ev.target.value);Number.isFinite(v)&&n(t=>({...t,displayFrontH:Math.max(24,Math.min(160,v))}))},className:\`w-full rounded border border-slate-300 bg-white px-2 py-1 text-xs font-mono text-slate-800\`})]}),(0,Z.jsxs)(\`label\`,{className:\`block text-[10px] font-medium text-slate-600\`,children:[(0,Z.jsx)(\`span\`,{className:\`block mb-0.5\`,children:\`Header H (mm)\`}),(0,Z.jsx)(\`input\`,{type:\`number\`,step:5,min:35,max:220,value:e.headerH??95,onChange:ev=>{let v=parseFloat(ev.target.value);Number.isFinite(v)&&n(t=>({...t,headerH:Math.max(35,Math.min(220,v))}))},className:\`w-full rounded border border-slate-300 bg-white px-2 py-1 text-xs font-mono text-slate-800\`})]})]})]})]})]}),(hr||On||Jn)&&(0,Z.jsxs)(\`div\`,{"data-dock-group":\`glue\`,`
+);
+
+// 13.7 (window.__MSCAD_ENGINE__): Expose extended box library on global engine object
+patchExact(
+  'Section 13.7 (window.__MSCAD_ENGINE__): expose extended box library & corner notch engine',
+  `tray25050835:globalThis.__MSCAD_25050835__,fixes:globalThis.__MSCAD_FIXES__,evd:globalThis.__MSCAD_EVD__});`,
+  `tray25050835:globalThis.__MSCAD_25050835__,extended:globalThis.__MSCAD_EXTENDED__,fixes:globalThis.__MSCAD_FIXES__,evd:globalThis.__MSCAD_EVD__});`
+);
+
+// ============================================================================
+// SECTION 14: Montage Dieboard Spec Stamp & Corner Registration Crosshairs
+// ============================================================================
+
+// 14.1 (q5): Add production dieboard spec stamp defaults to Montage config
+patchExact(
+  'Section 14.1 (q5): add dieboard spec stamp defaults (PRINTING SIDE · WOOD 18mm · 2PT) to Montage config',
+  `imposeLidOrient:\`auto\`,spoilagePct:3}`,
+  `imposeLidOrient:\`auto\`,spoilagePct:3,showDieStamp:!0,dieStampSide:\`PRINTING SIDE\`,dieStampWood:\`WOOD 18mm\`,dieStampRule:\`2PT\`}`
+);
+
+// 14.2 (Montage toolbar UI): Add compact Die Stamp toggle & side/wood/rule selectors
+patchExact(
+  'Section 14.2 (Montage UI): add Dieboard Spec Stamp toggle and side/wood/rule selectors to Montage toolbar',
+  `children:\`180° rotation\`})]}),(0,Z.jsxs)(\`label\`,{className:\`inline-flex items-center gap-1 cursor-pointer`,
+  `children:\`180° rotation\`})]}),(0,Z.jsxs)(\`div\`,{className:\`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-slate-50 border border-slate-200 text-[11px]\`,title:\`Factory dieboard stamp (PRINTING SIDE · WOOD 18mm · 2PT) and corner registration crosshairs on the montage sheet.\`,children:[(0,Z.jsxs)(\`label\`,{className:\`inline-flex items-center gap-1 font-medium text-slate-700 cursor-pointer select-none\`,children:[(0,Z.jsx)(\`input\`,{type:\`checkbox\`,checked:n.showDieStamp!==!1,onChange:ev=>r(t=>({...t,showDieStamp:ev.target.checked})),className:\`rounded border-slate-300 text-sky-600 focus:ring-sky-500\`}),(0,Z.jsx)(\`span\`,{children:\`Die Stamp\`})]}),n.showDieStamp!==!1&&(0,Z.jsxs)(Z.Fragment,{children:[(0,Z.jsxs)(\`select\`,{value:n.dieStampSide||\`PRINTING SIDE\`,onChange:ev=>r(t=>({...t,dieStampSide:ev.target.value})),className:\`rounded border border-slate-300 bg-white px-1 py-0.5 text-[10px] font-mono text-slate-700\`,children:[(0,Z.jsx)(\`option\`,{value:\`PRINTING SIDE\`,children:\`PRINTING SIDE\`}),(0,Z.jsx)(\`option\`,{value:\`CUTTING SIDE\`,children:\`CUTTING SIDE\`})]}),(0,Z.jsxs)(\`select\`,{value:n.dieStampWood||\`WOOD 18mm\`,onChange:ev=>r(t=>({...t,dieStampWood:ev.target.value})),className:\`rounded border border-slate-300 bg-white px-1 py-0.5 text-[10px] font-mono text-slate-700\`,children:[(0,Z.jsx)(\`option\`,{value:\`WOOD 18mm\`,children:\`WOOD 18mm\`}),(0,Z.jsx)(\`option\`,{value:\`WOOD 15mm\`,children:\`WOOD 15mm\`})]}),(0,Z.jsxs)(\`select\`,{value:n.dieStampRule||\`2PT\`,onChange:ev=>r(t=>({...t,dieStampRule:ev.target.value})),className:\`rounded border border-slate-300 bg-white px-1 py-0.5 text-[10px] font-mono text-slate-700\`,children:[(0,Z.jsx)(\`option\`,{value:\`2PT\`,children:\`2PT\`}),(0,Z.jsx)(\`option\`,{value:\`3PT\`,children:\`3PT\`})]})]})]}),(0,Z.jsxs)(\`label\`,{className:\`inline-flex items-center gap-1 cursor-pointer`
+);
+
+// 14.3 (Montage SVG): Render production dieboard spec stamp and 4 corner registration crosshairs
+patchExact(
+  'Section 14.3 (Montage SVG): render dieboard spec stamp and corner registration marks on montage sheet',
+  `children:[\`Montage Forma: \`,rr(D).replace(/ cm$/,\`\`),\` × \`,rr(O),\` · \`,N.totalUp,\`-Up (\`,N.cols,\`×\`,N.rows,\`)\`]}),((r=n.regOffsetSides)`,
+  `children:[\`Montage Forma: \`,rr(D).replace(/ cm$/,\`\`),\` × \`,rr(O),\` · \`,N.totalUp,\`-Up (\`,N.cols,\`×\`,N.rows,\`)\`]}),n.showDieStamp!==!1&&(0,Z.jsxs)(\`g\`,{className:\`pointer-events-none\`,children:[(0,Z.jsx)(\`text\`,{x:(k+A)*.5,y:M+41*v,textAnchor:\`middle\`,fontSize:11*v,fontFamily:\`monospace\`,fontWeight:\`700\`,fill:\`#0f172a\`,letterSpacing:.6*v,children:\`\${n.dieStampSide||\`PRINTING SIDE\`} · \${n.dieStampWood||\`WOOD 18mm\`} · \${n.dieStampRule||\`2PT\`}\`}),[[k-6*v,j-6*v],[A+6*v,j-6*v],[k-6*v,M+6*v],[A+6*v,M+6*v]].map(([cx,cy],idx)=>(0,Z.jsxs)(\`g\`,{stroke:\`#334155\`,strokeWidth:.75*v,children:[(0,Z.jsx)(\`line\`,{x1:cx-4*v,y1:cy,x2:cx+4*v,y2:cy}),(0,Z.jsx)(\`line\`,{x1:cx,y1:cy-4*v,x2:cx,y2:cy+4*v}),(0,Z.jsx)(\`circle\`,{cx,cy,r:2*v,fill:\`none\`})]},\`die-reg-\${idx}\`))]}),((r=n.regOffsetSides)`
+);
+
+// ============================================================================
+// SECTION 15: Contextual Parameters (POS Counter Display)
+// ============================================================================
+
+// 15.1 (gr): Add displayFrontH and headerH defaults
+patchExact(
+  'Section 15.1 (gr): add displayFrontH and headerH defaults',
+  `ngonOtherEndFlap:0,PERF:3,`,
+  `ngonOtherEndFlap:0,PERF:3,displayFrontH:48,headerH:95,`
+);
+
+// 15.2 (ct): Register displayFrontH and headerH in paramMeta
+patchExact(
+  'Section 15.2 (ct): register displayFrontH and headerH in paramMeta',
+  `families:[\`seal-end\`,\`tuck-end\`,\`crash-lock\`,\`snap-lock\`,\`basic\`,\`simple-carton\`]}].map(e=>[e.code,e]))`,
+  `families:[\`seal-end\`,\`tuck-end\`,\`crash-lock\`,\`snap-lock\`,\`basic\`,\`simple-carton\`]},{kind:\`parameter\`,code:\`displayFrontH\`,name:\`Counter Display Front Lip Height\`,nameSource:\`ours\`,unit:\`mm\`,group:\`POS Display\`,defaultExpr:\`0.4*H\`,defaultValue:48,min:{value:24},max:{value:160},boundSource:\`standard\`,why:\`Low front product-access wall height for FEFCO 0451 Countertop POS Display Box.\`,families:[\`counter-display-box\`]},{kind:\`parameter\`,code:\`headerH\`,name:\`POS Display Header Height\`,nameSource:\`ours\`,unit:\`mm\`,group:\`POS Display\`,defaultExpr:\`0.8*H\`,defaultValue:95,min:{value:35},max:{value:220},boundSource:\`standard\`,why:\`Height of the upright back branding header panel above the rear wall.\`,families:[\`counter-display-box\`]}].map(e=>[e.code,e]))`
+);
+
+// ============================================================================
+// SECTION 16: ECMA Group C Parameters & Contextual Controls (C10 / C20 / C30)
+// ============================================================================
+
+// 16.1 (gr): Add ngonClosure, pyrSides, and pyrTopRatio defaults
+patchExact(
+  'Section 16.1 (gr): add ngonClosure, pyrSides, and pyrTopRatio defaults',
+  `displayFrontH:48,headerH:95,`,
+  `displayFrontH:48,headerH:95,ngonClosure:\`tuck-end\`,pyrSides:4,pyrTopRatio:.69,`
+);
+
+// 16.2 (ct): Register pyrSides and pyrTopRatio in paramMeta
+patchExact(
+  'Section 16.2 (ct): register pyrSides and pyrTopRatio in paramMeta',
+  `families:[\`counter-display-box\`]}].map(e=>[e.code,e]))`,
+  `families:[\`counter-display-box\`]},{kind:\`parameter\`,code:\`pyrSides\`,name:\`Pyramid Base Side Count\`,nameSource:\`engview\`,unit:\`sides\`,group:\`ECMA C\`,defaultExpr:\`4\`,defaultValue:4,min:{value:3},max:{value:8},boundSource:\`standard\`,why:\`Number of side walls (3–8) for ECMA C20 Truncated Pyramid and C30 Pointed Pyramid cartons.\`,families:[\`truncated-pyramid\`,\`pyramid-box\`]},{kind:\`parameter\`,code:\`pyrTopRatio\`,name:\`Truncated Pyramid Top Taper Ratio (A1/A2)\`,nameSource:\`engview\`,unit:\`ratio\`,group:\`ECMA C20\`,defaultExpr:\`0.69\`,defaultValue:.69,min:{value:.45},max:{value:.88},boundSource:\`standard\`,why:\`Top-to-base proportional ratio (A1/A2 = B1/B2) for ECMA C20 Truncated Pyramid Carton.\`,families:[\`truncated-pyramid\`]}].map(e=>[e.code,e]))`
+);
+
+// 16.3 (Flaps UI): Exclude truncated-pyramid & pyramid-box from Display Window & Corner Notches, upgrade ngon-body card, and add C20/C30 cards
+patchExact(
+  'Section 16.3a (Flaps UI): exclude truncated-pyramid and pyramid-box from Display Window card',
+  `\`tri-tray-lid\`,\`burger-hook-window\`].includes(e.boxType)`,
+  `\`tri-tray-lid\`,\`burger-hook-window\`,\`truncated-pyramid\`,\`pyramid-box\`].includes(e.boxType)`
+);
+
+patchExact(
+  'Section 16.3b (Flaps UI): render ECMA C20 & C30 Pyramid controls card and exclude them from Corner Notches',
+  `![\`paper-cup\`,\`grid-insert\`,\`paper-bag\`,\`bag-evf93020\`,\`25050835\`,\`pillow-box\`].includes(e.boxType)`,
+  `(e.boxType===\`truncated-pyramid\`||e.boxType===\`pyramid-box\`)&&(0,Z.jsxs)(\`div\`,{"data-dock-group":\`flaps\`,className:\`border border-slate-200 rounded-lg overflow-hidden \${wt(\`flaps\`)?\`\`:\`hidden\`}\`,children:[(0,Z.jsxs)(\`div\`,{className:\`px-2.5 py-1.5 bg-slate-50/80 border-b border-slate-200 flex items-center justify-between\`,children:[(0,Z.jsx)(\`span\`,{className:\`text-xs font-semibold text-slate-800\`,children:e.boxType===\`truncated-pyramid\`?\`ECMA C20 Truncated Pyramid\`:\`ECMA C30 Pointed Pyramid\`}),(0,Z.jsx)(\`button\`,{type:\`button\`,onClick:()=>n(t=>({...t,pyrSides:4,pyrTopRatio:.69,tuckStyle:\`straight\`})),className:\`px-1.5 py-0.5 text-[10px] font-semibold text-slate-600 bg-white border border-slate-200 rounded hover:bg-slate-100\`,children:\`Reset\`})]}),(0,Z.jsxs)(\`div\`,{className:\`px-2.5 py-2 space-y-2\`,children:[(0,Z.jsxs)(\`div\`,{className:\`grid grid-cols-2 gap-2\`,children:[(0,Z.jsxs)(\`label\`,{className:\`block text-[10px] font-medium text-slate-600\`,children:[(0,Z.jsx)(\`span\`,{className:\`block mb-0.5\`,children:\`Sides (3–8)\`}),(0,Z.jsx)(\`input\`,{type:\`number\`,step:1,min:3,max:8,value:e.pyrSides??4,onChange:ev=>{let v=parseInt(ev.target.value,10);Number.isFinite(v)&&n(t=>({...t,pyrSides:Math.max(3,Math.min(8,v))}))},className:\`w-full rounded border border-slate-300 bg-white px-2 py-1 text-xs font-mono text-slate-800\`})]}),e.boxType===\`truncated-pyramid\`&&(0,Z.jsxs)(\`label\`,{className:\`block text-[10px] font-medium text-slate-600\`,children:[(0,Z.jsx)(\`span\`,{className:\`block mb-0.5\`,children:\`Top Ratio (A1/A2)\`}),(0,Z.jsx)(\`input\`,{type:\`number\`,step:.02,min:.45,max:.88,value:e.pyrTopRatio??.69,onChange:ev=>{let v=parseFloat(ev.target.value);Number.isFinite(v)&&n(t=>({...t,pyrTopRatio:Math.max(.45,Math.min(.88,v))}))},className:\`w-full rounded border border-slate-300 bg-white px-2 py-1 text-xs font-mono text-slate-800\`})]})]}),e.boxType===\`truncated-pyramid\`&&(0,Z.jsxs)(\`label\`,{className:\`block text-[10px] font-medium text-slate-600\`,children:[(0,Z.jsx)(\`span\`,{className:\`block mb-0.5\`,children:\`Tuck Direction\`}),(0,Z.jsxs)(\`select\`,{value:e.tuckStyle||\`straight\`,onChange:ev=>n(t=>({...t,tuckStyle:ev.target.value})),className:\`w-full rounded border border-slate-300 bg-white px-2 py-1 text-xs text-slate-800\`,children:[(0,Z.jsx)(\`option\`,{value:\`straight\`,children:\`Straight Tuck (C20 Standard)\`}),(0,Z.jsx)(\`option\`,{value:\`reverse\`,children:\`Reverse Tuck\`})]})]})]})]}),![\`paper-cup\`,\`grid-insert\`,\`paper-bag\`,\`bag-evf93020\`,\`25050835\`,\`pillow-box\`,\`truncated-pyramid\`,\`pyramid-box\`].includes(e.boxType)`
+);
+
+patchExact(
+  'Section 16.3c (Flaps UI): upgrade ECMA C10 ngon-body closure selector',
+  `e.boxType===\`ngon-body\`&&(0,Z.jsxs)(\`div\`,{className:\`pt-2 mt-1 border-t border-slate-200 space-y-1.5\`,children:[(0,Z.jsx)(\`div\`,{className:\`text-[11px] font-semibold text-slate-700\`,children:\`N-Gon Prism (EVF16107)\`}),(0,Z.jsxs)(\`div\`,{className:\`grid grid-cols-2 gap-2\`,children:[(0,Z.jsxs)(\`label\`,{className:\`block text-[10px] font-medium text-slate-600\`,children:[(0,Z.jsx)(\`span\`,{className:\`block mb-0.5\`,children:\`Sides (3–10)\`}),(0,Z.jsx)(\`input\`,{type:\`number\`,step:1,min:3,max:10,value:e.ngonSides??6,onChange:ev=>{let v=parseInt(ev.target.value,10);Number.isFinite(v)&&n(t=>({...t,ngonSides:Math.max(3,Math.min(10,v))}))},className:\`w-full rounded border border-slate-300 bg-white px-2 py-1 text-xs font-mono text-slate-800\`})]}),(0,Z.jsxs)(\`label\`,{className:\`block text-[10px] font-medium text-slate-600\`,children:[(0,Z.jsx)(\`span\`,{className:\`block mb-0.5\`,children:\`Hex DxPT (mm)\`}),(0,Z.jsx)(\`input\`,{type:\`number\`,step:.5,min:0,max:120,value:e.ngonDxPT??20.28,onChange:ev=>{let v=parseFloat(ev.target.value);Number.isFinite(v)&&n(t=>({...t,ngonDxPT:Math.max(0,v)}))},className:\`w-full rounded border border-slate-300 bg-white px-2 py-1 text-xs font-mono text-slate-800\`})]})]})]})`,
+  `e.boxType===\`ngon-body\`&&(0,Z.jsxs)(\`div\`,{className:\`pt-2 mt-1 border-t border-slate-200 space-y-1.5\`,children:[(0,Z.jsx)(\`div\`,{className:\`text-[11px] font-semibold text-slate-700\`,children:\`ECMA C10 N-Gon Prism\`}),(0,Z.jsxs)(\`label\`,{className:\`block text-[10px] font-medium text-slate-600\`,children:[(0,Z.jsx)(\`span\`,{className:\`block mb-0.5\`,children:\`End Closure Style\`}),(0,Z.jsxs)(\`select\`,{value:e.ngonClosure||\`tuck-end\`,onChange:ev=>n(t=>({...t,ngonClosure:ev.target.value})),className:\`w-full rounded border border-slate-300 bg-white px-2 py-1 text-xs text-slate-800\`,children:[(0,Z.jsx)(\`option\`,{value:\`tuck-end\`,children:\`Tuck-In Flap (C10.x0.20.20)\`}),(0,Z.jsx)(\`option\`,{value:\`rosette\`,children:\`Rosette Lock (C10.x0.90.90)\`}),(0,Z.jsx)(\`option\`,{value:\`open\`,children:\`Open Sleeve (C10.x0.01 / EVF16107)\`})]})]}),(0,Z.jsxs)(\`div\`,{className:\`grid grid-cols-2 gap-2\`,children:[(0,Z.jsxs)(\`label\`,{className:\`block text-[10px] font-medium text-slate-600\`,children:[(0,Z.jsx)(\`span\`,{className:\`block mb-0.5\`,children:\`Sides (3–10)\`}),(0,Z.jsx)(\`input\`,{type:\`number\`,step:1,min:3,max:10,value:e.ngonSides??6,onChange:ev=>{let v=parseInt(ev.target.value,10);Number.isFinite(v)&&n(t=>({...t,ngonSides:Math.max(3,Math.min(10,v))}))},className:\`w-full rounded border border-slate-300 bg-white px-2 py-1 text-xs font-mono text-slate-800\`})]}),(0,Z.jsxs)(\`label\`,{className:\`block text-[10px] font-medium text-slate-600\`,children:[(0,Z.jsx)(\`span\`,{className:\`block mb-0.5\`,children:\`Hex DxPT (mm)\`}),(0,Z.jsx)(\`input\`,{type:\`number\`,step:.5,min:0,max:120,value:e.ngonDxPT??0,onChange:ev=>{let v=parseFloat(ev.target.value);Number.isFinite(v)&&n(t=>({...t,ngonDxPT:Math.max(0,v)}))},className:\`w-full rounded border border-slate-300 bg-white px-2 py-1 text-xs font-mono text-slate-800\`})]})]})]})`
+);
+
+// ============================================================================
+// SECTION 17: EngView 21.00 ECMA B40 4-Corner / 6-Corner Clearances & DxT/DyT Corner Taper Relief
+//   - 4-Corner Base + Lid (tray-4-with-lid):
+//       * Single-wall axis (B, 1 ply per side): Lid B = B + 2*d (+d per side)
+//       * Double-wall axis (A, 2 plies per side: wall + glued corner ear): Lid A = A + 4*d (+2*d per side)
+//       * Double-wall pair style: all 4 walls are 2-ply -> Lid A = A + 4*d, Lid B = B + 4*d
+//   - 6-Corner Hinged Lid (tray-6-glued, ECMA B40.20.00.60 / B40.22.00.61):
+//       * Lid A = A + 2*d (+d per side)
+//       * LW (Lid B) = B + d (rear wall hinged, +d on front only — exact EngView LW = B + d())
+//       * TPH (Lid Front Flap) = H - 2*d (exact EngView B40.20.00.60 PH & B40.22.00.61 LD)
+//   - Official EngView Corner Relief Taper parameter (DxT / DyT, DyT = DxT) + DxT1 (CSW) exposed in 4C/6C UI
+// ============================================================================
+
+// 17.1 (Resolved params): Exact board-caliper auto clearance Li for 6C (2*d) and 4C base+lid (2*d single-wall, 4*d double-wall)
+patchExact(
+  'Section 17.1 (Resolved): exact board-caliper auto clearance Li for tray-6-glued and tray-4-with-lid',
+  `Fi=((R=e.trayLidInsideLayers)==null?2:R)-((z=e.trayBaseInsideLayers)==null?0:z),Ii=Math.max(0,(B=e.LG)==null?1:B),Li=Math.max(0,J(Fi*Qe+2*Ii)),`,
+  `Fi=((R=e.trayLidInsideLayers)==null?2:R)-((z=e.trayBaseInsideLayers)==null?0:z),Ii=Math.max(0,(B=e.LG)==null?1:B),Li=Wr?J(2*Qe):e.boxType===\`tray-4-with-lid\`?Xr===\`double-wall-pair\`?J(4*Qe):J(2*Qe):Math.max(0,J(Fi*Qe+2*Ii)),`
+);
+
+// 17.2 (Resolved params): EngView B40.20.00.60 / B40.22.00.61 LW = B + d() for 6C, and allow DxT/DyT = 0 on glued corners
+patchExact(
+  'Section 17.2 (Resolved): set 6C trayLW = B + Vi/2 (B + d() in auto) and allow DxT/DyT down to 0 mm on glued corners',
+  `sa=Wr?Math.max(6,ht-Vi):Math.max(8,ht),ca=ia+Vi,la=ht+(Ft?Pt:0),ua=Math.max(4,sa+(Ft?Pt:0)),da=Math.min(1.5,Math.max(1,2*Qe)),fa=Ur?ra:ia,pa=Math.max(10,Math.min(ht,(fa-4)*.5)),ma=e.trayFPHAuto?Math.max(10,Math.min(ht-5,fa/2-5)):Math.max(10,Math.min(ht,e.trayFPH)),ha=Math.min(ma,pa),ga=Math.max(.5,Math.min(e.DxT,ht*.28,sa*.28)),_a=Math.max(.5,Math.min(e.DyT,ha*.35,ht*.35)),`,
+  `sa=Wr?Math.max(6,ht-Vi):Math.max(8,ht),ca=Wr?J(ia+Vi*.5):ia+Vi,la=ht+(Ft?Pt:0),ua=Math.max(4,sa+(Ft?Pt:0)),da=Math.min(1.5,Math.max(1,2*Qe)),fa=Ur?ra:ia,pa=Math.max(10,Math.min(ht,(fa-4)*.5)),ma=e.trayFPHAuto?Math.max(10,Math.min(ht-5,fa/2-5)):Math.max(10,Math.min(ht,e.trayFPH)),ha=Math.min(ma,pa),ga=Math.max(Qr?.5:0,Math.min(e.DxT,ht*.28,sa*.28)),_a=Math.max(Qr?.5:0,Math.min(e.DyT,ha*.35,ht*.35)),`
+);
+
+// 17.3 (emitFourCornerTray): Clean zero-length guard when DxT/DyT = 0 on 4C glued corner V-notch relief
+patchExact(
+  'Section 17.3 (emitFourCornerTray): support DyT = 0 cleanly without zero-length segments on 4C corner relief notch',
+  `j=Math.min(_a,i*.35),ie=j*.5;if(a?(Io.push({type:\`cut\`,segments:_r(\`cut\`,[h(e,r),h(l,c),h(n,c)])}),Io.push({type:\`cut\`,segments:_r(\`cut\`,[h(e,0),h(l,s),h(n,s)])})):(Io.push({type:\`cut\`,segments:_r(\`cut\`,[h(e,r),h(e+t*ie,r-ie),h(e+t*j,r),h(n,r)])}),Io.push({type:\`cut\`,segments:_r(\`cut\`,[h(e,0),h(e+t*ie,ie),h(e+t*j,0),h(n,0)])})),g){let e=a?s:0,i=a?c:r,o=Math.min(5,_*.35,(i-e)*.12),l=n+t*_;Io.push({type:\`crease\`,segments:[X(\`crease\`,h(n,e),h(n,i))]}),Io.push({type:\`cut\`,segments:_r(\`cut\`,[h(n,e),h(l,e+o),h(l,i-o),h(n,i)])})}else{let e=a?s:0,t=a?c:r;Io.push({type:\`cut\`,segments:[X(\`cut\`,h(n,e),h(n,t))]})}Io.push({type:\`crease\`,segments:[X(\`crease\`,a?h(l,c):h(e+t*ie,r-ie),h(e+t*y,r-y))]}),Io.push({type:\`crease\`,segments:[X(\`crease\`,a?h(l,s):h(e+t*ie,ie),h(e+t*y,y))]})`,
+  `j=Math.min(_a,i*.35),ie=j*.5;if(a?(Io.push({type:\`cut\`,segments:_r(\`cut\`,[h(e,r),h(l,c),h(n,c)])}),Io.push({type:\`cut\`,segments:_r(\`cut\`,[h(e,0),h(l,s),h(n,s)])})):j>1e-4?(Io.push({type:\`cut\`,segments:_r(\`cut\`,[h(e,r),h(e+t*ie,r-ie),h(e+t*j,r),h(n,r)])}),Io.push({type:\`cut\`,segments:_r(\`cut\`,[h(e,0),h(e+t*ie,ie),h(e+t*j,0),h(n,0)])})):(Io.push({type:\`cut\`,segments:[X(\`cut\`,h(e,r),h(n,r))]}),Io.push({type:\`cut\`,segments:[X(\`cut\`,h(e,0),h(n,0))]})),g){let e=a?s:0,i=a?c:r,o=Math.min(5,_*.35,(i-e)*.12),l=n+t*_;Io.push({type:\`crease\`,segments:[X(\`crease\`,h(n,e),h(n,i))]}),Io.push({type:\`cut\`,segments:_r(\`cut\`,[h(n,e),h(l,e+o),h(l,i-o),h(n,i)])})}else{let e=a?s:0,t=a?c:r;Io.push({type:\`cut\`,segments:[X(\`cut\`,h(n,e),h(n,t))]})}Io.push({type:\`crease\`,segments:[X(\`crease\`,a?h(l,c):j>1e-4?h(e+t*ie,r-ie):h(e,r),h(e+t*y,r-y))]}),Io.push({type:\`crease\`,segments:[X(\`crease\`,a?h(l,s):j>1e-4?h(e+t*ie,ie):h(e,0),h(e+t*y,y))]})`
+);
+
+// 17.4 (zr — tray-4-with-lid): Double-wall side axis (A) takes +4*d (+2*d/side), single-wall axis (B) takes +2*d (+1*d/side)
+patchExact(
+  'Section 17.4 (zr tray-4-with-lid): Lid A = A + 4*d (2*d per double-ply wall) and Lid B = B + 2*d (1*d per single-ply wall)',
+  `k=c===\`double-wall-pair\`?a:g,A=c===\`double-wall-pair\`?o:_,j=k+f,M=A+f,`,
+  `k=c===\`double-wall-pair\`?a:g,A=c===\`double-wall-pair\`?o:_,j=J(k+(c===\`double-wall-pair\`?f:2*f)),M=J(A+(c===\`double-wall-pair\`?f:l?2*f:f)),`
+);
+
+// 17.5a (Br — tray-6-glued lid corner relief): Clean zero-length guard when DyT = 0
+patchExact(
+  'Section 17.5a (Br tray-6-glued): support DyT = 0 cleanly on 6C lid corner relief notch',
+  `let oe=d,se=Y(U[1]+ae,n+t*ae);F.push({type:\`cut\`,segments:_r(\`cut\`,[Y(U[1],n),se,Y(U[1],n+t*A),Y(U[1],oe),Y(U[2],oe),Y(U[2],e)])});let ce=Math.min(Math.abs(oe-n),y);if(F.push({type:\`crease\`,segments:[X(\`crease\`,se,Y(U[1]+ce,oe))]}),c)`,
+  `let oe=d,se=A>1e-4?Y(U[1]+ae,n+t*ae):Y(U[1],n);F.push({type:\`cut\`,segments:_r(\`cut\`,A>1e-4?[Y(U[1],n),se,Y(U[1],n+t*A),Y(U[1],oe),Y(U[2],oe),Y(U[2],e)]:[Y(U[1],n),Y(U[1],oe),Y(U[2],oe),Y(U[2],e)])});let ce=Math.min(Math.abs(oe-n),y);if(F.push({type:\`crease\`,segments:[X(\`crease\`,se,Y(U[1]+ce,oe))]}),c)`
+);
+
+// 17.5b (Br — tray-6-glued base corner relief): Clean zero-length guard when DyT = 0
+patchExact(
+  'Section 17.5b (Br tray-6-glued): support DyT = 0 cleanly on 6C base corner relief notches',
+  `let n=Y(U[3]+ie,e+t*ie),r=Y(U[4]-ie,e+t*ie);if(F.push({type:\`cut\`,segments:_r(\`cut\`,[Y(U[3],e),n,Y(U[3],e+t*j),Y(U[3],f)])}),F.push({type:\`cut\`,segments:_r(\`cut\`,[Y(U[4],f),Y(U[4],e+t*j),r,Y(U[4],e)])}),`,
+  `let n=j>1e-4?Y(U[3]+ie,e+t*ie):Y(U[3],e),r=j>1e-4?Y(U[4]-ie,e+t*ie):Y(U[4],e);if(F.push({type:\`cut\`,segments:j>1e-4?_r(\`cut\`,[Y(U[3],e),n,Y(U[3],e+t*j),Y(U[3],f)]):[X(\`cut\`,Y(U[3],e),Y(U[3],f))]}),F.push({type:\`cut\`,segments:j>1e-4?_r(\`cut\`,[Y(U[4],f),Y(U[4],e+t*j),r,Y(U[4],e)]):[X(\`cut\`,Y(U[4],f),Y(U[4],e))]}),`
+);
+
+// 17.6a (bn): Keep auto trayLidAllowance synchronized on box switch
+patchExact(
+  'Section 17.6a (bn): sync auto trayLidAllowance to exact 2*d / 4*d formula on box type switch',
+  `l.trayLidAllowanceAuto){var f,p,m;let e=((f=l.trayLidInsideLayers)==null?2:f)-((p=l.trayBaseInsideLayers)==null?0:p);l.trayLidAllowance=J((l.trayLidFit===\`inside\`?-1:1)*(e*d+2*Math.max(0,(m=l.LG)==null?1:m)))}`,
+  `l.trayLidAllowanceAuto){var f,p,m;let e=((f=l.trayLidInsideLayers)==null?2:f)-((p=l.trayBaseInsideLayers)==null?0:p);let baseDelta=l.boxType===\`tray-6-glued\`?2*d:l.boxType===\`tray-4-with-lid\`?(l.trayTwoPieceStyle===\`double-wall-pair\`?4*d:2*d):e*d+2*Math.max(0,(m=l.LG)==null?1:m);l.trayLidAllowance=J((l.trayLidFit===\`inside\`?-1:1)*baseDelta)}`
+);
+
+// 17.6b (UI d handler): Keep auto trayLidAllowance synchronized when board thickness d changes
+patchExact(
+  'Section 17.6b (UI d handler): sync auto trayLidAllowance when board thickness d changes',
+  `n.trayLidAllowanceAuto){var a,o,s;i.trayLidAllowance=J((((a=n.trayLidInsideLayers)==null?2:a)-((o=n.trayBaseInsideLayers)==null?0:o))*r+2*Math.max(0,(s=n.LG)==null?1:s))}`,
+  `n.trayLidAllowanceAuto){var a,o,s;i.trayLidAllowance=n.boxType===\`tray-6-glued\`?J(2*r):n.boxType===\`tray-4-with-lid\`?J(n.trayTwoPieceStyle===\`double-wall-pair\`?4*r:2*r):J((((a=n.trayLidInsideLayers)==null?2:a)-((o=n.trayBaseInsideLayers)==null?0:o))*r+2*Math.max(0,(s=n.LG)==null?1:s))}`
+);
+
+// 17.6c (UI ALid Auto checkbox & label): Show exact 4C (+4d A / +2d B) and 6C (+2d A / +d B) caliper rule
+patchExact(
+  'Section 17.6c (UI ALid Auto): display exact 4C (+4d A / +2d B) and 6C (+2d A / +d B) auto formulas',
+  `children:[(0,Z.jsx)(\`span\`,{children:\`ALid = 4×d (2× Board) Auto\`}),(0,Z.jsx)(\`input\`,{type:\`checkbox\`,checked:e.trayLidAllowanceAuto,onChange:e=>n(t=>({...t,trayLidAllowanceAuto:e.target.checked,trayLidAllowance:e.target.checked?Number((4*t.d).toFixed(2)):t.trayLidAllowance})),className:\`rounded border-slate-300 text-sky-600 focus:ring-sky-500\`})]`,
+  `children:[(0,Z.jsx)(\`span\`,{children:Nn?\`Auto: Lid A +2×d · LW +d\`:e.trayTwoPieceStyle===\`double-wall-pair\`?\`Auto: Lid A/B +4×d (2d/side)\`:\`Auto: Lid A +4×d (2d/side) · Lid B +2×d (d/side)\`}),(0,Z.jsx)(\`input\`,{type:\`checkbox\`,checked:e.trayLidAllowanceAuto,onChange:ev=>n(t=>({...t,trayLidAllowanceAuto:ev.target.checked,trayLidAllowance:ev.target.checked?Number(((t.boxType===\`tray-4-with-lid\`&&t.trayTwoPieceStyle===\`double-wall-pair\`?4:2)*t.d).toFixed(2)):t.trayLidAllowance})),className:\`rounded border-slate-300 text-sky-600 focus:ring-sky-500\`})]`
+);
+
+// 17.7 (UI 4C / 6C Flaps dock): Expose official EngView DxT / DyT (Horizontal/Vertical Size of the Taper) and DxT1 (CSW) controls
+patchExact(
+  'Section 17.7 (UI 4C/6C Flaps): expose official EngView DxT/DyT corner taper relief and DxT1 corner flap bevel parameters',
+  `children:[(0,Z.jsx)(\`option\`,{value:\`taper-15\`,children:\`Standard (45° Relief + Straight/8.5°)\`}),(0,Z.jsx)(\`option\`,{value:\`square-0\`,children:\`Square (45° Relief + Both 90° Vertical)\`})]})]})`,
+  `children:[(0,Z.jsx)(\`option\`,{value:\`taper-15\`,children:\`Standard (45° Relief + Straight/8.5°)\`}),(0,Z.jsx)(\`option\`,{value:\`square-0\`,children:\`Square (45° Relief + Both 90° Vertical)\`})]})]}),(0,Z.jsx)(wS,{code:lt.DyT,displayCode:\`DxT/DyT\`,label:\`Corner Taper\`,value:e.DyT??2,min:0,max:15,step:.5,onReset:()=>yn([\`DxT\`,\`DyT\`]),onValueChange:v=>n(t=>({...t,DxT:J(Math.max(0,v)),DyT:J(Math.max(0,v))})),paramKey:\`DyT\`,onAnimate:r}),(0,Z.jsx)(wS,{code:lt.DxT1,label:\`Flap Corner Taper\`,value:e.CSW??3,min:1,max:15,step:.5,onReset:()=>yn([\`CSW\`]),onValueChange:v=>n(t=>({...t,CSW:J(Math.max(1,v))})),paramKey:\`CSW\`,onAnimate:r})`
+);
+
 fs.writeFileSync(TARGET_JS, code, 'utf8');
 console.log(`\nSuccessfully applied ${applied} patches to unpacked/app.js (${code.length} bytes).`);
+
 
 
 
