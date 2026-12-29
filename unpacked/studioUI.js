@@ -16,9 +16,18 @@
   // Drawer & UI state
   let evOpen = false;
   let evGroupFilter = 'All';
+  let evProvFilter = 'all';
   let evSearch = '';
   let selectedHelpCode = null;
   let evErrorNote = null;
+
+  // 2D Single-click Pinned Readout & Double-click Draggable Floating Inspector state
+  let pinnedReadout = null;
+  let floatingInspector = null; // { zoneId, title, codes, x, y, snapshot, errorMsg }
+  let readoutEl = null;
+  let inspectorEl = null;
+  let bagToggleWrapEl = null;
+  let shortcutsEl = null;
 
   let impOpen = false;
   let impState = {
@@ -113,6 +122,26 @@
       FPH: 'trayFPH',
       ALid: 'trayLidAllowance',
       RedEdgeTrim: 'redEdgeTrim',
+      BW: 'bufferWallBW',
+      bufferWallBW: 'bufferWallBW',
+      bufferLipHeight: 'bufferLipHeight',
+      lidWallH: 'lidWallH',
+      lidWallAngle: 'lidWallAngle',
+      lidWallCurveR: 'lidWallCurveR',
+      PW: 'PW',
+      PW1: 'PW1',
+      bagGL: 'bagGL',
+      bagCR: 'bagCR',
+      bagOS: 'bagOS',
+      bagDist: 'bagDist',
+      TCRCustom: 'TCRCustom',
+      trayRollRimWidth: 'trayRollRimWidth',
+      trayRollFlangeWidth: 'trayRollFlangeWidth',
+      trayRollEarDepth: 'trayRollEarDepth',
+      displayFrontH: 'displayFrontH',
+      headerH: 'headerH',
+      pyrSides: 'pyrSides',
+      pyrTopRatio: 'pyrTopRatio',
     };
     const mapped = directMap[code];
     if (mapped && Object.prototype.hasOwnProperty.call(params, mapped)) {
@@ -145,15 +174,81 @@
     } else if (code === 'd') {
       min = 0.2;
       max = 8;
-    } else if (code === 'RedEdgeTrim') {
+    } else if (code === 'RedEdgeTrim' || code === 'redEdgeTrim') {
       min = 0;
       max = 3;
-    } else if (code === 'GL') {
+    } else if (code === 'GL' || code === 'bagGL') {
       min = Math.max(4, min === null ? 4 : min);
       max = max === null ? 60 : max;
+    } else if (code === 'GLA' || code === 'GLA1') {
+      min = min === null ? 0 : Math.max(0, min);
+      max = max === null ? 45 : max;
+    } else if (code === 'TEH' || code === 'TH') {
+      min = min === null ? 5 : Math.max(5, min);
+      max = max === null ? 180 : max;
+    } else if (code === 'TER' || code === 'TCRCustom') {
+      min = min === null ? 1 : Math.max(1, min);
+      max = max === null ? 60 : max;
+    } else if (code === 'DFH') {
+      min = min === null ? 4 : Math.max(4, min);
+      max = max === null ? 250 : max;
+    } else if (code === 'SNT') {
+      min = min === null ? 3 : Math.max(3, min);
+      max = max === null ? 40 : max;
+    } else if (code === 'Ext' || code === 'EXT') {
+      min = min === null ? 0 : Math.max(0, min);
+      max = max === null ? 60 : max;
+    } else if (code === 'CLPA') {
+      min = 80;
+      max = 89.5;
+    } else if (code === 'CLFA') {
+      min = 55;
+      max = 80;
+    } else if (code === 'BW' || code === 'bufferWallBW') {
+      min = 5;
+      max = 120;
+    } else if (code === 'lidWallH') {
+      min = 8;
+      max = 200;
+    } else if (code === 'lidWallAngle') {
+      min = 0;
+      max = 35;
+    } else if (code === 'lidWallCurveR') {
+      min = 0;
+      max = 60;
+    } else if (code === 'DxT' || code === 'DyT') {
+      min = 0;
+      max = 20;
+    } else if (code === 'CSW') {
+      min = 1;
+      max = 25;
+    } else if (code === 'LH' || code === 'FPH' || code === 'trayFPH') {
+      min = 6;
+      max = 200;
+    } else if (code === 'ALid' || code === 'trayLidAllowance') {
+      min = -10;
+      max = 25;
+    } else if (code === 'PW') {
+      min = 0;
+      max = 120;
+    } else if (code === 'PW1') {
+      min = 15;
+      max = 220;
+    } else if (code === 'bagCR') {
+      min = 2;
+      max = 25;
+    } else if (code === 'bagOS') {
+      min = 4;
+      max = 80;
+    } else if (code === 'bagDist') {
+      min = 20;
+      max = 400;
     } else if (code === 'DFC' || code === 'GLC' || code === 'LSC' || code === 'TEC') {
       min = min === null ? 0 : Math.max(0, min);
       max = max === null ? 15 : max;
+    } else if (code === 'trayRollRimWidth' || code === 'trayRollFlangeWidth' || code === 'trayRollEarDepth') {
+      min = 4;
+      max = 80;
     }
     return { min, max };
   }
@@ -215,6 +310,10 @@
       if (key === 'trayFPH') next.trayFPHAuto = false;
       if (key === 'trayLidAllowance') next.trayLidAllowanceAuto = false;
       if (key === 'redEdgeTrim') next.redEdgeTrimAuto = false;
+      if (key === 'lidWallH') next.lidWallHAuto = false;
+      if (key === 'PW1') next.bagPW1Auto = false;
+      if (key === 'bagGL') next.bagGLAuto = false;
+      if (key === 'bagDist') next.bagDistAuto = false;
       if (key === 'DxT' || key === 'DyT') {
         next.DxT = value;
         next.DyT = value;
@@ -224,8 +323,48 @@
   }
 
   // ==========================================================================
-  // 1. ENGVIEW 21.10 PARAMETER TABLE ROWS
+  // 1. ENGVIEW 21.10 PARAMETER TABLE ROWS (FULL COVERAGE — ZERO TRUNCATION)
   // ==========================================================================
+  const PARAM_PROVENANCE_META = {
+    A: { dependsOn: [], affects: ['B (if swapped)', 'Blank W', 'Panels', 'TEH', 'bagDist'], tier: 'measured' },
+    B: { dependsOn: [], affects: ['PH', 'DFH', 'PW1', 'Blank H', 'Lid B'], tier: 'measured' },
+    H: { dependsOn: [], affects: ['Side Walls', 'Glue Flap H', 'Blank H'], tier: 'measured' },
+    d: { dependsOn: [], affects: ['DFC', 'GLC', 'LSC', 'TEC', 'C90x/C90y', 'ALid', 'RedEdge'], tier: 'measured' },
+    GL: { dependsOn: ['A', 'B', 'd'], affects: ['Glue Flap Width', 'Glue Marks', 'Blank W'], tier: 'measured' },
+    GLA: { dependsOn: ['GL'], affects: ['Glue Flap Top Taper'], tier: 'measured' },
+    GLA1: { dependsOn: ['GL'], affects: ['Glue Flap Bottom Taper'], tier: 'measured' },
+    GLC: { dependsOn: ['d'], affects: ['Glue Flap Clearance'], tier: 'formula' },
+    DFH: { dependsOn: ['B', 'PH'], affects: ['Dust Flap Height', 'Closure Overlap'], tier: 'measured' },
+    DFC: { dependsOn: ['d'], affects: ['Dust Flap Edge Correction (1.5·d)'], tier: 'formula' },
+    PH: { dependsOn: ['B'], affects: ['DFH', 'Tuck Panel Depth'], tier: 'formula' },
+    TEH: { dependsOn: ['B', 'A'], affects: ['Tuck Flap Insertion Depth', 'Blank H'], tier: 'measured' },
+    TER: { dependsOn: ['TEH'], affects: ['Tuck Flap Corner Radius'], tier: 'measured' },
+    TEC: { dependsOn: ['d'], affects: ['Tuck End Clearance'], tier: 'formula' },
+    LSC: { dependsOn: ['d'], affects: ['Lock Slit Clearance'], tier: 'formula' },
+    Z: { dependsOn: [], affects: ['Dust Flap Shoulder (7 mm)'], tier: 'formula' },
+    ZZ: { dependsOn: [], affects: ['Dust Flap Chamfer (2 mm)'], tier: 'formula' },
+    SNT: { dependsOn: ['A', 'B'], affects: ['Crash-Lock Slit/Notch Depth'], tier: 'measured' },
+    Ext: { dependsOn: ['B', 'STEPs'], affects: ['Crash-Lock Bottom Extension'], tier: 'measured' },
+    CLPA: { dependsOn: [], affects: ['Crash-Lock Main Flap Angle'], tier: 'measured' },
+    CLFA: { dependsOn: [], affects: ['Crash-Lock Side Flap Angle'], tier: 'measured' },
+    DxT: { dependsOn: ['H', 'd'], affects: ['4C/6C Horizontal Corner Taper'], tier: 'measured' },
+    DyT: { dependsOn: ['H', 'd'], affects: ['4C/6C Vertical Corner Taper'], tier: 'measured' },
+    CSW: { dependsOn: ['H'], affects: ['4C/6C Corner Flap Bevel (DxT1)'], tier: 'measured' },
+    LH: { dependsOn: ['H', 'd'], affects: ['Lid Wall Height'], tier: 'measured' },
+    ALid: { dependsOn: ['d'], affects: ['Lid-Over-Base Clearance'], tier: 'formula' },
+    FPH: { dependsOn: ['B', 'H'], affects: ['6C Lid Front Flap Height'], tier: 'measured' },
+    BW: { dependsOn: [], affects: ['Buffer Wall Width (independent of H)', 'DxTB1'], tier: 'measured' },
+    lidWallH: { dependsOn: [], affects: ['Lid Side Wall Height'], tier: 'measured' },
+    lidWallAngle: { dependsOn: [], affects: ['Lid Side Wall Taper Angle'], tier: 'measured' },
+    lidWallCurveR: { dependsOn: ['lidWallH'], affects: ['Lid Side Wall Fillet Radius'], tier: 'measured' },
+    PW: { dependsOn: ['bagShowHoles'], affects: ['Bag Top Hem Height', 'Handle Zone'], tier: 'measured' },
+    PW1: { dependsOn: ['B'], affects: ['Bag Bottom Fold Flap (C + 10)'], tier: 'formula' },
+    bagGL: { dependsOn: ['B'], affects: ['Bag Glue Seam Width'], tier: 'measured' },
+    bagCR: { dependsOn: ['bagShowHoles'], affects: ['Bag Handle Hole Radius'], tier: 'measured' },
+    bagOS: { dependsOn: ['PW', 'bagShowHoles'], affects: ['Bag Handle Top Offset'], tier: 'measured' },
+    bagDist: { dependsOn: ['A', 'bagShowHoles'], affects: ['Bag Handle Hole Center Spacing'], tier: 'measured' },
+  };
+
   function getEngViewRows(state, engine) {
     if (!state || !state.params || !engine) return [];
     const p = state.params;
@@ -237,51 +376,168 @@
     const rows = [];
     const seen = new Set();
 
-    function pushRow(code, group, expr, val, min, max, help, locked = false) {
+    function classifyProvenance(code, m, isActiveOnFamily, isFormulaLocked) {
+      const isCustom =
+        !m ||
+        m.nameSource === 'ours' ||
+        m.boundSource === 'chosen' ||
+        /^(bufferWallBW|lidWallH|lidWallAngle|lidWallCurveR|bagShowHoles|displayFrontH|headerH|redEdgeTrim|seatD|cornerNotch|pourSpout)/i.test(code);
+      if (!isActiveOnFamily) {
+        return {
+          provenance: 'inactive',
+          provenanceLabel: `Inactive on ${boxType}`,
+          isCustom,
+        };
+      }
+      if (isCustom) {
+        return {
+          provenance: 'custom',
+          provenanceLabel: 'Custom / undefined_in_help',
+          isCustom: true,
+        };
+      }
+      if (isFormulaLocked) {
+        return {
+          provenance: 'formula',
+          provenanceLabel: 'Formula-Driven',
+          isCustom: false,
+        };
+      }
+      return {
+        provenance: 'active',
+        provenanceLabel: 'Active',
+        isCustom: false,
+      };
+    }
+
+    function pushRow(code, group, expr, val, min, max, help, locked = false, activeOnFamily = true, familiesList = null) {
       if (!code || seen.has(code)) return;
       seen.add(code);
       const m = meta[code] || {};
       const bounds = getSafeBounds(code, boxType, min, max);
-      const paramKey = locked ? null : resolveEditableParamKey(code, p);
+      const paramKey = locked || !activeOnFamily ? null : resolveEditableParamKey(code, p);
+      const prov = classifyProvenance(code, m, activeOnFamily, locked || !paramKey);
+      const rel = PARAM_PROVENANCE_META[code] || { dependsOn: [], affects: [], tier: locked ? 'formula' : paramKey ? 'measured' : 'unbound' };
       rows.push({
         code,
         name: m.name || code,
-        group: group || m.group || 'Main',
-        expr: expr || code,
+        group: group || m.group || (activeOnFamily ? 'Main' : 'Other Families'),
+        expr: expr || m.defaultExpr || code,
         value: val,
         min: bounds.min,
         max: bounds.max,
         paramKey,
-        locked: locked || !paramKey,
+        locked: locked || !paramKey || !activeOnFamily,
+        activeOnFamily,
+        provenance: prov.provenance,
+        provenanceLabel: prov.provenanceLabel,
+        boxFamily: boxType,
+        families: familiesList || m.families || [],
+        dependsOn: rel.dependsOn,
+        affects: rel.affects,
+        bindingTier: rel.tier,
         help:
           help ||
           m.why ||
-          `${code} (${m.name || 'parameter'}) governs the active ${boxType} structure.`,
+          `${code} (${m.name || 'parameter'}) — ${activeOnFamily ? `active on ${boxType}` : `inactive on ${boxType}`}.`,
       });
     }
 
     const minAB = boxType === 'burger-arched-front' ? 105 : 20;
-    pushRow('A', 'Main', 'A', p.A, minAB, 2000, 'Primary box length (A). Changing A scales major panels and blank width.');
-    pushRow('B', 'Main', 'B', p.B, boxType === 'burger-arched-front' ? 105 : 18, 2000, 'Primary box width (B). Drives side panels and computed dust flap height PH = B - 1.5.');
+    pushRow('A', 'Main', 'A', p.A, minAB, 2000, 'Primary box length (A). Scales major panels and blank width.');
+    pushRow('B', 'Main', 'B', p.B, boxType === 'burger-arched-front' ? 105 : 18, 2000, 'Primary box width (B). Drives side panels and dust flap height PH = B - 1.5.');
     pushRow('H', 'Main', 'H', p.H, 15, 2000, 'Box height (H). Governs wall height, spine, and vertical blank span.');
-    pushRow('d', 'Board', 'd()', p.d, 0.5, 8, 'Board thickness (d). Duplex = 0.5 mm; Corrugated >= 1.5 mm. Drives DFC = 1.5 * d and stripping gap (3/5 mm).');
+    pushRow('d', 'Board', 'd()', p.d, 0.2, 8, 'Board caliper (d). Drives EngView C90x/C90y, DFC = 1.5*d, GLC/LSC/TEC, and red-edge shortening.');
 
-    if (res.GL !== undefined) {
-      pushRow('GL', 'Glue Flap', 'GL', res.GL, 4, 60, 'Side glue flap width (GL). EngView workshop minimum is 4 mm for folder-gluer retention.');
+    // Active caliper-driven EngView corrections
+    const cal = (res && res.caliperModel) ||
+      (window.__MSCAD_FIXES__ && typeof window.__MSCAD_FIXES__.computeEngViewCaliperModel === 'function'
+        ? window.__MSCAD_FIXES__.computeEngViewCaliperModel(p)
+        : null);
+    if (cal) {
+      pushRow('C90x', 'Board', 'C90x(d, FD)', cal.C90x, 0, 8, 'EngView 90° bend allowance along X grain/flute axis.', true);
+      pushRow('C90y', 'Board', 'C90y(d, FD)', cal.C90y, 0, 8, 'EngView 90° bend allowance along Y cross-grain axis.', true);
+      pushRow('LC', 'Board', 'LC(d)', cal.LC, 0, 8, 'EngView Lid Clearance derived from board thickness d().', true);
+      pushRow('LSCf', 'Board', 'LSCf(d)', cal.LSCf, 0, 8, 'EngView Lock Slit Flap clearance compensation.', true);
+      pushRow('LPCorr', 'Board', 'LPCorr(d, FD)', cal.LPCorr, 0, 8, 'EngView Lid Panel bend & flute correction.', true);
     }
-    if (res.DFC !== undefined) {
-      pushRow('DFC', 'Flaps', '1.5 * d', res.DFC, 0.75, 12, 'Dust Flap Correction (DFC = 1.5 * board thickness). Computed edge correction, never a knife gap.');
-    }
-    if (res.PH !== undefined) {
-      pushRow('PH', 'Flaps', 'B - 1.5', res.PH, 10, null, 'Computed Dust Flap / Tuck Panel Height (PH = B - 1.5). Locked to box depth so it never drifts.', true);
-    }
-    if (res.DFH !== undefined) {
-      pushRow('DFH', 'Flaps', 'Auto(B, PH)', res.DFH, 4, res.maxDFH || null, 'Dust Flap Height (DFH) computed from box depth and closure geometry.');
-    }
-    pushRow('Z', 'Flaps', '7.00', 7, 7, 7, 'Dust flap straight shoulder depth (Z = 7.00 mm fixed at every board thickness).', true);
-    pushRow('ZZ', 'Flaps', '2.00', 2, 2, 2, 'Dust flap chamfer depth (ZZ = 2.00 mm fixed at every board thickness).', true);
 
+    const isBag = boxType === 'paper-bag' || boxType === 'bag-evf93020';
+    const isTray = /^(tray-|top-|raised-back|25050835|evf412|gusset-tray|tri-tray)/.test(boxType);
+    const isCrash = boxType === 'crash-lock' || (boxType === 'basic' && p.basicBottomClosure === 'crash-lock');
+    const isTuck = ['tuck-end', 'crash-lock', 'snap-lock', 'basic'].includes(boxType);
+
+    if (!isBag && !isTray && res.GL !== undefined) {
+      pushRow('GL', 'Glue Flap', 'GL', res.GL, 4, 60, 'Side glue flap width (GL). EngView workshop minimum is 4 mm.');
+      pushRow('GLA', 'Glue Flap', 'GLA', Number(p.GLA ?? 15), 0, 45, 'Glue flap top bevel angle (°).');
+      pushRow('GLA1', 'Glue Flap', 'GLA1', Number(p.GLA1 ?? 15), 0, 45, 'Glue flap bottom bevel angle (°).');
+      pushRow('GLC', 'Glue Flap', 'd()', Number(p.GLC ?? p.d), 0, 15, 'Glue flap clearance (GLC).');
+    }
+    if (!isBag && res.DFC !== undefined) {
+      pushRow('DFC', 'Flaps', '1.5 * d', res.DFC, 0, 15, 'Dust Flap Correction (DFC = 1.5 * d).');
+    }
+    if (!isBag && !isTray && res.PH !== undefined) {
+      pushRow('PH', 'Flaps', 'B - 1.5', res.PH, 10, null, 'Computed Dust Flap / Tuck Panel Height (PH = B - 1.5).', true);
+    }
+    if (!isBag && !isTray && res.DFH !== undefined) {
+      pushRow('DFH', 'Flaps', p.DFHAuto ? 'Auto(B, PH)' : 'DFH', res.DFH, 4, res.maxDFH || 250, 'Dust Flap Height (DFH).');
+      pushRow('Z', 'Flaps', '7.00', 7, 7, 7, 'Dust flap straight shoulder depth (Z = 7.00 mm).', true);
+      pushRow('ZZ', 'Flaps', '2.00', 2, 2, 2, 'Dust flap chamfer depth (ZZ = 2.00 mm).', true);
+    }
+    if (isTuck) {
+      pushRow('TEH', 'Tuck End', 'TEH', Number(p.TEH ?? 15), 5, Math.max(120, Number(p.B || 60) * 1.5), 'Tuck End Flap Height (TEH) — full direct user control.');
+      pushRow('TER', 'Tuck End', p.TERAuto ? 'Auto(TEH)' : 'TER', Number(res.TER ?? p.TER ?? 8), 1, 60, 'Tuck End Corner Radius (TER).');
+      pushRow('TEC', 'Tuck End', 'd()', Number(p.TEC ?? p.d), 0, 15, 'Tuck End Clearance (TEC).');
+      pushRow('LSC', 'Tuck End', 'd()', Number(p.LSC ?? p.d), 0, 15, 'Lock Slit Clearance (LSC).');
+    }
+    if (isCrash) {
+      pushRow('SNT', 'Base', 'SNT', Number(p.SNT ?? 12), 3, 40, 'Crash-Lock Snap Notch Depth (SNT).');
+      pushRow('Ext', 'Base', Number(p.STEPs) === 1 ? '0 (STEPs on)' : (p.ExtAuto ? 'Auto' : 'Ext'), Number(p.STEPs) === 1 ? 0 : Number(res.Ext ?? p.Ext ?? 0), 0, 60, 'Crash-Lock Bottom Extension (Ext).', Number(p.STEPs) === 1);
+      pushRow('CLPA', 'Base', 'CLPA', Number(p.CLPA ?? 87), 80, 89.5, 'Crash-Lock Primary Flap Angle (85–89°).');
+      pushRow('CLFA', 'Base', 'CLFA', Number(p.CLFA ?? 70), 55, 80, 'Crash-Lock Side Flap Angle (65–75°).');
+    }
+
+    // 4C / 6C & Tray-specific parameters (explicitly exposed per §§5, 6, 7)
+    if (['tray-4-glued', 'tray-4-with-lid', 'tray-6-glued', 'tray-6-double-lid'].includes(boxType)) {
+      pushRow('DxT', 'Corners', 'DxT', Number(p.DxT ?? 2), 0, 20, '4C/6C Horizontal Corner Taper Relief (EngView DxT).');
+      pushRow('DyT', 'Corners', 'DyT = DxT', Number(p.DyT ?? 2), 0, 20, '4C/6C Vertical Corner Taper Relief (EngView DyT).');
+      pushRow('CSW', 'Corners', 'DxT1', Number(p.CSW ?? 3), 1, 25, '4C/6C Corner Flap Bevel Width (EngView DxT1).');
+      pushRow('LH', 'Lid', p.trayLidHeightAuto ? 'Auto(H)' : 'LH', Number(res.trayLidH ?? p.LH ?? p.H), 6, 200, '4C/6C Lid Wall Height (LH).');
+      pushRow('ALid', 'Lid', p.trayLidAllowanceAuto ? 'Auto(2*d / 4*d)' : 'ALid', Number(p.trayLidAllowance ?? 2 * (p.d || 0.5)), -10, 25, '4C/6C Lid-Over-Base Caliper Allowance.');
+      pushRow('FPH', 'Flaps', p.trayFPHAuto ? 'Auto(H, B)' : 'FPH', Number(p.trayFPH ?? 20), 6, 200, '6C Lid Front Flap Height (FPH).');
+    }
+    if (['top-b140200', 'top-b140200d', 'tray-1-rollover', 'tray-2pc-rollover'].includes(boxType)) {
+      pushRow('BW', 'Buffer Wall', 'BW (independent)', Number(p.bufferWallBW ?? 15), 5, 120, 'Independent Buffer Wall width (decoupled from box height H).');
+    }
+    if (boxType === 'tray-hinged-slit') {
+      pushRow('lidWallH', 'Lid Side Walls', p.lidWallHAuto === false ? 'lidWallH' : 'Auto(H)', p.lidWallHAuto === false && Number(p.lidWallH) > 0 ? Number(p.lidWallH) : Number(p.H), 8, 200, 'EngView Lid Side Wall Height (independent of base wall).');
+      pushRow('lidWallAngle', 'Lid Side Walls', 'lidWallAngle (°)', Number(p.lidWallAngle ?? 0), 0, 35, 'EngView Lid Side Wall Taper Angle (0–35°).');
+      pushRow('lidWallCurveR', 'Lid Side Walls', 'lidWallCurveR', Number(p.lidWallCurveR ?? 0), 0, 60, 'EngView Lid Side Wall Corner Fillet Radius (kink-free).');
+    }
+    if (['tray-1-rollover', 'tray-2pc-rollover', 'evf41201', 'evf41220', 'evf41260'].includes(boxType)) {
+      pushRow('trayRollRimWidth', 'Tray', 'trayRollRimWidth', Number(p.trayRollRimWidth ?? 15), 4, 80, 'Roll-over tray top rim width.');
+      pushRow('trayRollFlangeWidth', 'Tray', 'trayRollFlangeWidth', Number(p.trayRollFlangeWidth ?? 12), 4, 80, 'Roll-over tray inner flange width.');
+      pushRow('trayRollEarDepth', 'Tray', 'trayRollEarDepth', Number(p.trayRollEarDepth ?? 18), 4, 80, 'Roll-over tray locking ear depth.');
+    }
+    if (isBag) {
+      const holesOn = p.bagShowHoles !== false;
+      if (holesOn) {
+        pushRow('PW', 'Bag', 'PW', Number(p.PW ?? 40), 0, 120, 'Paper bag top turnover hem (removed when Handle Holes are disabled).');
+        pushRow('bagCR', 'Handles', 'CR', Number(p.bagCR ?? 6), 2, 25, 'Carrying handle rope hole radius (EngView CR).');
+        pushRow('bagOS', 'Handles', 'OS', Number(p.bagOS ?? 16), 4, 80, 'Carrying handle hole vertical offset from top crease.');
+        pushRow('bagDist', 'Handles', p.bagDistAuto ? 'A / 3' : 'Dist', Number(p.bagDist ?? Math.round((p.A || 240) / 3)), 20, 400, 'Carrying handle hole center-to-center spacing.');
+      } else {
+        pushRow('PW', 'Bag', 'Removed (Holes Off)', 0, 0, 120, 'Top hem PW and its equation are removed while Handle Holes are disabled.', true, false);
+      }
+      pushRow('PW1', 'Bag', p.bagPW1Auto ? 'C + 10' : 'PW1', Number(res.PW1 ?? p.PW1 ?? 60), 15, 220, 'Paper bag bottom fold flap (PW1).');
+      pushRow('bagGL', 'Glue Flap', p.bagGLAuto ? 'C / 3' : 'GL', Number(res.bagGL ?? p.bagGL ?? 20), 4, 60, 'Paper bag side seam glue flap width.');
+    }
+
+    // All family specs from EngView engine.paramSpecs[boxType]
     for (const sp of specs) {
+      if (isBag && p.bagShowHoles === false && (sp.code === 'PW' || sp.code === 'bagCR' || sp.code === 'bagOS' || sp.code === 'bagDist')) {
+        continue;
+      }
       let val = null;
       let exprTxt = sp.code;
       let minVal = null;
@@ -290,11 +546,11 @@
         if (sp.ours) val = sp.ours(p);
         else if (sp.expr && typeof sp.expr.fn === 'function') val = sp.expr.fn(p);
         else if (p[sp.code] !== undefined) val = p[sp.code];
-        if (sp.expr && sp.expr.text) exprTxt = sp.expr.text;
+        if (sp.expr && sp.expr.text) exprTxt = typeof sp.expr.text === 'function' ? sp.expr.text(p) : sp.expr.text;
         if (sp.min && typeof sp.min.fn === 'function') minVal = sp.min.fn(p);
         if (sp.max && typeof sp.max.fn === 'function') maxVal = sp.max.fn(p);
       } catch (_err) {
-        // Ignore non-applicable expression for active size
+        // Non-applicable expression for active size
       }
       const isStepLockedExt = (sp.code === 'Ext' || sp.code === 'EXT') && Number(p.STEPs) === 1;
       pushRow(
@@ -305,7 +561,38 @@
         minVal,
         maxVal,
         sp.why || sp.oursNote,
-        isStepLockedExt
+        isStepLockedExt,
+        true
+      );
+    }
+
+    // ZERO TRUNCATION (§6): Include EVERY remaining parameter in engine.paramMeta — explicitly badged Active or Inactive on <boxType>
+    const metaKeys = Object.keys(meta || {});
+    for (const code of metaKeys) {
+      if (seen.has(code)) continue;
+      if (/^window/i.test(code)) continue; // Inner window completely removed per §7
+      const m = meta[code];
+      if (!m || m.kind !== 'parameter') continue;
+      const fams = Array.isArray(m.families) ? m.families : [];
+      const activeHere = fams.length === 0 ? Object.prototype.hasOwnProperty.call(p, code) : fams.includes(boxType);
+      const rawVal = Object.prototype.hasOwnProperty.call(p, code)
+        ? p[code]
+        : m.defaultValue !== undefined
+          ? m.defaultValue
+          : null;
+      const minV = m.min && typeof m.min.value === 'number' ? m.min.value : null;
+      const maxV = m.max && typeof m.max.value === 'number' ? m.max.value : null;
+      pushRow(
+        code,
+        activeHere ? (m.group || 'Family') : 'Inactive on Family',
+        m.defaultExpr || code,
+        rawVal,
+        minV,
+        maxV,
+        m.why || `${code} (${m.name || 'parameter'})${fams.length ? ` — applies to: ${fams.slice(0, 4).join(', ')}${fams.length > 4 ? '…' : ''}` : ''}.`,
+        !activeHere,
+        activeHere,
+        fams
       );
     }
 
@@ -536,8 +823,9 @@
       evBtn.type = 'button';
       evBtn.className = 'mscad-qbtn mscad-qbtn-ev';
       evBtn.id = 'mscad-ev-toggle';
-      evBtn.textContent = 'EngView Table';
-      evBtn.title = 'Open inline-editable EngView 21.10 6-column Parameter Table';
+      evBtn.setAttribute('data-testid', 'parameters-drawer-toggle');
+      evBtn.textContent = 'Parameters';
+      evBtn.title = 'Open full untruncated EngView 21.10 Parameters Table (Active, Formula, Inactive, Caliper)';
       evBtn.addEventListener('click', () => {
         evOpen = !evOpen;
         if (evOpen) impOpen = false;
@@ -618,6 +906,15 @@
     head.appendChild(titleWrap);
     head.appendChild(actions);
 
+    const caliperCard = document.createElement('div');
+    caliperCard.className = 'mscad-caliper-card';
+    caliperCard.id = 'mscad-caliper-card';
+    caliperCard.setAttribute('data-testid', 'caliper-provenance-card');
+
+    const provBar = document.createElement('div');
+    provBar.className = 'mscad-prov-bar';
+    provBar.id = 'mscad-prov-bar';
+
     const toolbar = document.createElement('div');
     toolbar.className = 'mscad-ev-toolbar';
 
@@ -628,7 +925,7 @@
     const searchInp = document.createElement('input');
     searchInp.type = 'search';
     searchInp.className = 'mscad-ev-search';
-    searchInp.placeholder = 'Filter code or name...';
+    searchInp.placeholder = 'Filter code, provenance, or name...';
     searchInp.setAttribute('aria-label', 'Filter parameters');
     searchInp.addEventListener('input', () => {
       evSearch = searchInp.value.trim().toLowerCase();
@@ -644,15 +941,17 @@
     const table = document.createElement('table');
     table.className = 'mscad-ev-table';
     table.innerHTML =
-      '<thead><tr><th>Name</th><th>Group</th><th>Expression</th><th class="num">Value (mm)</th><th class="num">Min</th><th class="num">Max</th></tr></thead><tbody id="mscad-ev-tbody"></tbody>';
+      '<thead><tr><th>Code &amp; Name</th><th>Provenance / Group</th><th>Expression</th><th class="num">Value (mm)</th><th class="num">Min</th><th class="num">Max</th></tr></thead><tbody id="mscad-ev-tbody"></tbody>';
     body.appendChild(table);
 
     const helpBox = document.createElement('div');
     helpBox.className = 'mscad-ev-help';
     helpBox.id = 'mscad-ev-help';
-    helpBox.textContent = 'Edit any unlocked value inline (Enter to commit) or double-click a row for its EngView 21.10 formula and limits.';
+    helpBox.textContent = 'Full parameter coverage (zero truncation). Edit unlocked values inline (Enter to commit) or double-click any row for dependencies & EngView limits.';
 
     evDrawerEl.appendChild(head);
+    evDrawerEl.appendChild(caliperCard);
+    evDrawerEl.appendChild(provBar);
     evDrawerEl.appendChild(toolbar);
     evDrawerEl.appendChild(body);
     evDrawerEl.appendChild(helpBox);
@@ -673,10 +972,88 @@
     const allRows = getEngViewRows(st, eng);
 
     const sub = document.getElementById('mscad-ev-subtitle');
+    const activeCount = allRows.filter((r) => r.activeOnFamily).length;
+    const inactiveCount = allRows.length - activeCount;
     if (sub && st && st.params) {
       const cat = eng && eng.getAllCatalog ? eng.getAllCatalog() : [];
       const item = cat.find((x) => x.id === st.params.boxType);
-      sub.textContent = item ? `${item.label} · ${allRows.length} parameters` : `${st.params.boxType}`;
+      sub.textContent = `${item ? item.label : st.params.boxType} · ${allRows.length} total (${activeCount} active, ${inactiveCount} inactive on family — zero truncation)`;
+    }
+
+    // §2 Caliper Compensation & Provenance card
+    const calEl = document.getElementById('mscad-caliper-card');
+    if (calEl && st && st.params) {
+      const cal = (st.computed && st.computed.resolved && st.computed.resolved.caliperModel) ||
+        (window.__MSCAD_FIXES__ && typeof window.__MSCAD_FIXES__.computeEngViewCaliperModel === 'function'
+          ? window.__MSCAD_FIXES__.computeEngViewCaliperModel(st.params)
+          : null);
+      if (cal) {
+        const isFixed = cal.provenance === 'sample-measured-fixed';
+        calEl.innerHTML = `
+          <div class="mscad-cal-top">
+            <span class="mscad-cal-title">EngView Caliper &amp; Red-Edge Model (${cal.materialClass})</span>
+            <span class="mscad-cal-badge ${isFixed ? 'warn' : 'ok'}">${isFixed ? 'Sample-Measured Fixed Offset' : 'EngView Caliper Formula'}</span>
+            <label class="mscad-cal-fd">FD:
+              <select id="mscad-cal-fd-sel">
+                <option value="fdX"${cal.FD === 'fdX' ? ' selected' : ''}>fdX (Cross-X)</option>
+                <option value="fdY"${cal.FD === 'fdY' ? ' selected' : ''}>fdY (Cross-Y)</option>
+              </select>
+            </label>
+          </div>
+          <div class="mscad-cal-grid">
+            <span><strong>d():</strong> ${fmt(cal.d)} mm</span>
+            <span><strong>C90x:</strong> ${fmt(cal.C90x)} mm</span>
+            <span><strong>C90y:</strong> ${fmt(cal.C90y)} mm</span>
+            <span><strong>LC:</strong> ${fmt(cal.LC)} mm</span>
+            <span><strong>LSCf:</strong> ${fmt(cal.LSCf)} mm</span>
+            <span><strong>LPCorr:</strong> ${fmt(cal.LPCorr)} mm</span>
+            <span><strong>DT:</strong> ${fmt(cal.DT)} mm</span>
+            <span><strong>Red-Edge Trim:</strong> ${fmt(cal.effectiveRedEdgeMM)} mm</span>
+          </div>
+          ${cal.warning ? `<div class="mscad-cal-warn">${cal.warning}</div>` : ''}
+          <div class="mscad-cal-root"><strong>Overhang / Stack-Up Root Cause:</strong> ${cal.overhangRootCause}</div>
+        `;
+        const fdSel = document.getElementById('mscad-cal-fd-sel');
+        if (fdSel) {
+          fdSel.addEventListener('change', () => {
+            if (st.updateParams) {
+              st.updateParams((prev) => ({ ...prev, FD: fdSel.value, fluteDirection: fdSel.value }));
+            }
+          });
+        }
+      }
+    }
+
+    // Provenance filter pills
+    const provBar = document.getElementById('mscad-prov-bar');
+    if (provBar) {
+      const counts = {
+        all: allRows.length,
+        active: allRows.filter((r) => r.provenance === 'active').length,
+        formula: allRows.filter((r) => r.provenance === 'formula').length,
+        custom: allRows.filter((r) => r.provenance === 'custom').length,
+        inactive: allRows.filter((r) => r.provenance === 'inactive').length,
+      };
+      const pItems = [
+        { id: 'all', label: `All (${counts.all})` },
+        { id: 'active', label: `Active (${counts.active})` },
+        { id: 'formula', label: `Formula-Driven (${counts.formula})` },
+        { id: 'custom', label: `Custom / Studio (${counts.custom})` },
+        { id: 'inactive', label: `Inactive on ${st && st.params ? st.params.boxType : 'family'} (${counts.inactive})` },
+      ];
+      provBar.innerHTML = '';
+      for (const pi of pItems) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'mscad-prov-btn' + (evProvFilter === pi.id ? ' active' : '');
+        b.dataset.provFilter = pi.id;
+        b.textContent = pi.label;
+        b.addEventListener('click', () => {
+          evProvFilter = pi.id;
+          syncEvDrawer();
+        });
+        provBar.appendChild(b);
+      }
     }
 
     // Group filter buttons
@@ -699,9 +1076,10 @@
     }
 
     const rows = allRows.filter((r) => {
+      if (evProvFilter !== 'all' && r.provenance !== evProvFilter) return false;
       if (evGroupFilter !== 'All' && r.group !== evGroupFilter) return false;
       if (evSearch) {
-        const hay = `${r.code} ${r.name} ${r.group} ${r.expr}`.toLowerCase();
+        const hay = `${r.code} ${r.name} ${r.group} ${r.expr} ${r.provenanceLabel} ${r.boxFamily}`.toLowerCase();
         if (!hay.includes(evSearch)) return false;
       }
       return true;
@@ -714,6 +1092,9 @@
 
     for (const r of rows) {
       const tr = document.createElement('tr');
+      tr.dataset.paramCode = r.code;
+      tr.dataset.provenance = r.provenance;
+      if (!r.activeOnFamily) tr.classList.add('mscad-ev-inactive-row');
       if (selectedHelpCode === r.code) tr.classList.add('selected');
 
       const tdName = document.createElement('td');
@@ -726,8 +1107,13 @@
       }
 
       const tdGrp = document.createElement('td');
+      const provBadge = document.createElement('span');
+      provBadge.className = `mscad-prov-badge prov-${r.provenance}`;
+      provBadge.textContent = r.provenanceLabel;
+      tdGrp.appendChild(provBadge);
       const grpEl = document.createElement('span');
       grpEl.className = 'mscad-ev-grp';
+      grpEl.style.marginLeft = '4px';
       grpEl.textContent = r.group;
       tdGrp.appendChild(grpEl);
 
@@ -1352,6 +1738,698 @@
     noteEl.textContent = `${sel.pressClass} · Knife status: ${sel.knifeState === 'overlap' ? 'Check spacing' : 'Clean polygon-verified'}`;
   }
 
+  // ==========================================================================
+  // 6. §5 DIMENSIONS QUICK-ACCESS SHORTCUTS (Family-Scoped, Synced w/ Locate & Advanced)
+  // ==========================================================================
+  function getShortcutSpecsForFamily(p, res) {
+    const bt = String((p && p.boxType) || '');
+    const out = [];
+    if (bt === 'paper-bag') {
+      if (p.bagShowHoles !== false) {
+        out.push({ code: 'PW', key: 'PW', label: 'Top Hem (PW)', dock: 'glue', val: p.PW ?? 40 });
+        out.push({ code: 'bagCR', key: 'bagCR', label: 'Handle Hole R', dock: 'glue', val: p.bagCR ?? 6 });
+        out.push({ code: 'bagDist', key: 'bagDist', label: 'Handle Spacing', dock: 'glue', val: p.bagDist ?? Math.round((p.A || 240) / 3) });
+      }
+      out.push({ code: 'PW1', key: 'PW1', label: 'Bottom Fold (PW1)', dock: 'glue', val: res.PW1 ?? p.PW1 ?? 60 });
+      out.push({ code: 'bagGL', key: 'bagGL', label: 'Glue Seam (GL)', dock: 'glue', val: res.bagGL ?? p.bagGL ?? 20 });
+      return out;
+    }
+    if (['tray-4-glued', 'tray-4-with-lid', 'tray-6-glued', 'tray-6-double-lid'].includes(bt)) {
+      out.push({ code: 'DxT', key: 'DxT', label: '4C/6C Corner Taper', dock: 'flaps', val: p.DxT ?? 2 });
+      out.push({ code: 'CSW', key: 'CSW', label: 'Corner Flap Bevel', dock: 'flaps', val: p.CSW ?? 3 });
+      out.push({ code: 'LH', key: 'LH', label: 'Lid Height (LH)', dock: 'flaps', val: res.trayLidH ?? p.LH ?? p.H });
+      out.push({ code: 'ALid', key: 'trayLidAllowance', label: 'Lid Clearance', dock: 'flaps', val: p.trayLidAllowance ?? Number((2 * (p.d || 0.5)).toFixed(2)) });
+      if (bt === 'tray-6-glued' || bt === 'tray-6-double-lid') {
+        out.push({ code: 'FPH', key: 'trayFPH', label: 'Lid Front Flap', dock: 'flaps', val: p.trayFPH ?? 20 });
+      }
+      return out;
+    }
+    if (['top-b140200', 'top-b140200d', 'tray-1-rollover', 'tray-2pc-rollover', 'evf41201', 'evf41220', 'evf41260'].includes(bt)) {
+      if (['top-b140200', 'top-b140200d', 'tray-1-rollover', 'tray-2pc-rollover'].includes(bt)) {
+        out.push({ code: 'BW', key: 'bufferWallBW', label: 'Buffer Wall (BW)', dock: 'package', val: p.bufferWallBW ?? 15 });
+      }
+      if (['tray-1-rollover', 'tray-2pc-rollover', 'evf41201', 'evf41220', 'evf41260'].includes(bt)) {
+        out.push({ code: 'trayRollRimWidth', key: 'trayRollRimWidth', label: 'Tray Rim Width', dock: 'flaps', val: p.trayRollRimWidth ?? 15 });
+        out.push({ code: 'trayRollFlangeWidth', key: 'trayRollFlangeWidth', label: 'Inner Flange', dock: 'flaps', val: p.trayRollFlangeWidth ?? 12 });
+        out.push({ code: 'trayRollEarDepth', key: 'trayRollEarDepth', label: 'Lock Ear Depth', dock: 'flaps', val: p.trayRollEarDepth ?? 18 });
+      }
+      return out;
+    }
+    if (bt === 'tray-hinged-slit') {
+      out.push({ code: 'lidWallH', key: 'lidWallH', label: 'Lid Wall H', dock: 'flaps', val: p.lidWallHAuto === false && p.lidWallH > 0 ? p.lidWallH : p.H });
+      out.push({ code: 'lidWallAngle', key: 'lidWallAngle', label: 'Lid Wall Angle °', dock: 'flaps', val: p.lidWallAngle ?? 0 });
+      out.push({ code: 'lidWallCurveR', key: 'lidWallCurveR', label: 'Lid Wall Curve R', dock: 'flaps', val: p.lidWallCurveR ?? 0 });
+      return out;
+    }
+    // Standard folding cartons
+    if (res.DFH !== undefined || ['tuck-end', 'crash-lock', 'snap-lock', 'basic', 'seal-end'].includes(bt)) {
+      out.push({ code: 'DFH', key: 'DFH', label: 'Dust Flap (DFH)', dock: 'flaps', val: res.DFH ?? p.DFH ?? 20 });
+    }
+    if (['tuck-end', 'crash-lock', 'snap-lock', 'basic'].includes(bt)) {
+      out.push({ code: 'TEH', key: 'TEH', label: 'Tuck End (TEH)', dock: 'tuckend', val: p.TEH ?? 15 });
+    }
+    if (res.GL !== undefined || ['tuck-end', 'crash-lock', 'snap-lock', 'basic', 'seal-end', 'simple-carton'].includes(bt)) {
+      out.push({ code: 'GL', key: 'GL', label: 'Glue Flap (GL)', dock: 'glue', val: res.GL ?? p.GL ?? 15 });
+    }
+    if (bt === 'crash-lock' || (bt === 'basic' && p.basicBottomClosure === 'crash-lock')) {
+      out.push({ code: 'SNT', key: 'SNT', label: 'Crash Notch (SNT)', dock: 'base', val: p.SNT ?? 12 });
+    }
+    return out;
+  }
+
+  function locateParamOnCanvas(code, label) {
+    const st = window.__MSCAD_STATE__;
+    if (!st || !st.params) return;
+    const p = st.params;
+    const res = (st.computed && st.computed.resolved) || {};
+    const key = resolveEditableParamKey(code, p);
+    const val = key && p[key] !== undefined ? p[key] : res[code];
+    const rel = PARAM_PROVENANCE_META[code] || { dependsOn: [], affects: [], tier: key ? 'measured' : 'formula' };
+    pinnedReadout = {
+      code,
+      partLabel: label || code,
+      value: val,
+      unit: /Angle|GLA|CLPA|CLFA/i.test(code) ? '°' : 'mm',
+      dependsOn: rel.dependsOn,
+      affects: rel.affects,
+      tier: rel.tier,
+      zoneId: inferZoneForCode(code),
+      located: true,
+    };
+    renderPinnedReadout();
+  }
+
+  function syncDimensionsShortcuts() {
+    const st = window.__MSCAD_STATE__;
+    if (!st || !st.params) return;
+    const host =
+      document.querySelector('[data-testid="dock-panel-column"][data-active-dock="package"] aside') ||
+      document.querySelector('[data-testid="dock-panel-column"][data-active-dock="package"] [data-testid="system-panel"]') ||
+      document.querySelector('[data-testid="dock-panel-column"] [data-dock-group="package"]');
+    if (!host) return;
+    const res = (st.computed && st.computed.resolved) || {};
+    const specs = getShortcutSpecsForFamily(st.params, res);
+
+    if (!shortcutsEl || !host.contains(shortcutsEl)) {
+      const existing = host.querySelector('#mscad-dim-shortcuts');
+      if (existing) existing.remove();
+      shortcutsEl = document.createElement('div');
+      shortcutsEl.id = 'mscad-dim-shortcuts';
+      shortcutsEl.setAttribute('data-testid', 'dimensions-quick-shortcuts');
+      host.appendChild(shortcutsEl);
+    }
+
+    if (!specs.length) {
+      shortcutsEl.style.display = 'none';
+      return;
+    }
+    shortcutsEl.style.display = '';
+    const sig = `${st.params.boxType}:${specs.map((s) => s.code).join(',')}:${st.params.bagShowHoles !== false}`;
+    if (shortcutsEl.dataset.sig !== sig) {
+      shortcutsEl.dataset.sig = sig;
+      shortcutsEl.innerHTML = '';
+
+      const hdr = document.createElement('div');
+      hdr.className = 'mscad-sc-hdr';
+      hdr.innerHTML = '<span>Quick Shortcuts</span><span class="mscad-sc-sub">Advanced panels intact</span>';
+      shortcutsEl.appendChild(hdr);
+
+      const errBanner = document.createElement('div');
+      errBanner.className = 'mscad-sc-err';
+      errBanner.style.display = 'none';
+      shortcutsEl.appendChild(errBanner);
+
+      for (const sp of specs) {
+        const row = document.createElement('div');
+        row.className = 'mscad-sc-row';
+        row.dataset.shortcutCode = sp.code;
+        row.setAttribute('data-testid', `shortcut-row-${sp.code}`);
+
+        const codeSpan = document.createElement('span');
+        codeSpan.className = 'mscad-sc-code';
+        codeSpan.textContent = sp.code;
+        codeSpan.title = sp.label;
+
+        const lblSpan = document.createElement('span');
+        lblSpan.className = 'mscad-sc-lbl';
+        lblSpan.textContent = sp.label;
+
+        const inp = document.createElement('input');
+        inp.type = 'number';
+        inp.step = '0.5';
+        inp.className = 'mscad-sc-inp';
+        inp.dataset.scKey = sp.key;
+        inp.dataset.scCode = sp.code;
+        inp.value = fmt(sp.val);
+        inp.setAttribute('aria-label', `${sp.label} quick input`);
+
+        const commitSc = () => {
+          const curSt = window.__MSCAD_STATE__;
+          if (!curSt || !curSt.params) return;
+          const nv = parseFloat(inp.value);
+          const { min, max } = getSafeBounds(sp.code, curSt.params.boxType, null, null);
+          if (!Number.isFinite(nv) || (min !== null && nv < min - 1e-6) || (max !== null && nv > max + 1e-6)) {
+            inp.classList.add('mscad-invalid');
+            errBanner.style.display = '';
+            errBanner.textContent = `${sp.code} rejected: must be ${min !== null ? `>= ${fmt(min)}` : ''}${min !== null && max !== null ? ' and ' : ''}${max !== null ? `<= ${fmt(max)}` : ''} mm (no silent clamping).`;
+            return;
+          }
+          inp.classList.remove('mscad-invalid');
+          errBanner.style.display = 'none';
+          commitParamChange(sp.key, nv);
+        };
+        inp.addEventListener('change', commitSc);
+        inp.addEventListener('keydown', (ev) => {
+          if (ev.key === 'Enter') {
+            ev.preventDefault();
+            commitSc();
+            inp.blur();
+          }
+        });
+
+        const locBtn = document.createElement('button');
+        locBtn.type = 'button';
+        locBtn.className = 'mscad-sc-btn';
+        locBtn.textContent = 'Locate';
+        locBtn.title = `Locate & inspect ${sp.code}`;
+        locBtn.addEventListener('click', () => locateParamOnCanvas(sp.code, sp.label));
+
+        const advBtn = document.createElement('button');
+        advBtn.type = 'button';
+        advBtn.className = 'mscad-sc-btn adv';
+        advBtn.setAttribute('data-testid', `shortcut-adv-${sp.code}`);
+        advBtn.textContent = 'Adv ▸';
+        advBtn.title = `Open dedicated Advanced panel (${sp.dock}) with AUTO toggles & dependencies`;
+        advBtn.addEventListener('click', () => {
+          const curSt = window.__MSCAD_STATE__;
+          if (curSt && curSt.setActiveDock) curSt.setActiveDock(sp.dock);
+        });
+
+        row.appendChild(codeSpan);
+        row.appendChild(lblSpan);
+        row.appendChild(inp);
+        row.appendChild(locBtn);
+        row.appendChild(advBtn);
+        shortcutsEl.appendChild(row);
+      }
+    } else {
+      // Refresh displayed values without clobbering focused input
+      for (const sp of specs) {
+        const inp = shortcutsEl.querySelector(`input[data-sc-code="${sp.code}"]`);
+        if (inp && document.activeElement !== inp && !inp.classList.contains('mscad-invalid')) {
+          inp.value = fmt(sp.val);
+        }
+      }
+    }
+  }
+
+  // ==========================================================================
+  // 7. §8 PAPER BAG TOP DISPLAY-BAR TOGGLE (Handle Holes + PW Hem)
+  // ==========================================================================
+  function syncBagHolesToggle() {
+    const st = window.__MSCAD_STATE__;
+    const strip = document.querySelector('[data-testid="display-strip"]');
+    if (!strip || !st || !st.params) return;
+    const isBag = st.params.boxType === 'paper-bag';
+
+    if (!isBag) {
+      if (bagToggleWrapEl && bagToggleWrapEl.parentNode) {
+        bagToggleWrapEl.parentNode.removeChild(bagToggleWrapEl);
+      }
+      return;
+    }
+
+    if (!bagToggleWrapEl || !strip.contains(bagToggleWrapEl)) {
+      bagToggleWrapEl = document.createElement('label');
+      bagToggleWrapEl.className = 'mscad-bag-holes-toggle';
+      bagToggleWrapEl.setAttribute('data-testid', 'bag-holes-toggle-wrap');
+      bagToggleWrapEl.title = 'Enable or delete Paper Bag carrying handle holes (unchecking also removes PW top hem & PW equation)';
+
+      const cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.id = 'mscad-bag-holes-cb';
+      cb.setAttribute('data-testid', 'bag-holes-toggle');
+      cb.addEventListener('change', () => {
+        const curSt = window.__MSCAD_STATE__;
+        if (curSt && curSt.updateParams) {
+          curSt.updateParams((prev) => ({ ...prev, bagShowHoles: cb.checked }));
+        }
+      });
+
+      const txt = document.createElement('span');
+      txt.textContent = 'Handle Holes + PW Hem';
+
+      bagToggleWrapEl.appendChild(cb);
+      bagToggleWrapEl.appendChild(txt);
+      strip.appendChild(bagToggleWrapEl);
+    }
+
+    const cb = bagToggleWrapEl.querySelector('#mscad-bag-holes-cb');
+    if (cb) cb.checked = st.params.bagShowHoles !== false;
+  }
+
+  // ==========================================================================
+  // 8. §6 2D SINGLE-CLICK PINNED READOUT & DOUBLE-CLICK FLOATING PART INSPECTOR
+  // ==========================================================================
+  const PART_ZONES = {
+    'glue-flap': {
+      title: 'Glue Flap',
+      codes: ['GL', 'GLA', 'GLA1', 'GLC'],
+      autoMap: { GL: 'glAuto' },
+      defaults: { GL: 15, GLA: 15, GLA1: 15, GLC: 0.5 },
+    },
+    'dust-flap': {
+      title: 'Dust Flap',
+      codes: ['DFH', 'DFC', 'Z', 'ZZ'],
+      autoMap: { DFH: 'DFHAuto', DFC: 'DFCAuto' },
+      defaults: { DFH: 20, DFC: 0.75 },
+    },
+    'tuck-end': {
+      title: 'Tuck End Flap',
+      codes: ['TEH', 'TER', 'TEC', 'LSC'],
+      autoMap: { TER: 'TERAuto' },
+      defaults: { TEH: 15, TER: 8, TEC: 0.5, LSC: 0.5 },
+    },
+    'crash-lock': {
+      title: 'Crash-Lock Base',
+      codes: ['SNT', 'Ext', 'CLPA', 'CLFA'],
+      autoMap: { Ext: 'ExtAuto' },
+      defaults: { SNT: 12, Ext: 0, CLPA: 87, CLFA: 70 },
+    },
+    '4c-6c-corner': {
+      title: '4C / 6C Corners & Lid',
+      codes: ['DxT', 'DyT', 'CSW', 'LH', 'ALid', 'FPH'],
+      autoMap: { LH: 'trayLidHeightAuto', ALid: 'trayLidAllowanceAuto', FPH: 'trayFPHAuto' },
+      defaults: { DxT: 2, DyT: 2, CSW: 3, LH: 30, trayLidAllowance: 1, trayFPH: 20 },
+    },
+    'lid-wall': {
+      title: 'Lid Side Walls',
+      codes: ['lidWallH', 'lidWallAngle', 'lidWallCurveR'],
+      autoMap: { lidWallH: 'lidWallHAuto' },
+      defaults: { lidWallH: 40, lidWallAngle: 0, lidWallCurveR: 0 },
+    },
+    'buffer-wall': {
+      title: 'Buffer Wall',
+      codes: ['BW', 'H'],
+      autoMap: {},
+      defaults: { bufferWallBW: 15 },
+    },
+    'bag-handle': {
+      title: 'Paper Bag & Handles',
+      codes: ['PW', 'PW1', 'bagGL', 'bagCR', 'bagOS', 'bagDist'],
+      autoMap: { PW1: 'bagPW1Auto', bagGL: 'bagGLAuto', bagDist: 'bagDistAuto' },
+      defaults: { PW: 40, PW1: 60, bagGL: 20, bagCR: 6, bagOS: 16, bagDist: 80 },
+    },
+    'main-panel': {
+      title: 'Main Body Dimensions',
+      codes: ['A', 'B', 'H', 'd'],
+      autoMap: {},
+      defaults: { A: 100, B: 60, H: 120, d: 0.5 },
+    },
+  };
+
+  function inferZoneForCode(code) {
+    if (['GL', 'GLA', 'GLA1', 'GLC'].includes(code)) return 'glue-flap';
+    if (['DFH', 'DFC', 'Z', 'ZZ', 'PH'].includes(code)) return 'dust-flap';
+    if (['TEH', 'TER', 'TEC', 'LSC', 'TCRCustom'].includes(code)) return 'tuck-end';
+    if (['SNT', 'Ext', 'EXT', 'CLPA', 'CLFA'].includes(code)) return 'crash-lock';
+    if (['DxT', 'DyT', 'CSW', 'LH', 'ALid', 'FPH', 'trayLidAllowance', 'trayFPH'].includes(code)) return '4c-6c-corner';
+    if (['lidWallH', 'lidWallAngle', 'lidWallCurveR'].includes(code)) return 'lid-wall';
+    if (['BW', 'bufferWallBW'].includes(code)) return 'buffer-wall';
+    if (['PW', 'PW1', 'bagGL', 'bagCR', 'bagOS', 'bagDist'].includes(code)) return 'bag-handle';
+    return 'main-panel';
+  }
+
+  function classifyHitToZone(hit, boxType) {
+    const cid = String((hit && hit.componentId) || '').toLowerCase();
+    const title = String((hit && hit.title) || '').toLowerCase();
+    const prims = (hit && Array.isArray(hit.primaryParamIds) ? hit.primaryParamIds : []);
+    if (boxType === 'paper-bag') return 'bag-handle';
+    if (/glue/i.test(cid) || /glue/i.test(title) || prims.includes('GL')) return 'glue-flap';
+    if (/dust/i.test(cid) || /dust/i.test(title) || prims.includes('DFH')) return 'dust-flap';
+    if (/tuck/i.test(cid) || /tuck/i.test(title) || prims.includes('TEH')) return 'tuck-end';
+    if (/crash|snap|bottom-lock/i.test(cid) || /crash/i.test(title) || prims.includes('SNT')) return 'crash-lock';
+    if (boxType === 'tray-hinged-slit' && /lid|wall/i.test(title)) return 'lid-wall';
+    if (['top-b140200', 'top-b140200d'].includes(boxType) && /buffer|wall/i.test(title)) return 'buffer-wall';
+    if (['tray-4-glued', 'tray-4-with-lid', 'tray-6-glued', 'tray-6-double-lid'].includes(boxType) && /corner|lid|flap|wall/i.test(title)) return '4c-6c-corner';
+    if (prims.length > 0) return inferZoneForCode(prims[0]);
+    return 'main-panel';
+  }
+
+  function renderPinnedReadout() {
+    if (!pinnedReadout) {
+      if (readoutEl) readoutEl.classList.remove('open');
+      return;
+    }
+    if (!readoutEl || !document.body.contains(readoutEl)) {
+      readoutEl = document.createElement('div');
+      readoutEl.id = 'mscad-part-readout';
+      readoutEl.setAttribute('data-testid', 'part-click-readout');
+      document.body.appendChild(readoutEl);
+    }
+    const r = pinnedReadout;
+    readoutEl.className = 'open';
+    const depChips = (r.dependsOn && r.dependsOn.length ? r.dependsOn : ['Independent'])
+      .map((c) => `<span class="mscad-chip dep">${c}</span>`)
+      .join('');
+    const affChips = (r.affects && r.affects.length ? r.affects : ['Local geometry'])
+      .map((c) => `<span class="mscad-chip aff">${c}</span>`)
+      .join('');
+    readoutEl.innerHTML = `
+      <div class="mscad-ro-head">
+        <span class="mscad-ro-code">${r.code}</span>
+        <span class="mscad-ro-label">${r.partLabel}</span>
+        <span class="mscad-tier tier-${r.tier}">${r.tier}</span>
+        <button type="button" class="mscad-ro-close" aria-label="Close readout">×</button>
+      </div>
+      <div class="mscad-ro-val">
+        <strong>${fmt(r.value)} ${r.unit || 'mm'}</strong>
+        <span class="mscad-ro-sync">${r.located ? '● Locate synced' : ''}</span>
+      </div>
+      <div class="mscad-ro-chips">
+        <div><span class="mscad-chip-lbl">Depends on:</span> ${depChips}</div>
+        <div><span class="mscad-chip-lbl">Affects:</span> ${affChips}</div>
+      </div>
+      <div class="mscad-ro-foot">
+        <button type="button" class="mscad-ro-inspect" data-testid="readout-open-inspector">Inspect Part (Double-Click)</button>
+      </div>
+    `;
+    readoutEl.querySelector('.mscad-ro-close').addEventListener('click', () => {
+      pinnedReadout = null;
+      renderPinnedReadout();
+    });
+    readoutEl.querySelector('.mscad-ro-inspect').addEventListener('click', () => {
+      openFloatingInspector(r.zoneId, window.innerWidth * 0.42, window.innerHeight * 0.28);
+    });
+  }
+
+  function openFloatingInspector(zoneId, clientX, clientY) {
+    const st = window.__MSCAD_STATE__;
+    if (!st || !st.params) return;
+    const spec = PART_ZONES[zoneId] || PART_ZONES['main-panel'];
+    const p = st.params;
+
+    // Filter out PW/handles when bag holes are disabled
+    const activeCodes = spec.codes.filter((c) => {
+      if (zoneId === 'bag-handle' && p.bagShowHoles === false && ['PW', 'bagCR', 'bagOS', 'bagDist'].includes(c)) {
+        return false;
+      }
+      return true;
+    });
+
+    // Capture exact snapshot of touched keys + auto flags for clean Cancel revert
+    const snapshot = {};
+    for (const c of activeCodes) {
+      const k = resolveEditableParamKey(c, p);
+      if (k && Object.prototype.hasOwnProperty.call(p, k)) snapshot[k] = p[k];
+      const autoK = spec.autoMap && spec.autoMap[c];
+      if (autoK && Object.prototype.hasOwnProperty.call(p, autoK)) snapshot[autoK] = p[autoK];
+    }
+    if (zoneId === '4c-6c-corner') {
+      snapshot.DxT = p.DxT;
+      snapshot.DyT = p.DyT;
+    }
+
+    const x = Math.max(16, Math.min(window.innerWidth - 360, (clientX || 360) + 14));
+    const y = Math.max(64, Math.min(window.innerHeight - 340, (clientY || 180) - 24));
+
+    floatingInspector = {
+      zoneId,
+      title: spec.title,
+      codes: activeCodes,
+      autoMap: spec.autoMap || {},
+      defaults: spec.defaults || {},
+      x,
+      y,
+      snapshot,
+      errorMsg: null,
+    };
+    renderFloatingInspector();
+  }
+
+  function renderFloatingInspector() {
+    if (!floatingInspector) {
+      if (inspectorEl) inspectorEl.classList.remove('open');
+      return;
+    }
+    const st = window.__MSCAD_STATE__;
+    if (!st || !st.params) return;
+    const p = st.params;
+    const res = (st.computed && st.computed.resolved) || {};
+    const fi = floatingInspector;
+
+    if (!inspectorEl || !document.body.contains(inspectorEl)) {
+      inspectorEl = document.createElement('div');
+      inspectorEl.id = 'mscad-part-inspector';
+      inspectorEl.setAttribute('data-testid', 'part-dblclick-inspector');
+      document.body.appendChild(inspectorEl);
+    }
+
+    inspectorEl.className = 'open';
+    inspectorEl.style.left = `${fi.x}px`;
+    inspectorEl.style.top = `${fi.y}px`;
+    inspectorEl.innerHTML = '';
+
+    // Draggable header
+    const head = document.createElement('div');
+    head.className = 'mscad-pi-head';
+    head.setAttribute('data-testid', 'inspector-drag-handle');
+    head.innerHTML = `<span class="mscad-pi-title">⠿ ${fi.title} Inspector</span><span class="mscad-pi-scope">${p.boxType}</span>`;
+
+    const closeTop = document.createElement('button');
+    closeTop.type = 'button';
+    closeTop.className = 'mscad-pi-x';
+    closeTop.textContent = '×';
+    closeTop.setAttribute('aria-label', 'Close Part Inspector');
+    closeTop.addEventListener('click', () => {
+      floatingInspector = null;
+      renderFloatingInspector();
+    });
+    head.appendChild(closeTop);
+
+    // Drag logic
+    head.addEventListener('mousedown', (ev) => {
+      if (ev.target === closeTop) return;
+      ev.preventDefault();
+      const startX = ev.clientX;
+      const startY = ev.clientY;
+      const origX = fi.x;
+      const origY = fi.y;
+      const onMove = (me) => {
+        fi.x = Math.max(8, Math.min(window.innerWidth - 340, origX + (me.clientX - startX)));
+        fi.y = Math.max(52, Math.min(window.innerHeight - 120, origY + (me.clientY - startY)));
+        if (inspectorEl) {
+          inspectorEl.style.left = `${fi.x}px`;
+          inspectorEl.style.top = `${fi.y}px`;
+        }
+      };
+      const onUp = () => {
+        window.removeEventListener('mousemove', onMove);
+        window.removeEventListener('mouseup', onUp);
+      };
+      window.addEventListener('mousemove', onMove);
+      window.addEventListener('mouseup', onUp);
+    });
+
+    const errBox = document.createElement('div');
+    errBox.className = 'mscad-pi-err';
+    errBox.setAttribute('data-testid', 'inspector-validation-error');
+    if (fi.errorMsg) {
+      errBox.textContent = fi.errorMsg;
+      errBox.style.display = '';
+    } else {
+      errBox.style.display = 'none';
+    }
+
+    const body = document.createElement('div');
+    body.className = 'mscad-pi-body';
+
+    for (const code of fi.codes) {
+      const key = resolveEditableParamKey(code, p);
+      const isReadOnly = !key || code === 'Z' || code === 'ZZ';
+      const curVal = code === 'Z' ? 7 : code === 'ZZ' ? 2 : (key && p[key] !== undefined ? p[key] : res[code]);
+      const { min, max } = getSafeBounds(code, p.boxType, null, null);
+      const autoKey = fi.autoMap[code];
+      const isAutoOn = autoKey ? !!p[autoKey] : false;
+      const unit = /Angle|GLA|CLPA|CLFA/i.test(code) ? '°' : 'mm';
+
+      const row = document.createElement('div');
+      row.className = 'mscad-pi-row';
+      row.dataset.inspectorCode = code;
+
+      const left = document.createElement('div');
+      left.className = 'mscad-pi-left';
+      left.innerHTML = `<span class="mscad-ev-code">${code}</span><span class="mscad-pi-bounds">${min !== null ? fmt(min) : '—'}..${max !== null ? fmt(max) : '—'} ${unit}</span>`;
+
+      const right = document.createElement('div');
+      right.className = 'mscad-pi-right';
+
+      if (autoKey && Object.prototype.hasOwnProperty.call(p, autoKey)) {
+        const autoLbl = document.createElement('label');
+        autoLbl.className = 'mscad-pi-auto';
+        const autoCb = document.createElement('input');
+        autoCb.type = 'checkbox';
+        autoCb.checked = isAutoOn;
+        autoCb.setAttribute('data-testid', `inspector-auto-${code}`);
+        autoCb.addEventListener('change', () => {
+          st.updateParams((prev) => ({ ...prev, [autoKey]: autoCb.checked }));
+        });
+        autoLbl.appendChild(autoCb);
+        autoLbl.appendChild(document.createTextNode('AUTO'));
+        right.appendChild(autoLbl);
+      }
+
+      if (isReadOnly) {
+        const ro = document.createElement('span');
+        ro.className = 'mscad-ev-computed';
+        ro.textContent = `${fmt(curVal)} ${unit}`;
+        right.appendChild(ro);
+      } else {
+        const inp = document.createElement('input');
+        inp.type = 'number';
+        inp.className = 'mscad-pi-inp';
+        inp.step = code === 'd' || code === 'DFC' || code === 'GLC' || code === 'TEC' ? '0.1' : '0.5';
+        inp.value = fmt(curVal);
+        inp.setAttribute('data-testid', `inspector-input-${code}`);
+        inp.setAttribute('aria-label', `${code} value (${unit})`);
+
+        const commitField = () => {
+          if (!floatingInspector || floatingInspector !== fi) return;
+          const nv = parseFloat(inp.value);
+          const below = min !== null && nv < min - 1e-6;
+          const above = max !== null && nv > max + 1e-6;
+          if (!Number.isFinite(nv) || below || above) {
+            inp.classList.add('mscad-invalid');
+            const reason = !Number.isFinite(nv)
+              ? `${code} rejected: enter a valid numeric value.`
+              : below
+                ? `${code} rejected: ${fmt(nv)} ${unit} is below minimum floor ${fmt(min)} ${unit} (no silent clamping). Value unchanged.`
+                : `${code} rejected: ${fmt(nv)} ${unit} exceeds maximum ceiling ${fmt(max)} ${unit} (no silent clamping). Value unchanged.`;
+            fi.errorMsg = reason;
+            errBox.textContent = reason;
+            errBox.style.display = '';
+            return;
+          }
+          inp.classList.remove('mscad-invalid');
+          fi.errorMsg = null;
+          errBox.style.display = 'none';
+          commitParamChange(key, nv);
+        };
+        inp.addEventListener('change', commitField);
+        inp.addEventListener('keydown', (ev) => {
+          if (ev.key === 'Enter') {
+            ev.preventDefault();
+            commitField();
+          }
+        });
+        right.appendChild(inp);
+      }
+
+      row.appendChild(left);
+      row.appendChild(right);
+      body.appendChild(row);
+    }
+
+    const foot = document.createElement('div');
+    foot.className = 'mscad-pi-foot';
+
+    const btnCancel = document.createElement('button');
+    btnCancel.type = 'button';
+    btnCancel.className = 'mscad-pi-btn';
+    btnCancel.setAttribute('data-testid', 'inspector-cancel');
+    btnCancel.textContent = 'Cancel';
+    btnCancel.addEventListener('mousedown', (ev) => ev.preventDefault());
+    btnCancel.addEventListener('click', () => {
+      const snap = fi.snapshot ? { ...fi.snapshot } : null;
+      floatingInspector = null;
+      renderFloatingInspector();
+      const curSt = window.__MSCAD_STATE__;
+      if (curSt && curSt.updateParams && snap) {
+        curSt.updateParams((prev) => ({ ...prev, ...snap }));
+      }
+    });
+
+    const btnReset = document.createElement('button');
+    btnReset.type = 'button';
+    btnReset.className = 'mscad-pi-btn';
+    btnReset.setAttribute('data-testid', 'inspector-reset');
+    btnReset.textContent = 'Reset';
+    btnReset.addEventListener('mousedown', (ev) => ev.preventDefault());
+    btnReset.addEventListener('click', () => {
+      const curSt = window.__MSCAD_STATE__;
+      if (curSt && curSt.updateParams) {
+        const patch = { ...fi.defaults };
+        for (const ak of Object.values(fi.autoMap || {})) {
+          patch[ak] = true;
+        }
+        curSt.updateParams((prev) => ({ ...prev, ...patch }));
+      }
+      fi.errorMsg = null;
+    });
+
+    const btnClose = document.createElement('button');
+    btnClose.type = 'button';
+    btnClose.className = 'mscad-pi-btn primary';
+    btnClose.setAttribute('data-testid', 'inspector-close');
+    btnClose.textContent = 'Done';
+    btnClose.addEventListener('mousedown', (ev) => ev.preventDefault());
+    btnClose.addEventListener('click', () => {
+      floatingInspector = null;
+      renderFloatingInspector();
+    });
+
+    foot.appendChild(btnCancel);
+    foot.appendChild(btnReset);
+    foot.appendChild(btnClose);
+
+    inspectorEl.appendChild(head);
+    inspectorEl.appendChild(errBox);
+    inspectorEl.appendChild(body);
+    inspectorEl.appendChild(foot);
+  }
+
+  window.addEventListener('mscad:part-click', (ev) => {
+    const d = (ev && ev.detail) || {};
+    const st = window.__MSCAD_STATE__;
+    if (!st || !st.params) return;
+    const hit = d.hit;
+    const zoneId = classifyHitToZone(hit, st.params.boxType);
+    const spec = PART_ZONES[zoneId] || PART_ZONES['main-panel'];
+    const code = (hit && hit.primaryParamIds && hit.primaryParamIds[0]) || spec.codes[0] || 'A';
+    const key = resolveEditableParamKey(code, st.params);
+    const res = (st.computed && st.computed.resolved) || {};
+    const val = key && st.params[key] !== undefined ? st.params[key] : res[code];
+    const rel = PARAM_PROVENANCE_META[code] || { dependsOn: [], affects: [], tier: key ? 'measured' : 'unbound' };
+    pinnedReadout = {
+      code,
+      partLabel: (hit && hit.title) || spec.title,
+      value: val,
+      unit: /Angle|GLA|CLPA|CLFA/i.test(code) ? '°' : 'mm',
+      dependsOn: rel.dependsOn,
+      affects: rel.affects,
+      tier: hit ? rel.tier : 'unbound',
+      zoneId,
+      located: !!hit,
+    };
+    renderPinnedReadout();
+  });
+
+  window.addEventListener('mscad:part-dblclick', (ev) => {
+    const d = (ev && ev.detail) || {};
+    const st = window.__MSCAD_STATE__;
+    if (!st || !st.params) return;
+    const zoneId = classifyHitToZone(d.hit, st.params.boxType);
+    openFloatingInspector(zoneId, d.clientX, d.clientY);
+  });
+
+  // Expose helper for programmatic inspection / testing
+  window.__MSCAD_STUDIO_UI__ = {
+    openParametersDrawer: () => { evOpen = true; impOpen = false; syncDrawers(); },
+    closeParametersDrawer: () => { evOpen = false; syncDrawers(); },
+    openPartInspector: (zoneId, x, y) => openFloatingInspector(zoneId, x, y),
+    getEngViewRows: () => getEngViewRows(window.__MSCAD_STATE__, window.__MSCAD_ENGINE__),
+  };
+
   function syncDrawers() {
     syncEvDrawer();
     syncImpDrawer();
@@ -1373,17 +2451,28 @@
       }
     }
     syncSafetyBar();
+    syncDimensionsShortcuts();
+    syncBagHolesToggle();
     if (evOpen) syncEvDrawer();
     if (impOpen) {
       impCache = null;
       syncImpDrawer();
+    }
+    if (floatingInspector && (!inspectorEl || !inspectorEl.querySelector('input:focus'))) {
+      renderFloatingInspector();
     }
   }
 
   window.addEventListener('mscad:state', syncUI);
   window.addEventListener('keydown', (ev) => {
     if (ev.key === 'Escape') {
-      if (pendingMaterialSwitch) {
+      if (floatingInspector) {
+        floatingInspector = null;
+        renderFloatingInspector();
+      } else if (pinnedReadout) {
+        pinnedReadout = null;
+        renderPinnedReadout();
+      } else if (pendingMaterialSwitch) {
         pendingMaterialSwitch = null;
         syncSafetyBar();
       } else if (impOpen) {

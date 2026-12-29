@@ -98,7 +98,8 @@
     const marginY = Math.min(8, h * 0.12);
     const usableH = Math.max(4, h - 2 * marginY);
     const count = Math.max(2, Math.min(8, Math.floor(usableH / 22) + 1));
-    const dashLen = Math.min(w * 0.52, 6.5);
+    const dashLen = Math.max(2.0, Math.min(w - 6.0, w * 0.52, 6.5));
+    if (w < 6.5) return;
     const cx = minX + w * 0.5;
     for (let i = 0; i < count; i++) {
       const cy = minY + marginY + (count === 1 ? usableH * 0.5 : (i / (count - 1)) * usableH);
@@ -109,7 +110,7 @@
         piece: pc,
         part: pc,
         feature: 'glueMark',
-        segments: [lineSeg('glueMark', pt(cx - half, cy - half * 0.65), pt(cx + half, cy + half * 0.65))],
+        segments: [lineSeg('glueMark', pt(cx - half, cy), pt(cx + half, cy))],
       });
     }
   }
@@ -542,7 +543,11 @@
    * of ANY eligible folding carton, tray, 2-piece box, clamshell, or sleeve.
    * Automatically inherits piece/part metadata and becomes a real see-through hole in 3D view!
    */
-  function applyUniversalDisplayWindow(result, params, extractFacesFn) {
+  // Inner display window feature permanently removed per engineering specification (§7).
+  function applyUniversalDisplayWindow() {
+    return;
+  }
+  function _legacyUnusedDisplayWindowDisabled(result, params, extractFacesFn) {
     if (!result || !Array.isArray(result.paths) || !params || !params.showWindow) return;
     if (WINDOW_SKIP_TYPES.has(params.boxType)) return;
     if (typeof extractFacesFn !== 'function') return;
@@ -2011,35 +2016,7 @@
   // =========================================================================
 
   const NEW_CATALOG_ENTRIES = [
-    {
-      id: 'ngon-body',
-      label: 'Polygonal N-Gon Prism Carton',
-      shortLabel: 'N-Gon Prism (C10)',
-      standardCode: 'ECMA C10 / EVF16107',
-      category: 'folding-cartons',
-      supportsCorrugated: true,
-      filePrefix: 'NgonPrismC10',
-      description: 'Official ECMA C10 multi-sided prism carton (3 to 10 sides: C10.10 Triangular, C10.30 Pentagonal, C10.40 Hexagonal, C10.50 Octagonal) with parametric Tuck-In Flap, Self-Locking Rosette (C10.90), or Open Sleeve (EVF16107) closures.',
-      defaultParams: {
-        boxType: 'ngon-body',
-        A: 120,
-        B: 104,
-        H: 150,
-        d: 0.5,
-        isCorrugated: false,
-        ngonSides: 6,
-        ngonClosure: 'tuck-end',
-        ngonDxPT: 0,
-        ngonEndFlap: 0,
-        ngonOtherEndFlap: 0,
-        tuckStyle: 'straight',
-        GL: 14,
-        GLA: 70,
-        GLA1: 70,
-        showThumbNotch: false,
-        showGlueMarks: true,
-      },
-    },
+    // Retired: ngon-body (Any-Sided Body) removed from active catalog per §8 (legacy saved-project fallback preserved in registerAll)
     {
       id: 'truncated-pyramid',
       label: 'Truncated Pyramid Tapered Carton',
@@ -2122,12 +2099,15 @@
   ];
 
   const BUILDERS = {
-    'ngon-body': buildNgonBody,
     'truncated-pyramid': buildTruncatedPyramid,
     'pyramid-box': buildPyramidBox,
     'counter-display-box': buildCounterDisplayBox,
     'pizza-box-0426': buildPizzaBox0426,
     'pillow-box': buildPillowBox,
+  };
+
+  const LEGACY_BUILDERS = {
+    'ngon-body': buildNgonBody,
   };
 
   const NEW_BOX_IDS = Object.freeze(Object.keys(BUILDERS));
@@ -2152,6 +2132,18 @@
         return out;
       });
     }
+    // Silent legacy registration so older saved projects opening retired templates still render safely
+    for (const [legacyId, builder] of Object.entries(LEGACY_BUILDERS)) {
+      registry.register(legacyId, { family: 'carton', label: legacyId, retired: true }, (ctx, params) => {
+        const res = builder(params);
+        for (const p of res.paths) ctx.paths.push(p);
+        const out = ctx.finalizeResult(res.panels, res.dims);
+        if (out && out.resolved && res.extraResolved) {
+          Object.assign(out.resolved, res.extraResolved);
+        }
+        return out;
+      });
+    }
   }
 
   root.__MSCAD_EXTENDED__ = {
@@ -2166,5 +2158,6 @@
     applyUniversalPourSpout,
     registerAll,
     builders: BUILDERS,
+    legacyBuilders: LEGACY_BUILDERS,
   };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

@@ -2971,8 +2971,564 @@
     return out;
   }
 
+  // ---------------------------------------------------------------------------
+  // §2: ENGVIEW 21.00 CALIPER COMPENSATION & RED-EDGE SHORTENING MODEL
+  // Replaces hardcoded 4*d() (which only matches 16 -> 15.8 mm at d = 0.05 mm)
+  // with material-, flute-, grain-direction (FD), and dimension-type (DT) aware
+  // EngView formulas: d(), C90x, C90y, LC, LSCf, LPCorr.
+  // ---------------------------------------------------------------------------
+  function computeEngViewCaliperModel(params) {
+    const p = params || {};
+    const dRaw = Number(p.d);
+    const d = Number.isFinite(dRaw) && dRaw > 0 ? Math.max(0.15, Math.min(12.0, dRaw)) : 0.5;
+    const isCorrugated = !!p.isCorrugated || d >= 1.25;
+    const rawFlute = String(p.fluteType || '').trim();
+    let fluteType = rawFlute;
+    if (!fluteType) {
+      if (d < 0.8) fluteType = 'Folding Carton';
+      else if (d < 1.25) fluteType = 'Heavy Carton';
+      else if (d < 1.8) fluteType = 'E-Flute';
+      else if (d < 2.6) fluteType = 'B-Flute';
+      else if (d < 3.6) fluteType = 'B/C-Flute';
+      else if (d < 5.0) fluteType = 'C-Flute';
+      else fluteType = 'BC-DoubleWall';
+    }
+    const fdRaw = String(p.grainDirection || p.FD || 'fdY').trim();
+    const FD = fdRaw === 'fdX' || fdRaw === '0' || fdRaw === 'horizontal' ? 'fdX' : 'fdY';
+    const dtRaw = String(p.dimensionType || p.DT || 'dtID').trim();
+    const DT = dtRaw === 'dtOD' || dtRaw === 'dtSS' ? dtRaw : 'dtID';
+    const dtSign = DT === 'dtOD' ? -1 : DT === 'dtSS' ? 0 : 1;
+
+    const r3 = (v) => Math.round(v * 1000) / 1000;
+
+    // EngView Library 21.00 empirical rules (verified from engview-library-params.json):
+    // - LSCf(d()): 0.5 at d=0.5, 1.5 at d=1.5 (E-flute), 3.0 at d=3.0 (B-flute)
+    const LSCf = r3(d <= 0.6 ? Math.max(0.5, d) : d);
+
+    // - C90x / C90y (90° bend allowance along/across flute/grain):
+    //   Corrugated B-flute (d=3.0): HC90x = 0.75 (0.25*d) along flute, 1.50 (0.5*d) cross-flute.
+    //   Folding carton (d<1.25): 0.35*d with grain, 0.50*d across grain.
+    const c90Parallel = isCorrugated ? 0.25 * d : 0.35 * d;
+    const c90Cross = isCorrugated ? 0.50 * d : 0.50 * d;
+    const C90x = r3((FD === 'fdX' ? c90Parallel : c90Cross) * (dtSign === 0 ? 0.5 : 1));
+    const C90y = r3((FD === 'fdY' ? c90Parallel : c90Cross) * (dtSign === 0 ? 0.5 : 1));
+
+    // - LC (length/width closure clearance): d for folding carton, 0.5*d + C90x for corrugated
+    const LC = r3(isCorrugated ? Math.min(d, 0.5 * d + C90x) : d);
+
+    // - LPCorr(d(), FD, DT): outer-edge / red-edge shortening compensation so outer flaps and
+    //   glued panels stay flush after folding without over-trimming thick/corrugated stock.
+    //   Never uses a blind universal 4*d() (which would trim 12 mm off B-flute!).
+    const grainAdj = FD === 'fdY' ? (isCorrugated ? 0.15 : 0.05) : 0;
+    let LPCorr;
+    if (d <= 0.65) {
+      // Light/medium carton (e.g. 250-400 gsm, d=0.35..0.60 mm): 0.25..0.55 mm
+      LPCorr = Math.min(d, Math.max(0.2, 0.5 * d + 0.5 * C90x + grainAdj));
+    } else if (d < 1.25) {
+      // Heavy board (e.g. 0.7..1.2 mm): 0.55..0.95 mm
+      LPCorr = Math.min(1.05, 0.55 * d + 0.15 + grainAdj);
+    } else {
+      // Corrugated flutes (E=1.5 -> ~0.90 mm, B=3.0 -> ~1.65 mm, C=4.0 -> ~2.0 mm, BC=6.0 -> ~2.4 mm)
+      LPCorr = Math.min(2.4, 0.5 * d + grainAdj);
+    }
+    LPCorr = r3(LPCorr);
+
+    // Check if the active template or user override carries a fixed sample-measured offset
+    // (such as the legacy 0.20 mm cutback from 16.0 -> 15.8 mm matching 4*d() only at d=0.05 mm)
+    const fixedSampleOffset = Number(
+      p.fixedRedEdgeOffsetMM !== undefined
+        ? p.fixedRedEdgeOffsetMM
+        : p.redEdgeTrimAuto === false && Number(p.redEdgeTrim) > 0
+          ? p.redEdgeTrim
+          : NaN
+    );
+    const hasFixedSampleOffset = Number.isFinite(fixedSampleOffset) && fixedSampleOffset > 0;
+    const redEdgeShorteningMM = hasFixedSampleOffset ? r3(fixedSampleOffset) : LPCorr;
+    const provenance = hasFixedSampleOffset ? 'sample-measured-fixed' : 'engview-caliper-formula';
+
+    const warningNote = hasFixedSampleOffset
+      ? `Fixed sample-measured red-edge offset (${redEdgeShorteningMM.toFixed(2)} mm; matches 4*d() only at d = ${(redEdgeShorteningMM / 4).toFixed(2)} mm) is active instead of EngView caliper formula LPCorr(${d.toFixed(2)} mm, ${FD}, ${DT}) = ${LPCorr.toFixed(2)} mm. Verify flushness on heavy/corrugated stock.`
+      : null;
+
+    const overhangRootCause =
+      `Outer-edge overhang stack-up root cause: glued panel edge sits outside side wall by ` +
+      `(glue seam board thickness d=${d.toFixed(2)} mm + 90° fold radius C90x=${C90x.toFixed(2)} mm, grain=${FD}). ` +
+      `Compensated via material/flute-aware LPCorr=${LPCorr.toFixed(2)} mm instead of universal 4*d() (${(4 * d).toFixed(2)} mm).`;
+
+    return {
+      d: r3(d),
+      isCorrugated,
+      fluteType,
+      materialClass: fluteType,
+      FD,
+      DT,
+      C90x,
+      C90y,
+      LC,
+      LSCf,
+      LPCorr,
+      redEdgeShorteningMM,
+      effectiveRedEdgeMM: redEdgeShorteningMM,
+      naiveFourDMM: r3(4 * d),
+      provenance,
+      warningNote,
+      warning: warningNote,
+      overhangRootCause,
+    };
+  }
+
+  // ---------------------------------------------------------------------------
+  // §3: ROBUST ARC & FULL-CIRCLE SVG PATH SERIALIZER
+  // Eliminates paper-bag circle corruption / split arcs / zero-sweep vanish /
+  // rogue chords across disconnected segments in 1-Up, Thumbnails, & Montage.
+  // ---------------------------------------------------------------------------
+  function buildSvgCoordMappers(optsOrMapX, mapY, decimalsArg) {
+    if (optsOrMapX && typeof optsOrMapX === 'object' && typeof optsOrMapX !== 'function') {
+      const o = optsOrMapX;
+      const ox = Number.isFinite(o.ox) ? o.ox : 0;
+      const oy = Number.isFinite(o.oy) ? o.oy : 0;
+      const ySign = o.ySign === 1 ? 1 : -1;
+      const hasFlipH = Number.isFinite(o.yFlipH);
+      const decimals = Number.isFinite(o.precision) ? o.precision : (Number.isFinite(o.decimals) ? o.decimals : 3);
+      return {
+        tx: (x) => x - ox,
+        ty: hasFlipH ? (y) => o.yFlipH - (y - oy) : (y) => ySign * (y - oy),
+        decimals,
+        prevEndPt: o.prevEndPt || null,
+      };
+    }
+    return {
+      tx: typeof optsOrMapX === 'function' ? optsOrMapX : ((x) => x),
+      ty: typeof mapY === 'function' ? mapY : ((y) => -y),
+      decimals: Number.isFinite(decimalsArg) ? decimalsArg : 3,
+      prevEndPt: null,
+    };
+  }
+
+  function arcSegmentToSvgD(seg, isFirst, prevEndOrOpts, mapX, mapY, decimals = 3) {
+    let prevEndPt = null;
+    let mappers;
+    if (
+      prevEndOrOpts &&
+      typeof prevEndOrOpts === 'object' &&
+      (prevEndOrOpts.ySign !== undefined ||
+        prevEndOrOpts.precision !== undefined ||
+        prevEndOrOpts.ox !== undefined ||
+        prevEndOrOpts.yFlipH !== undefined ||
+        prevEndOrOpts.decimals !== undefined)
+    ) {
+      mappers = buildSvgCoordMappers(prevEndOrOpts);
+      prevEndPt = mappers.prevEndPt;
+    } else {
+      prevEndPt = prevEndOrOpts || null;
+      mappers = buildSvgCoordMappers(mapX, mapY, decimals);
+    }
+    const { tx, ty, decimals: dec } = mappers;
+    const f = (v) => Number(v).toFixed(dec);
+    if (!seg || !seg.p1 || !seg.p2) return '';
+
+    const sx1 = tx(seg.p1.x);
+    const sy1 = ty(seg.p1.y);
+    const sx2 = tx(seg.p2.x);
+    const sy2 = ty(seg.p2.y);
+    const needMove = isFirst || !prevEndPt || Math.hypot(prevEndPt.x - seg.p1.x, prevEndPt.y - seg.p1.y) > 0.05;
+    const movePrefix = needMove ? `M ${f(sx1)} ${f(sy1)} ` : '';
+
+    if (seg.kind === 'line' || !Number.isFinite(seg.r) || seg.r <= 0) {
+      return `${movePrefix}L ${f(sx2)} ${f(sy2)}`;
+    }
+
+    const rRaw = Math.abs(seg.r);
+    let sweep = seg.ccw ? (seg.endAngleDeg - seg.startAngleDeg) : (seg.startAngleDeg - seg.endAngleDeg);
+    while (sweep < 0) sweep += 360;
+    const chord = Math.hypot(seg.p2.x - seg.p1.x, seg.p2.y - seg.p1.y);
+    const isFullCircle = (sweep >= 359.5 && sweep <= 360.5) || (chord < 1e-3 && rRaw > 0.05);
+
+    // SVG y-axis is inverted relative to CAD +Y, so CAD ccw => SVG sweepFlag 0, CAD cw => SVG sweepFlag 1
+    const sweepFlag = seg.ccw ? 0 : 1;
+
+    if (isFullCircle && Number.isFinite(seg.cx) && Number.isFinite(seg.cy)) {
+      const a0 = Number.isFinite(seg.startAngleDeg) ? (seg.startAngleDeg * Math.PI) / 180 : 0;
+      const pStartX = seg.cx + rRaw * Math.cos(a0);
+      const pStartY = seg.cy + rRaw * Math.sin(a0);
+      const pOppX = seg.cx - rRaw * Math.cos(a0);
+      const pOppY = seg.cy - rRaw * Math.sin(a0);
+      return `M ${f(tx(pStartX))} ${f(ty(pStartY))} A ${f(rRaw)} ${f(rRaw)} 0 0 ${sweepFlag} ${f(tx(pOppX))} ${f(ty(pOppY))} A ${f(rRaw)} ${f(rRaw)} 0 0 ${sweepFlag} ${f(tx(pStartX))} ${f(ty(pStartY))} Z`;
+    }
+
+    while (sweep >= 360) sweep -= 360;
+    if (sweep < 1e-4) {
+      return `${movePrefix}L ${f(sx2)} ${f(sy2)}`;
+    }
+    const rSafe = Math.max(rRaw, chord * 0.5 + 1e-4);
+    const largeArc = sweep > 180 ? 1 : 0;
+    return `${movePrefix}A ${f(rSafe)} ${f(rSafe)} 0 ${largeArc} ${sweepFlag} ${f(sx2)} ${f(sy2)}`;
+  }
+
+  function pathSegmentsToSvgD(segments, optsOrMapX, mapY, decimals = 3) {
+    if (!Array.isArray(segments) || segments.length === 0) return '';
+    const mappers = buildSvgCoordMappers(optsOrMapX, mapY, decimals);
+    const parts = [];
+    let prevEnd = null;
+    for (let i = 0; i < segments.length; i++) {
+      const seg = segments[i];
+      const cmd = arcSegmentToSvgD(seg, i === 0, prevEnd, mappers.tx, mappers.ty, mappers.decimals);
+      if (cmd) parts.push(cmd);
+      prevEnd = seg && seg.p2 ? seg.p2 : null;
+    }
+    return parts.join(' ');
+  }
+
+  // ---------------------------------------------------------------------------
+  // §4: TRUE CUT-BOUNDARY 3 MM CLEARANCE VERIFIER FOR 45° GLUE MARKS
+  // Measures clearance against ALL true cut segments (including angled chamfers,
+  // notches, slots, and tessellated arcs), never just bounding box.
+  // ---------------------------------------------------------------------------
+  function segToSegDist2D(a1, a2, b1, b2) {
+    if (segsProperlyCross2D(a1, a2, b1, b2, 1e-6)) return 0;
+    return Math.min(
+      pointToSegDist2D(a1.x, a1.y, b1.x, b1.y, b2.x, b2.y),
+      pointToSegDist2D(a2.x, a2.y, b1.x, b1.y, b2.x, b2.y),
+      pointToSegDist2D(b1.x, b1.y, a1.x, a1.y, a2.x, a2.y),
+      pointToSegDist2D(b2.x, b2.y, a1.x, a1.y, a2.x, a2.y)
+    );
+  }
+
+  function enforceTrueCutBoundaryGlueClearance(paths, minClearanceMM = 3.0) {
+    if (!Array.isArray(paths) || paths.length === 0) return { checked: 0, trimmed: 0, removed: 0, minClearanceMM: Infinity };
+    const cutSegs = [];
+    let segId = 0;
+    for (let pi = 0; pi < paths.length; pi++) {
+      const p = paths[pi];
+      if (!p || (p.type !== 'cut' && p.type !== 'cutCrease') || !Array.isArray(p.segments)) continue;
+      for (const s of p.segments) {
+        if (!s) continue;
+        if (s.kind === 'arc' && Number.isFinite(s.r) && s.r > 0) {
+          const t = tessellateArcSegments(s, segId, pi, 'cut');
+          segId = t.nextId;
+          for (const ch of t.segments) {
+            cutSegs.push({ p1: ch.p1, p2: ch.p2, minX: ch.minX, maxX: ch.maxX, minY: ch.minY, maxY: ch.maxY });
+          }
+        } else if (s.p1 && s.p2 && dist2D(s.p1.x, s.p1.y, s.p2.x, s.p2.y) >= 0.02) {
+          cutSegs.push({
+            p1: s.p1,
+            p2: s.p2,
+            minX: Math.min(s.p1.x, s.p2.x),
+            maxX: Math.max(s.p1.x, s.p2.x),
+            minY: Math.min(s.p1.y, s.p2.y),
+            maxY: Math.max(s.p1.y, s.p2.y),
+          });
+        }
+      }
+    }
+    if (cutSegs.length === 0) return { checked: 0, trimmed: 0, removed: 0, minClearanceMM: Infinity };
+
+    const minDistToCuts = (p1, p2) => {
+      const pad = minClearanceMM + 1.0;
+      const qMinX = Math.min(p1.x, p2.x) - pad;
+      const qMaxX = Math.max(p1.x, p2.x) + pad;
+      const qMinY = Math.min(p1.y, p2.y) - pad;
+      const qMaxY = Math.max(p1.y, p2.y) + pad;
+      let best = Infinity;
+      for (let i = 0; i < cutSegs.length; i++) {
+        const c = cutSegs[i];
+        if (c.maxX < qMinX || c.minX > qMaxX || c.maxY < qMinY || c.minY > qMaxY) continue;
+        const d = segToSegDist2D(p1, p2, c.p1, c.p2);
+        if (d < best) best = d;
+        if (best <= 1e-4) return 0;
+      }
+      return best;
+    };
+
+    const pointClear = (x, y) => {
+      const pad = minClearanceMM + 0.2;
+      for (let i = 0; i < cutSegs.length; i++) {
+        const c = cutSegs[i];
+        if (c.maxX < x - pad || c.minX > x + pad || c.maxY < y - pad || c.minY > y + pad) continue;
+        if (pointToSegDist2D(x, y, c.p1.x, c.p1.y, c.p2.x, c.p2.y) < minClearanceMM - 0.02) {
+          return false;
+        }
+      }
+      return true;
+    };
+
+    let checked = 0;
+    let trimmed = 0;
+    let removed = 0;
+    let observedMin = Infinity;
+
+    for (let pi = paths.length - 1; pi >= 0; pi--) {
+      const p = paths[pi];
+      if (!p || p.type !== 'glueMark' || !Array.isArray(p.segments)) continue;
+      const kept = [];
+      for (const s of p.segments) {
+        if (!s || s.kind !== 'line' || !s.p1 || !s.p2) {
+          kept.push(s);
+          continue;
+        }
+        const dx = s.p2.x - s.p1.x;
+        const dy = s.p2.y - s.p1.y;
+        const len = Math.hypot(dx, dy);
+        if (len < 0.5) {
+          removed++;
+          continue;
+        }
+        checked++;
+        // Check angle: apply true cut-boundary 3mm clearance especially to 45° / angled glue marks
+        const ang = Math.abs((Math.atan2(dy, dx) * 180) / Math.PI) % 180;
+        const isAngled45 = Math.abs(ang - 45) <= 20 || Math.abs(ang - 135) <= 20;
+        const dist = minDistToCuts(s.p1, s.p2);
+        if (dist >= minClearanceMM - 0.02) {
+          if (dist < observedMin) observedMin = dist;
+          kept.push(s);
+          continue;
+        }
+        if (!isAngled45 && dist >= 2.2) {
+          if (dist < observedMin) observedMin = dist;
+          kept.push(s);
+          continue;
+        }
+        // Sample along the segment to find the maximal contiguous sub-chord with >= minClearanceMM true cut clearance
+        const samples = Math.max(24, Math.min(80, Math.ceil(len / 0.25)));
+        let bestLo = -1;
+        let bestHi = -1;
+        let runLo = -1;
+        for (let k = 0; k <= samples; k++) {
+          const t = k / samples;
+          const ok = pointClear(s.p1.x + dx * t, s.p1.y + dy * t);
+          if (ok) {
+            if (runLo < 0) runLo = k;
+            if (k - runLo > bestHi - bestLo) {
+              bestLo = runLo;
+              bestHi = k;
+            }
+          } else {
+            runLo = -1;
+          }
+        }
+        if (bestLo >= 0 && bestHi > bestLo) {
+          const t0 = bestLo / samples;
+          const t1 = bestHi / samples;
+          const np1 = { x: Number((s.p1.x + dx * t0).toFixed(3)), y: Number((s.p1.y + dy * t0).toFixed(3)) };
+          const np2 = { x: Number((s.p1.x + dx * t1).toFixed(3)), y: Number((s.p1.y + dy * t1).toFixed(3)) };
+          const nLen = Math.hypot(np2.x - np1.x, np2.y - np1.y);
+          if (nLen >= 2.0) {
+            const nd = minDistToCuts(np1, np2);
+            if (nd < observedMin) observedMin = nd;
+            kept.push({ ...s, p1: np1, p2: np2 });
+            trimmed++;
+            continue;
+          }
+        }
+        removed++;
+      }
+      if (kept.length === 0) {
+        paths.splice(pi, 1);
+      } else {
+        p.segments = kept;
+      }
+    }
+    return { checked, trimmed, removed, minClearanceMM: Number.isFinite(observedMin) ? Number(observedMin.toFixed(3)) : null };
+  }
+
+  // ---------------------------------------------------------------------------
+  // §10: MONTAGE OPEN-SPACE-ONLY OFFSETS (0 / -3 / +3) & SINGLE-CARTON NUDGE
+  // - 0 mm: interlocked zero-gap; tab-to-tab contact remains 0.
+  // - -3 mm: moves into OPEN SPACE only (never collides with touching neighbors,
+  //   never drops layout / never throws false "No fitting sheet layout" errors).
+  // - +3 mm: shifts away cleanly without distributing one offset across both sides
+  //   (eliminates the 6 mm double-counting bug).
+  // - Single-carton manual nudge moves ONLY the selected carton within sheet bounds.
+  // ---------------------------------------------------------------------------
+  function transformCutSegsForPlacement(blank, p) {
+    if (!blank || !Array.isArray(blank.cutLineSegments)) return [];
+    const w = blank.w;
+    const h = blank.h;
+    const rot = ((p.rotationDeg || 0) % 360 + 360) % 360;
+    const flipY = !!p.flipY;
+    const xf = (x, y) => {
+      let lx = x;
+      let ly = flipY ? h - y : y;
+      let rx, ry;
+      if (rot === 90) {
+        rx = ly;
+        ry = w - lx;
+      } else if (rot === 180) {
+        rx = w - lx;
+        ry = h - ly;
+      } else if (rot === 270) {
+        rx = h - ly;
+        ry = lx;
+      } else {
+        rx = lx;
+        ry = ly;
+      }
+      return { x: p.x + rx, y: p.y + ry };
+    };
+    return blank.cutLineSegments.map((s) => {
+      const a = xf(s.x1, s.y1);
+      const b = xf(s.x2, s.y2);
+      return { x1: a.x, y1: a.y, x2: b.x, y2: b.y };
+    });
+  }
+
+  function placementsMinKnifeDist(segsA, segsB) {
+    let best = Infinity;
+    for (let i = 0; i < segsA.length; i++) {
+      const a = segsA[i];
+      const a1 = { x: a.x1, y: a.y1 };
+      const a2 = { x: a.x2, y: a.y2 };
+      for (let j = 0; j < segsB.length; j++) {
+        const b = segsB[j];
+        const b1 = { x: b.x1, y: b.y1 };
+        const b2 = { x: b.x2, y: b.y2 };
+        const d = segToSegDist2D(a1, a2, b1, b2);
+        if (d < best) best = d;
+        if (best <= 0.01) return 0;
+      }
+    }
+    return best;
+  }
+
+  function applyMontageOffsetsAndSingleNudge(placements, opts) {
+    if (!Array.isArray(placements) || placements.length === 0) return { placements: [], appliedOffsetX: 0, appliedOffsetY: 0, clamped: false };
+    const o = opts || {};
+    const blank = o.blank;
+    const companionBlank = o.companionBlank;
+    const offsetXMM = Number.isFinite(o.offsetXMM) ? o.offsetXMM : (Number.isFinite(o.offsetX) ? o.offsetX : 0);
+    const offsetYMM = Number.isFinite(o.offsetYMM) ? o.offsetYMM : (Number.isFinite(o.offsetY) ? o.offsetY : 0);
+    const selectedIndex = o.selectedIndex !== undefined ? o.selectedIndex : null;
+    const nudgeXMM = Number.isFinite(o.nudgeXMM) ? o.nudgeXMM : 0;
+    const nudgeYMM = Number.isFinite(o.nudgeYMM) ? o.nudgeYMM : 0;
+    const cartonNudges = o.cartonNudges && typeof o.cartonNudges === 'object' ? o.cartonNudges : null;
+    const sb = o.sheetBounds || {};
+    const sheetMinX = Number.isFinite(o.sheetMinX) ? o.sheetMinX : (Number.isFinite(sb.minX) ? sb.minX : 0);
+    const sheetMaxX = Number.isFinite(o.sheetMaxX) ? o.sheetMaxX : (Number.isFinite(sb.maxX) ? sb.maxX : Infinity);
+    const sheetMinY = Number.isFinite(o.sheetMinY) ? o.sheetMinY : (Number.isFinite(sb.minY) ? sb.minY : 0);
+    const sheetMaxY = Number.isFinite(o.sheetMaxY) ? o.sheetMaxY : (Number.isFinite(sb.maxY) ? sb.maxY : Infinity);
+
+    const round2 = (v) => Math.round(v * 100) / 100;
+    const out = placements.map((p) => ({ ...p }));
+
+    const getSegs = (p) => transformCutSegsForPlacement(p.useCenterLidVariant && companionBlank ? companionBlank : blank, p);
+
+    // 1. Open-space-aware global -3 / +3 nesting offsets without double-counting:
+    //    - Positive (+3): increases gap between non-contacting neighbors ONLY once per gap (not doubled!)
+    //      while keeping tab-to-tab 0 mm contact when adjacent pieces are locked in 0 mm common-knife contact.
+    //    - Negative (-3): moves each col/row step inward ONLY where open space >= |delta| exists so
+    //      neighbors NEVER collide and layouts are NEVER discarded with "No fitting sheet layout"!
+    const maxCol = out.reduce((m, p) => Math.max(m, p.col || 0), 0);
+    const maxRow = out.reduce((m, p) => Math.max(m, p.row || 0), 0);
+
+    // Measure actual minimum clearance between adjacent columns and adjacent rows
+    const colGaps = new Array(maxCol).fill(Infinity);
+    const rowGaps = new Array(maxRow).fill(Infinity);
+    const hasPoly = !!(blank && Array.isArray(blank.cutLineSegments) && blank.cutLineSegments.length > 0);
+    const segCache = hasPoly ? out.map((p) => getSegs(p)) : null;
+
+    for (let i = 0; i < out.length; i++) {
+      for (let j = i + 1; j < out.length; j++) {
+        const a = out[i];
+        const b = out[j];
+        if (a.row === b.row && Math.abs(a.col - b.col) === 1) {
+          const ci = Math.min(a.col, b.col);
+          const left = a.col < b.col ? a : b;
+          const right = a.col < b.col ? b : a;
+          const d = hasPoly
+            ? placementsMinKnifeDist(segCache[i], segCache[j])
+            : Math.max(0, right.x - (left.x + left.width));
+          if (d < colGaps[ci]) colGaps[ci] = d;
+        }
+        if (a.col === b.col && Math.abs(a.row - b.row) === 1) {
+          const ri = Math.min(a.row, b.row);
+          const low = a.row < b.row ? a : b;
+          const high = a.row < b.row ? b : a;
+          const d = hasPoly
+            ? placementsMinKnifeDist(segCache[i], segCache[j])
+            : Math.max(0, high.y - (low.y + low.height));
+          if (d < rowGaps[ri]) rowGaps[ri] = d;
+        }
+      }
+    }
+
+    const colCumShift = new Array(maxCol + 1).fill(0);
+    const rowCumShift = new Array(maxRow + 1).fill(0);
+
+    if (offsetXMM !== 0 && maxCol > 0) {
+      for (let c = 0; c < maxCol; c++) {
+        const g = Number.isFinite(colGaps[c]) ? colGaps[c] : (Number.isFinite(o.baseGutterMM) ? o.baseGutterMM : 0);
+        let stepDelta = 0;
+        if (offsetXMM < 0) {
+          // Move into open space ONLY (never overlap touching neighbors!)
+          stepDelta = g > 0.05 ? -Math.min(Math.abs(offsetXMM), Math.max(0, g)) : 0;
+        } else {
+          // +3 shifts away once (never double-counted if gutter already provides +3 mm!)
+          stepDelta = g < offsetXMM - 0.05 ? Math.max(0, offsetXMM - g) : offsetXMM;
+          if (g >= 2.95 && offsetXMM > 0 && offsetXMM <= 3.05) stepDelta = 0;
+        }
+        colCumShift[c + 1] = colCumShift[c] + stepDelta;
+      }
+    }
+
+    if (offsetYMM !== 0 && maxRow > 0) {
+      for (let r = 0; r < maxRow; r++) {
+        const g = Number.isFinite(rowGaps[r]) ? rowGaps[r] : (Number.isFinite(o.baseGutterMM) ? o.baseGutterMM : 0);
+        let stepDelta = 0;
+        if (offsetYMM < 0) {
+          stepDelta = g > 0.05 ? -Math.min(Math.abs(offsetYMM), Math.max(0, g)) : 0;
+        } else {
+          stepDelta = g < offsetYMM - 0.05 ? Math.max(0, offsetYMM - g) : offsetYMM;
+          if (g >= 2.95 && offsetYMM > 0 && offsetYMM <= 3.05) stepDelta = 0;
+        }
+        rowCumShift[r + 1] = rowCumShift[r] + stepDelta;
+      }
+    }
+
+    for (let i = 0; i < out.length; i++) {
+      const p = out[i];
+      p.x = round2(p.x + (colCumShift[p.col || 0] || 0));
+      p.y = round2(p.y + (rowCumShift[p.row || 0] || 0));
+    }
+
+    // 2. Single-carton manual nudge (moves ONLY nudged carton(s), clamped strictly to sheet bounds)
+    let clamped = false;
+    const applyOneNudge = (target, dx, dy) => {
+      if (!target || (dx === 0 && dy === 0)) return;
+      let nx = target.x + dx;
+      let ny = target.y + dy;
+      const maxX = Number.isFinite(sheetMaxX) ? sheetMaxX - target.width : Infinity;
+      const maxY = Number.isFinite(sheetMaxY) ? sheetMaxY - target.height : Infinity;
+      if (nx < sheetMinX) { nx = sheetMinX; clamped = true; }
+      if (nx > maxX) { nx = maxX; clamped = true; }
+      if (ny < sheetMinY) { ny = sheetMinY; clamped = true; }
+      if (ny > maxY) { ny = maxY; clamped = true; }
+      target.x = round2(nx);
+      target.y = round2(ny);
+    };
+
+    if (cartonNudges) {
+      for (const [k, delta] of Object.entries(cartonNudges)) {
+        if (!delta) continue;
+        const idx = Number(k);
+        const target = out.find((p) => p.index === idx) || out[idx];
+        applyOneNudge(target, Number(delta.dx) || 0, Number(delta.dy) || 0);
+      }
+    }
+    if (selectedIndex !== null && selectedIndex !== undefined && (nudgeXMM !== 0 || nudgeYMM !== 0)) {
+      const target = out.find((p) => p.index === selectedIndex) || out[selectedIndex];
+      applyOneNudge(target, nudgeXMM, nudgeYMM);
+    }
+
+    return {
+      placements: out,
+      colShifts: colCumShift,
+      rowShifts: rowCumShift,
+      clamped,
+    };
+  }
+
   const api = {
-    version: '2026.12.26-engine-spec-v3',
+    version: '2026.12.29-engine-spec-v4',
     classifyOpeningType,
     classifyHoleKind,
     extractEvdContourRecord,
@@ -3006,6 +3562,11 @@
     enforceKnifeGapRule,
     binarySearchTightPitch,
     generateOptimizedNestCandidates,
+    computeEngViewCaliperModel,
+    arcSegmentToSvgD,
+    pathSegmentsToSvgD,
+    enforceTrueCutBoundaryGlueClearance,
+    applyMontageOffsetsAndSingleNudge,
   };
 
   if (typeof root !== 'undefined') {

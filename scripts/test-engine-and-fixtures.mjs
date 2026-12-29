@@ -15,10 +15,12 @@ globalThis.fflate = fflate;
 import '../unpacked/evdEngine.js';
 import '../unpacked/tray25050835.js';
 import '../unpacked/engineFixes.js';
+import '../unpacked/extendedBoxLibrary.js';
 
 const fixes = globalThis.__MSCAD_FIXES__;
 const evdBridge = globalThis.__MSCAD_EVD__;
 const tray25 = globalThis.__MSCAD_25050835__;
+const extLib = globalThis.__MSCAD_EXTENDED__;
 
 const INCH = 25.4;
 let passed = 0;
@@ -1122,8 +1124,142 @@ test('Section 12: splitParametricCutJunctions splits T-junction cut rules at sha
   assert.equal(fixes.checkCutOutlineBranches(flatCuts, 0.05).length, 0, 'Zero cut-outline branches remain after split');
 });
 
+// ---------------------------------------------------------------------------
+// §§2, 3, 4, 7, 8, 10: Engineering Audit Regression Suite
+// ---------------------------------------------------------------------------
+test('§2 Caliper Compensation: material- and flute/grain-aware EngView model (no universal 4*d over-trimming) + fixed sample warning', () => {
+  const light = fixes.computeEngViewCaliperModel({ d: 0.35, FD: 'fdX' });
+  const med = fixes.computeEngViewCaliperModel({ d: 0.5, FD: 'fdX' });
+  const medY = fixes.computeEngViewCaliperModel({ d: 0.5, FD: 'fdY' });
+  const heavy = fixes.computeEngViewCaliperModel({ d: 1.0, FD: 'fdX' });
+  const eFlute = fixes.computeEngViewCaliperModel({ d: 1.5, isCorrugated: true, FD: 'fdX' });
+  const bFlute = fixes.computeEngViewCaliperModel({ d: 3.0, isCorrugated: true, FD: 'fdX' });
+  const fixedSample = fixes.computeEngViewCaliperModel({ d: 0.5, redEdgeTrimAuto: false, redEdgeTrim: 0.2 });
+
+  assert.equal(light.provenance, 'engview-caliper-formula');
+  assert.equal(med.provenance, 'engview-caliper-formula');
+  assert.ok(med.C90x !== med.C90y, 'Grain/flute direction must differentiate C90x and C90y');
+  assert.ok(med.LPCorr !== medY.LPCorr, 'Switching FD from fdX to fdY updates LPCorr');
+  assert.ok(heavy.effectiveRedEdgeMM > light.effectiveRedEdgeMM, 'Heavier board uses larger caliper bend allowance');
+  // Must NOT apply naive 4*d() = 12 mm on B-flute (3.0 mm) corrugated stock!
+  assert.ok(bFlute.effectiveRedEdgeMM < 4 * bFlute.d, `B-flute must not over-trim with 4*d=12mm (got ${bFlute.effectiveRedEdgeMM}mm)`);
+  assert.ok(eFlute.effectiveRedEdgeMM < 4 * eFlute.d, `E-flute must not over-trim with 4*d=6mm (got ${eFlute.effectiveRedEdgeMM}mm)`);
+  assert.equal(fixedSample.provenance, 'sample-measured-fixed', 'Fixed 0.2mm offset must flag sample-measured-fixed provenance');
+  assert.ok(fixedSample.warning && fixedSample.warning.includes('0.05'), 'Fixed 0.2mm warning must note d=0.05mm equivalence');
+  assert.ok(fixedSample.overhangRootCause && fixedSample.overhangRootCause.length > 20, 'Overhang/stack-up root cause reported separately');
+});
+
+test('§3 Full-Circle & Arc SVG Builder: 360-degree circle splits into two 180-degree SVG arcs without corruption, disconnected segments emit M', () => {
+  const fullCircle = {
+    kind: 'arc',
+    cx: 100,
+    cy: 50,
+    r: 6,
+    startAngleDeg: 0,
+    endAngleDeg: 360,
+    ccw: true,
+    p1: { x: 106, y: 50 },
+    p2: { x: 106, y: 50 },
+  };
+  const dFull = fixes.arcSegmentToSvgD(fullCircle, true, { ySign: -1, precision: 3 });
+  const arcCount = (dFull.match(/\bA\s/g) || []).length;
+  assert.equal(arcCount, 2, `Full 360° circle must emit 2 180° SVG arcs (got ${arcCount} in "${dFull}")`);
+  assert.ok(dFull.startsWith('M 106.000 -50.000'), 'Circle starts at exact p1');
+  assert.ok(dFull.includes('94.000 -50.000'), 'Circle passes cleanly through opposite midpoint (cx-r, cy)');
+
+  // Disconnected segments in a path must re-emit M (no rogue connecting line/chord)
+  const dMulti = fixes.pathSegmentsToSvgD([
+    { kind: 'line', p1: { x: 0, y: 0 }, p2: { x: 20, y: 0 } },
+    { kind: 'line', p1: { x: 50, y: 0 }, p2: { x: 70, y: 0 } },
+  ], { ySign: -1, precision: 2 });
+  assert.equal((dMulti.match(/\bM\s/g) || []).length, 2, 'Disconnected segments must emit 2 M commands');
+});
+
+test('§4 Glue Marks True Cut-Boundary 3mm Clearance: trims glue mark ends strictly against true angled cut boundary (not bbox)', () => {
+  const paths = [
+    {
+      type: 'cut',
+      segments: [
+        // Angled trapezoidal glue flap boundary
+        { kind: 'line', p1: { x: 0, y: 10 }, p2: { x: 15, y: 0 } },
+        { kind: 'line', p1: { x: 15, y: 0 }, p2: { x: 15, y: 80 } },
+        { kind: 'line', p1: { x: 15, y: 80 }, p2: { x: 0, y: 70 } },
+        { kind: 'line', p1: { x: 0, y: 70 }, p2: { x: 0, y: 10 } },
+      ],
+    },
+    {
+      type: 'glueMark',
+      segments: [
+        // Glue mark running from x=1 to x=14 at y=40 (only 1 mm from x=0 and x=15 cut boundaries!)
+        { kind: 'line', p1: { x: 1, y: 40 }, p2: { x: 14, y: 40 } },
+      ],
+    },
+  ];
+  fixes.enforceTrueCutBoundaryGlueClearance(paths, 3.0);
+  const gm = paths[1].segments[0];
+  assert.ok(gm, 'Trimmed glue mark must remain when valid >= 2mm interior span exists');
+  assert.ok(gm.p1.x >= 3.0 - 0.15, `Left end must respect >=3mm clearance from x=0 cut (got x=${gm.p1.x})`);
+  assert.ok(15 - gm.p2.x >= 3.0 - 0.15, `Right end must respect >=3mm clearance from x=15 cut (got x=${gm.p2.x})`);
+});
+
+test('§7 & §8 Extended Library Hygiene: inner window neutralized, retired ngon-body removed from active catalog (kept in legacy)', () => {
+  const ext = extLib;
+  assert.ok(ext, 'extendedBoxLibrary loaded');
+  assert.ok(!ext.NEW_CATALOG_ENTRIES.some((c) => c.id === 'ngon-body'), 'Retired ngon-body must NOT appear in active catalog');
+  assert.ok(!Object.prototype.hasOwnProperty.call(ext.builders, 'ngon-body'), 'ngon-body removed from active builders');
+  assert.ok(typeof ext.legacyBuilders['ngon-body'] === 'function', 'ngon-body preserved in legacyBuilders for saved projects');
+
+  const dummyComputed = { paths: [], panels: [{ x0: 0, x1: 100, width: 100 }], bounds: { minX: 0, maxX: 100, minY: 0, maxY: 120, width: 100, height: 120 } };
+  ext.applyUniversalDisplayWindow(dummyComputed, { showWindow: true, windowMargin: 10 });
+  assert.equal(dummyComputed.paths.length, 0, 'Inner display window must be completely neutralized');
+});
+
+test('§10 Montage Offsets & Single-Carton Nudge: 0=contact, -3=open-space-only (no collision), +3=no 6mm double-counting, single-carton nudge', () => {
+  const placements = [
+    // 2x2 grid with 3mm base gutter: carton 100x80
+    { index: 0, col: 0, row: 0, x: 10, y: 10, width: 100, height: 80 },
+    { index: 1, col: 1, row: 0, x: 113, y: 10, width: 100, height: 80 },
+    { index: 2, col: 0, row: 1, x: 10, y: 93, width: 100, height: 80 },
+    { index: 3, col: 1, row: 1, x: 113, y: 93, width: 100, height: 80 },
+  ];
+  const sheetBounds = { minX: 5, maxX: 300, minY: 5, maxY: 250 };
+
+  // 1) offset = 0 keeps exact contact/base layout
+  const r0 = fixes.applyMontageOffsetsAndSingleNudge(placements, { offsetX: 0, offsetY: 0, baseGutterMM: 3, sheetBounds });
+  assert.equal(r0.placements[1].x - (r0.placements[0].x + r0.placements[0].width), 3);
+
+  // 2) offset = -3 closes the 3mm open space to exact 0mm touching without overlapping/colliding!
+  const rNeg = fixes.applyMontageOffsetsAndSingleNudge(placements, { offsetX: -3, offsetY: -3, baseGutterMM: 3, sheetBounds });
+  const gapXNeg = rNeg.placements[1].x - (rNeg.placements[0].x + rNeg.placements[0].width);
+  const gapYNeg = rNeg.placements[2].y - (rNeg.placements[0].y + rNeg.placements[0].height);
+  assert.ok(gapXNeg >= -0.01, `-3 must move into open space only without colliding in X (gap=${gapXNeg})`);
+  assert.ok(gapYNeg >= -0.01, `-3 must move into open space only without colliding in Y (gap=${gapYNeg})`);
+  assert.equal(Number(gapXNeg.toFixed(2)), 0, '3mm gutter with -3 offset closes cleanly to 0mm contact');
+
+  // 3) offset = +3 when baseGutterMM is already 3 must NOT double-count to 6mm!
+  const rPos = fixes.applyMontageOffsetsAndSingleNudge(placements, { offsetX: 3, offsetY: 3, baseGutterMM: 3, sheetBounds });
+  const gapXPos = rPos.placements[1].x - (rPos.placements[0].x + rPos.placements[0].width);
+  assert.equal(Number(gapXPos.toFixed(2)), 3, `+3 offset with 3mm base gutter must stay 3mm, NOT double-count to 6mm (got ${gapXPos})`);
+
+  // 4) Single-carton manual nudge moves ONLY carton #1 and stays bounded inside sheetBounds
+  const rNudge = fixes.applyMontageOffsetsAndSingleNudge(placements, {
+    offsetX: 0,
+    offsetY: 0,
+    baseGutterMM: 3,
+    sheetBounds,
+    cartonNudges: { 1: { dx: 12, dy: 5 } },
+    selectedIndex: 1,
+  });
+  assert.equal(rNudge.placements[0].x, 10, 'Carton #0 must NOT move when nudging Carton #1');
+  assert.equal(rNudge.placements[1].x, 125, 'Carton #1 moves +12mm in X');
+  assert.equal(rNudge.placements[1].y, 15, 'Carton #1 moves +5mm in Y');
+  assert.equal(rNudge.placements[2].x, 10, 'Carton #2 must NOT move');
+  assert.equal(rNudge.placements[3].x, 113, 'Carton #3 must NOT move');
+});
+
 console.log(`\nSummary: ${passed} tests passed.`);
 if (process.exitCode) process.exit(process.exitCode);
+
 
 
 

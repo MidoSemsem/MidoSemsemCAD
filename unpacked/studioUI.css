@@ -320,6 +320,9 @@ header > nav > button[title^="Montage"].border-sky-600 {
  * 3. COLOR-CODED FLOATING LEFT DOCK RAIL & CATEGORY-TINTED PANEL HEADERS
  * ============================================================================ */
 [data-testid="dock-rail"] {
+  width: 64px !important;
+  min-width: 64px !important;
+  z-index: 40 !important;
   background: linear-gradient(180deg, #0f172a 0%, #17253d 100%) !important;
   border: 1px solid #1e293b !important;
   box-shadow: 0 10px 28px -6px rgba(15, 23, 42, 0.42);
@@ -329,12 +332,28 @@ header > nav > button[title^="Montage"].border-sky-600 {
   padding-right: 3px;
 }
 
+[data-testid="dock-rail"] > button {
+  width: 54px !important;
+  min-height: 36px;
+  padding: 5px 2px !important;
+  gap: 2px !important;
+}
+
+[data-testid="dock-rail"] > button > span:last-child {
+  font-size: 8px !important;
+  line-height: 1.1 !important;
+  white-space: normal !important;
+  text-align: center !important;
+}
+
 [data-testid="dock-rail"]::-webkit-scrollbar {
   display: none;
 }
 
 /* Distinct rich color accents per dock category */
+[data-testid="dock-btn-library"],
 [data-testid="dock-btn-types"] { color: #7dd3fc !important; }
+[data-testid="dock-btn-library"][aria-pressed="true"],
 [data-testid="dock-btn-types"][aria-pressed="true"] {
   background: linear-gradient(135deg, #0284c7, #0369a1) !important;
   color: #ffffff !important;
@@ -362,7 +381,23 @@ header > nav > button[title^="Montage"].border-sky-600 {
   box-shadow: 0 3px 10px -2px rgba(245, 158, 11, 0.55);
 }
 
+[data-testid="dock-btn-base"] { color: #a5b4fc !important; }
+[data-testid="dock-btn-base"][aria-pressed="true"] {
+  background: linear-gradient(135deg, #4f46e5, #4338ca) !important;
+  color: #ffffff !important;
+  box-shadow: 0 3px 10px -2px rgba(79, 70, 229, 0.55);
+}
+
+[data-testid="dock-btn-corners"] { color: #f9a8d4 !important; }
+[data-testid="dock-btn-corners"][aria-pressed="true"] {
+  background: linear-gradient(135deg, #db2777, #be185d) !important;
+  color: #ffffff !important;
+  box-shadow: 0 3px 10px -2px rgba(219, 39, 119, 0.55);
+}
+
+[data-testid="dock-btn-addons"],
 [data-testid="dock-btn-locks"] { color: #c4b5fd !important; }
+[data-testid="dock-btn-addons"][aria-pressed="true"],
 [data-testid="dock-btn-locks"][aria-pressed="true"] {
   background: linear-gradient(135deg, #7c3aed, #6d28d9) !important;
   color: #ffffff !important;
@@ -397,6 +432,9 @@ header > nav > button[title^="Montage"].border-sky-600 {
 
 /* Category-matched headers on the floating dock panel cards */
 [data-testid="dock-panel-column"] {
+  left: 82px !important;
+  width: 312px !important;
+  z-index: 35 !important;
   scrollbar-width: thin;
   scrollbar-color: #94a3b8 transparent;
 }
@@ -407,6 +445,7 @@ header > nav > button[title^="Montage"].border-sky-600 {
   border-radius: 12px !important;
 }
 
+[data-testid="dock-panel-column"][data-active-dock="library"] [data-testid="dock-panel-head"],
 [data-testid="dock-panel-column"][data-active-dock="types"] [data-testid="dock-panel-head"] {
   background: linear-gradient(135deg, #0369a1, #0284c7) !important;
 }
@@ -419,6 +458,13 @@ header > nav > button[title^="Montage"].border-sky-600 {
 [data-testid="dock-panel-column"][data-active-dock="glue"] [data-testid="dock-panel-head"] {
   background: linear-gradient(135deg, #b45309, #d97706) !important;
 }
+[data-testid="dock-panel-column"][data-active-dock="base"] [data-testid="dock-panel-head"] {
+  background: linear-gradient(135deg, #4338ca, #4f46e5) !important;
+}
+[data-testid="dock-panel-column"][data-active-dock="corners"] [data-testid="dock-panel-head"] {
+  background: linear-gradient(135deg, #be185d, #db2777) !important;
+}
+[data-testid="dock-panel-column"][data-active-dock="addons"] [data-testid="dock-panel-head"],
 [data-testid="dock-panel-column"][data-active-dock="locks"] [data-testid="dock-panel-head"] {
   background: linear-gradient(135deg, #6d28d9, #7c3aed) !important;
 }
@@ -1160,4 +1206,417 @@ header > nav > button[title^="Montage"].border-sky-600 {
     inset: 72px 8px 12px 8px !important;
   }
 }
+
+/* ============================================================================
+ * 8. CALIPER PROVENANCE CARD, PROVENANCE BADGES, SHORTCUTS & 2D INSPECTORS
+ * ============================================================================ */
+.mscad-caliper-card {
+  padding: 8px 12px;
+  background: #f8fafc;
+  border-bottom: 1px solid #e2e8f0;
+  font-size: 11px;
+  color: #334155;
+}
+.mscad-cal-top {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.mscad-cal-title {
+  font-weight: 700;
+  color: #0f172a;
+}
+.mscad-cal-badge {
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-size: 10px;
+  font-weight: 700;
+}
+.mscad-cal-badge.ok {
+  background: #dcfce7;
+  color: #166534;
+}
+.mscad-cal-badge.warn {
+  background: #fef3c7;
+  color: #92400e;
+  border: 1px solid #f59e0b;
+}
+.mscad-cal-fd {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 600;
+}
+.mscad-cal-fd select {
+  font-size: 11px;
+  padding: 1px 4px;
+  border: 1px solid #cbd5e1;
+  border-radius: 4px;
+  background: #fff;
+}
+.mscad-cal-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10.5px;
+  color: #1e293b;
+}
+.mscad-cal-warn {
+  margin-top: 5px;
+  padding: 4px 7px;
+  background: #fffbeb;
+  border: 1px solid #fcd34d;
+  border-radius: 4px;
+  color: #92400e;
+  font-size: 10.5px;
+}
+.mscad-cal-root {
+  margin-top: 4px;
+  color: #475569;
+  font-size: 10.5px;
+  line-height: 1.35;
+}
+
+.mscad-prov-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 6px 12px;
+  background: #ffffff;
+  border-bottom: 1px solid #e2e8f0;
+}
+.mscad-prov-btn {
+  padding: 2px 7px;
+  font-size: 10.5px;
+  font-weight: 600;
+  border: 1px solid #cbd5e1;
+  border-radius: 4px;
+  background: #f8fafc;
+  color: #475569;
+  cursor: pointer;
+}
+.mscad-prov-btn.active {
+  background: #0284c7;
+  border-color: #0284c7;
+  color: #fff;
+}
+.mscad-prov-badge {
+  display: inline-block;
+  padding: 1px 5px;
+  border-radius: 3px;
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+.mscad-prov-badge.prov-active { background: #dcfce7; color: #166534; }
+.mscad-prov-badge.prov-formula { background: #e0e7ff; color: #3730a3; }
+.mscad-prov-badge.prov-custom { background: #fef3c7; color: #92400e; }
+.mscad-prov-badge.prov-inactive { background: #f1f5f9; color: #64748b; }
+tr.mscad-ev-inactive-row { opacity: 0.72; }
+
+/* Dimensions Quick-Access Shortcuts */
+#mscad-dim-shortcuts {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid #e2e8f0;
+}
+.mscad-sc-hdr {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #475569;
+  margin-bottom: 5px;
+}
+.mscad-sc-sub {
+  font-weight: 500;
+  text-transform: none;
+  color: #94a3b8;
+}
+.mscad-sc-err {
+  margin-bottom: 5px;
+  padding: 4px 6px;
+  border-radius: 4px;
+  background: #fef2f2;
+  border: 1px solid #fca5a5;
+  color: #b91c1c;
+  font-size: 10px;
+  font-weight: 600;
+}
+.mscad-sc-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 4px;
+  font-size: 11px;
+}
+.mscad-sc-code {
+  font-family: ui-monospace, monospace;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 4px;
+  border-radius: 3px;
+  background: #e0f2fe;
+  color: #0369a1;
+  min-width: 34px;
+  text-align: center;
+}
+.mscad-sc-lbl {
+  flex: 1;
+  font-size: 10.5px;
+  color: #334155;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mscad-sc-inp {
+  width: 52px;
+  padding: 2px 4px;
+  border: 1px solid #cbd5e1;
+  border-radius: 4px;
+  font-family: ui-monospace, monospace;
+  font-size: 11px;
+  text-align: right;
+  background: #fff;
+}
+.mscad-sc-btn {
+  padding: 2px 5px;
+  font-size: 9.5px;
+  font-weight: 600;
+  border: 1px solid #cbd5e1;
+  border-radius: 4px;
+  background: #f8fafc;
+  color: #334155;
+  cursor: pointer;
+}
+.mscad-sc-btn:hover { background: #e2e8f0; }
+.mscad-sc-btn.adv {
+  background: #f0f9ff;
+  border-color: #7dd3fc;
+  color: #0369a1;
+}
+
+/* Paper Bag Display-Bar Holes Toggle */
+.mscad-bag-holes-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border: 1px solid #7dd3fc;
+  background: #f0f9ff;
+  border-radius: 5px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #0369a1;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+/* Single-Click Pinned Readout */
+#mscad-part-readout {
+  display: none;
+  position: fixed;
+  left: 78px;
+  bottom: 52px;
+  z-index: 960;
+  width: 300px;
+  background: rgba(255, 255, 255, 0.97);
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  box-shadow: 0 10px 26px rgba(15, 23, 42, 0.16);
+  padding: 8px 10px;
+  font-size: 11.5px;
+  color: #0f172a;
+}
+#mscad-part-readout.open { display: block; }
+.mscad-ro-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+.mscad-ro-code {
+  font-family: ui-monospace, monospace;
+  font-weight: 700;
+  background: #0284c7;
+  color: #fff;
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-size: 11px;
+}
+.mscad-ro-label { font-weight: 700; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mscad-tier {
+  font-size: 9.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  padding: 1px 5px;
+  border-radius: 3px;
+}
+.mscad-tier.tier-measured { background: #dcfce7; color: #166534; }
+.mscad-tier.tier-formula { background: #e0e7ff; color: #3730a3; }
+.mscad-tier.tier-unbound { background: #f1f5f9; color: #64748b; }
+.mscad-ro-close {
+  border: 0;
+  background: transparent;
+  font-size: 15px;
+  color: #64748b;
+  cursor: pointer;
+  line-height: 1;
+}
+.mscad-ro-val {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 5px;
+  font-family: ui-monospace, monospace;
+}
+.mscad-ro-sync { font-family: ui-sans-serif, sans-serif; font-size: 10px; color: #059669; font-weight: 600; }
+.mscad-ro-chips { display: flex; flex-direction: column; gap: 3px; font-size: 10.5px; margin-bottom: 6px; }
+.mscad-chip-lbl { color: #64748b; font-weight: 600; margin-right: 3px; }
+.mscad-chip {
+  display: inline-block;
+  padding: 1px 5px;
+  border-radius: 3px;
+  font-size: 10px;
+  font-weight: 600;
+  margin-right: 3px;
+}
+.mscad-chip.dep { background: #f1f5f9; color: #334155; }
+.mscad-chip.aff { background: #fef3c7; color: #92400e; }
+.mscad-ro-foot { display: flex; justify-content: flex-end; }
+.mscad-ro-inspect {
+  padding: 3px 8px;
+  font-size: 10.5px;
+  font-weight: 600;
+  border-radius: 5px;
+  border: 1px solid #0284c7;
+  background: #f0f9ff;
+  color: #0369a1;
+  cursor: pointer;
+}
+.mscad-ro-inspect:hover { background: #e0f2fe; }
+
+/* Double-Click Draggable Floating Part Inspector */
+#mscad-part-inspector {
+  display: none;
+  position: fixed;
+  z-index: 980;
+  width: 332px;
+  background: #ffffff;
+  border: 1px solid #94a3b8;
+  border-radius: 9px;
+  box-shadow: 0 18px 40px rgba(15, 23, 42, 0.24);
+  overflow: hidden;
+  font-size: 12px;
+  color: #0f172a;
+}
+#mscad-part-inspector.open { display: block; }
+.mscad-pi-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 10px;
+  background: #0f172a;
+  color: #f8fafc;
+  cursor: move;
+  user-select: none;
+}
+.mscad-pi-title { font-weight: 700; font-size: 12px; flex: 1; }
+.mscad-pi-scope {
+  font-family: ui-monospace, monospace;
+  font-size: 10px;
+  padding: 1px 5px;
+  border-radius: 3px;
+  background: #334155;
+  color: #e2e8f0;
+}
+.mscad-pi-x {
+  border: 0;
+  background: transparent;
+  color: #cbd5e1;
+  font-size: 16px;
+  cursor: pointer;
+  line-height: 1;
+}
+.mscad-pi-err {
+  padding: 6px 10px;
+  background: #fef2f2;
+  border-bottom: 1px solid #fca5a5;
+  color: #b91c1c;
+  font-size: 11px;
+  font-weight: 600;
+}
+.mscad-pi-body {
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.mscad-pi-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.mscad-pi-left { display: flex; flex-direction: column; gap: 1px; }
+.mscad-pi-bounds { font-size: 9.5px; color: #64748b; font-family: ui-monospace, monospace; }
+.mscad-pi-right { display: flex; align-items: center; gap: 6px; }
+.mscad-pi-auto {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 10px;
+  font-weight: 700;
+  color: #475569;
+  cursor: pointer;
+}
+.mscad-pi-inp {
+  width: 78px;
+  padding: 3px 6px;
+  border: 1px solid #cbd5e1;
+  border-radius: 5px;
+  font-family: ui-monospace, monospace;
+  font-size: 12px;
+  text-align: right;
+  background: #fff;
+}
+.mscad-pi-inp.mscad-invalid,
+.mscad-sc-inp.mscad-invalid {
+  border-color: #dc2626 !important;
+  background: #fef2f2 !important;
+  color: #991b1b !important;
+}
+.mscad-pi-foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  padding: 7px 10px;
+  background: #f8fafc;
+  border-top: 1px solid #e2e8f0;
+}
+.mscad-pi-btn {
+  padding: 4px 10px;
+  font-size: 11px;
+  font-weight: 600;
+  border-radius: 5px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #334155;
+  cursor: pointer;
+}
+.mscad-pi-btn:hover { background: #f1f5f9; }
+.mscad-pi-btn.primary {
+  background: #0284c7;
+  border-color: #0284c7;
+  color: #fff;
+}
+.mscad-pi-btn.primary:hover { background: #0369a1; }
+
 
