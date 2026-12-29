@@ -2016,98 +2016,18 @@
   // =========================================================================
 
   const NEW_CATALOG_ENTRIES = [
-    // Retired: ngon-body (Any-Sided Body) removed from active catalog per §8 (legacy saved-project fallback preserved in registerAll)
-    {
-      id: 'truncated-pyramid',
-      label: 'Truncated Pyramid Tapered Carton',
-      shortLabel: 'Truncated Pyramid (C20)',
-      standardCode: 'ECMA C20.20.20.20',
-      category: 'folding-cartons',
-      supportsCorrugated: true,
-      filePrefix: 'TruncatedPyramidC20',
-      description: 'Official ECMA C20 truncated pyramid / tapered frustum carton (3 to 8 sides: C20.10–C20.50; default 4-sided C20.20.20.20) with exact circular-arc fan unfolding, parametric top taper ratio, matching top & bottom tuck-in lids, and exact 3D dihedral folding.',
-      defaultParams: {
-        boxType: 'truncated-pyramid',
-        A: 130,
-        B: 100,
-        H: 150,
-        d: 0.5,
-        isCorrugated: false,
-        pyrSides: 4,
-        pyrTopRatio: 0.69,
-        tuckStyle: 'straight',
-        GL: 15,
-        showThumbNotch: false,
-        showGlueMarks: true,
-      },
-    },
-    {
-      id: 'pyramid-box',
-      label: 'Pointed Pyramid Gift Carton',
-      shortLabel: 'Pyramid Box (C30)',
-      standardCode: 'ECMA C30.20.20.01',
-      category: 'folding-cartons',
-      supportsCorrugated: false,
-      filePrefix: 'PyramidBoxC30',
-      description: 'Official ECMA C30 pointed pyramid carton (3 to 8 sides: C30.10–C30.50; default 4-sided C30.20.20.01) with exact rigid apex fan unfolding, tapered side glue flap, polygonal tuck-in base closure, and exact 3D dihedral folding.',
-      defaultParams: {
-        boxType: 'pyramid-box',
-        A: 90,
-        B: 60,
-        H: 150,
-        d: 0.5,
-        isCorrugated: false,
-        pyrSides: 4,
-        GL: 14,
-        showThumbNotch: false,
-        showGlueMarks: true,
-      },
-    },
-    {
-      id: 'counter-display-box',
-      label: 'Countertop POS Display Box + Header',
-      shortLabel: 'POS Counter Display',
-      standardCode: 'FEFCO 0451 / PDQ Display',
-      category: 'corrugated-retail',
-      supportsCorrugated: true,
-      filePrefix: 'CounterDisplayPOS',
-      description: 'FEFCO 0451 retail countertop PDQ display tray featuring a low front display wall, stepped-slope double-wall rollover sides, three floor locking tabs/slots, and an integrated rounded POS display header.',
-      defaultParams: { boxType: 'counter-display-box', A: 240, B: 180, H: 120, d: 1.5, displayFrontH: 48, headerH: 95, isCorrugated: true, showGlueMarks: false },
-    },
-    {
-      id: 'pizza-box-0426',
-      label: 'Beveled-Corner Hinged Pizza Box',
-      shortLabel: 'Pizza Box 0426',
-      standardCode: 'FEFCO 0426',
-      category: 'corrugated-retail',
-      supportsCorrugated: true,
-      filePrefix: 'PizzaBox0426',
-      description: 'International FEFCO 0426 corrugated pizza & flat bakery box with true 45° beveled front base corners and corner walls, rear spine with steam vent holes, matching beveled hinged lid, tapered dust wings, and front tuck with thumb notch.',
-      defaultParams: { boxType: 'pizza-box-0426', A: 260, B: 260, H: 45, d: 1.5, isCorrugated: true, showThumbNotch: true, showVentHoles: true, showGlueMarks: false },
-    },
-    {
-      id: 'pillow-box',
-      label: 'Curved Pillow Gift Box',
-      shortLabel: 'Pillow Box',
-      standardCode: 'ECMA F / EVF50101',
-      category: 'folding-cartons',
-      supportsCorrugated: false,
-      filePrefix: 'PillowBox',
-      description: 'Classic ECMA F / EngView EVF50101 curved pillow gift box with exact circular convex crescent end cuts, mirrored concave crescent fold creases, tapered side glue seam, and optional thumb-pull notches.',
-      defaultParams: { boxType: 'pillow-box', A: 140, B: 90, H: 32, d: 0.5, GL: 14, isCorrugated: false, showThumbNotch: true, showGlueMarks: true },
-    },
+    // Removed from active catalog per user request (legacy saved-project fallbacks preserved in LEGACY_BUILDERS)
   ];
 
-  const BUILDERS = {
+  const BUILDERS = {};
+
+  const LEGACY_BUILDERS = {
+    'ngon-body': buildNgonBody,
     'truncated-pyramid': buildTruncatedPyramid,
     'pyramid-box': buildPyramidBox,
     'counter-display-box': buildCounterDisplayBox,
     'pizza-box-0426': buildPizzaBox0426,
     'pillow-box': buildPillowBox,
-  };
-
-  const LEGACY_BUILDERS = {
-    'ngon-body': buildNgonBody,
   };
 
   const NEW_BOX_IDS = Object.freeze(Object.keys(BUILDERS));

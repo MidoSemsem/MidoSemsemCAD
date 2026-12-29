@@ -1419,89 +1419,52 @@ tr.mscad-ev-inactive-row { opacity: 0.72; }
   white-space: nowrap;
 }
 
-/* Single-Click Pinned Readout */
-#mscad-part-readout {
+/* Quick-Shortcut Double-Click Preview Zoom / Bounds Control */
+#mscad-shortcut-zoom-ctrl {
   display: none;
   position: fixed;
-  left: 78px;
-  bottom: 52px;
-  z-index: 960;
-  width: 300px;
-  background: rgba(255, 255, 255, 0.97);
-  border: 1px solid #cbd5e1;
-  border-radius: 8px;
-  box-shadow: 0 10px 26px rgba(15, 23, 42, 0.16);
-  padding: 8px 10px;
-  font-size: 11.5px;
-  color: #0f172a;
-}
-#mscad-part-readout.open { display: block; }
-.mscad-ro-head {
-  display: flex;
+  top: 98px;
+  right: 18px;
+  z-index: 950;
   align-items: center;
   gap: 6px;
-  margin-bottom: 4px;
+  padding: 5px 9px;
+  background: rgba(15, 23, 42, 0.94);
+  color: #f8fafc;
+  border: 1px solid #38bdf8;
+  border-radius: 8px;
+  box-shadow: 0 10px 26px rgba(15, 23, 42, 0.28);
+  font-size: 11px;
+  font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;
 }
-.mscad-ro-code {
+.mscad-sz-badge {
   font-family: ui-monospace, monospace;
   font-weight: 700;
   background: #0284c7;
-  color: #fff;
-  padding: 1px 5px;
+  color: #ffffff;
+  padding: 2px 6px;
   border-radius: 4px;
-  font-size: 11px;
-}
-.mscad-ro-label { font-weight: 700; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.mscad-tier {
-  font-size: 9.5px;
-  font-weight: 700;
-  text-transform: uppercase;
-  padding: 1px 5px;
-  border-radius: 3px;
-}
-.mscad-tier.tier-measured { background: #dcfce7; color: #166534; }
-.mscad-tier.tier-formula { background: #e0e7ff; color: #3730a3; }
-.mscad-tier.tier-unbound { background: #f1f5f9; color: #64748b; }
-.mscad-ro-close {
-  border: 0;
-  background: transparent;
-  font-size: 15px;
-  color: #64748b;
-  cursor: pointer;
-  line-height: 1;
-}
-.mscad-ro-val {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 5px;
-  font-family: ui-monospace, monospace;
-}
-.mscad-ro-sync { font-family: ui-sans-serif, sans-serif; font-size: 10px; color: #059669; font-weight: 600; }
-.mscad-ro-chips { display: flex; flex-direction: column; gap: 3px; font-size: 10.5px; margin-bottom: 6px; }
-.mscad-chip-lbl { color: #64748b; font-weight: 600; margin-right: 3px; }
-.mscad-chip {
-  display: inline-block;
-  padding: 1px 5px;
-  border-radius: 3px;
-  font-size: 10px;
-  font-weight: 600;
-  margin-right: 3px;
-}
-.mscad-chip.dep { background: #f1f5f9; color: #334155; }
-.mscad-chip.aff { background: #fef3c7; color: #92400e; }
-.mscad-ro-foot { display: flex; justify-content: flex-end; }
-.mscad-ro-inspect {
-  padding: 3px 8px;
   font-size: 10.5px;
-  font-weight: 600;
-  border-radius: 5px;
-  border: 1px solid #0284c7;
-  background: #f0f9ff;
-  color: #0369a1;
+}
+.mscad-sz-meta {
+  font-family: ui-monospace, monospace;
+  font-size: 10.5px;
+  color: #cbd5e1;
+}
+.mscad-sz-meta strong { color: #ffffff; }
+.mscad-sz-btn {
+  padding: 2px 7px;
+  border-radius: 4px;
+  border: 1px solid #475569;
+  background: #1e293b;
+  color: #f8fafc;
+  font-size: 10.5px;
+  font-weight: 700;
   cursor: pointer;
 }
-.mscad-ro-inspect:hover { background: #e0f2fe; }
+.mscad-sz-btn:hover { background: #334155; border-color: #38bdf8; }
+.mscad-sz-btn.close { border: 0; background: transparent; color: #94a3b8; font-size: 14px; padding: 0 4px; }
+.mscad-sz-btn.close:hover { color: #ffffff; background: transparent; }
 
 /* Double-Click Draggable Floating Part Inspector */
 #mscad-part-inspector {

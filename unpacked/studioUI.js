@@ -21,29 +21,14 @@
   let selectedHelpCode = null;
   let evErrorNote = null;
 
-  // 2D Single-click Pinned Readout & Double-click Draggable Floating Inspector state
-  let pinnedReadout = null;
+  // 2D Single-click On-Canvas SVG Inspection, Quick-Shortcut Preview Control & Double-click Floating Inspector state
+  let onCanvasInspect = null; // { code, partLabel, value, unit, expr, angleLabel, clearanceLabel, dependsOn, affects, tier, zoneId, bounds, worldPt, located }
+  let shortcutPreviewFocus = null; // { code, key, label, bounds }
+  let shortcutZoomCtrlEl = null;
   let floatingInspector = null; // { zoneId, title, codes, x, y, snapshot, errorMsg }
-  let readoutEl = null;
   let inspectorEl = null;
   let bagToggleWrapEl = null;
   let shortcutsEl = null;
-
-  let impOpen = false;
-  let impState = {
-    runQuantity: 5000,
-    costPerSqm: 25,
-    currency: 'EGP',
-    gutterMode: 'auto-stripping',
-    customGutter: 3,
-    impositionMode: 'auto',
-    tierFilter: 'all',
-    customSheetW: 1000,
-    customSheetH: 1400,
-    includeCustom: false,
-    selectedLayoutId: null,
-  };
-  let impCache = null;
 
   // Material-switch safety & structural advisory state
   const manualEdits = new Set(); // tracks user-edited dependent keys (GL, DFC, GLC, LSC, TEC)
@@ -52,7 +37,6 @@
 
   let quickStripEl = null;
   let evDrawerEl = null;
-  let impDrawerEl = null;
   let safetyBarEl = null;
 
   function fmt(v, digits = 2) {
@@ -120,6 +104,7 @@
       H1: 'LH',
       CSW: 'CSW',
       FPH: 'trayFPH',
+      TPH: 'TPH',
       ALid: 'trayLidAllowance',
       RedEdgeTrim: 'redEdgeTrim',
       BW: 'bufferWallBW',
@@ -222,7 +207,7 @@
     } else if (code === 'CSW') {
       min = 1;
       max = 25;
-    } else if (code === 'LH' || code === 'FPH' || code === 'trayFPH') {
+    } else if (code === 'LH' || code === 'FPH' || code === 'trayFPH' || code === 'TPH') {
       min = 6;
       max = 200;
     } else if (code === 'ALid' || code === 'trayLidAllowance') {
@@ -308,6 +293,7 @@
       if (key === 'FH') next.rscFlapAuto = false;
       if (key === 'SW') next.rscSlotGapAuto = false;
       if (key === 'trayFPH') next.trayFPHAuto = false;
+      if (key === 'TPH') next.TPHAuto = false;
       if (key === 'trayLidAllowance') next.trayLidAllowanceAuto = false;
       if (key === 'redEdgeTrim') next.redEdgeTrimAuto = false;
       if (key === 'lidWallH') next.lidWallHAuto = false;
@@ -505,6 +491,9 @@
       pushRow('LH', 'Lid', p.trayLidHeightAuto ? 'Auto(H)' : 'LH', Number(res.trayLidH ?? p.LH ?? p.H), 6, 200, '4C/6C Lid Wall Height (LH).');
       pushRow('ALid', 'Lid', p.trayLidAllowanceAuto ? 'Auto(2*d / 4*d)' : 'ALid', Number(p.trayLidAllowance ?? 2 * (p.d || 0.5)), -10, 25, '4C/6C Lid-Over-Base Caliper Allowance.');
       pushRow('FPH', 'Flaps', p.trayFPHAuto ? 'Auto(H, B)' : 'FPH', Number(p.trayFPH ?? 20), 6, 200, '6C Lid Front Flap Height (FPH).');
+      if (boxType === 'tray-6-glued' || boxType === 'tray-6-double-lid') {
+        pushRow('TPH', 'Lid', p.TPHAuto === false ? 'TPH (manual)' : 'Auto(H - ALid)', Number(p.TPHAuto === false && typeof p.TPH === 'number' ? p.TPH : (res.trayTPH ?? p.H)), 6, Number(p.H) || 200, '6-Corner Lid Front & Side Wall Height (TPH) — couples lid side walls & lid glue flap without altering base H.');
+      }
     }
     if (['top-b140200', 'top-b140200d', 'tray-1-rollover', 'tray-2pc-rollover'].includes(boxType)) {
       pushRow('BW', 'Buffer Wall', 'BW (independent)', Number(p.bufferWallBW ?? 15), 5, 120, 'Independent Buffer Wall width (decoupled from box height H).');
@@ -595,6 +584,9 @@
         fams
       );
     }
+
+    // §8 Alphabetical A→Z sorting by parameter code for instant lookup (e.g., A ... DFH ... GL ... TEH ...)
+    rows.sort((a, b) => a.code.localeCompare(b.code, 'en', { sensitivity: 'base' }));
 
     return rows;
   }
@@ -821,33 +813,17 @@
 
       const evBtn = document.createElement('button');
       evBtn.type = 'button';
+      evBtn.tabIndex = -1;
       evBtn.className = 'mscad-qbtn mscad-qbtn-ev';
       evBtn.id = 'mscad-ev-toggle';
       evBtn.setAttribute('data-testid', 'parameters-drawer-toggle');
       evBtn.textContent = 'Parameters';
-      evBtn.title = 'Open full untruncated EngView 21.10 Parameters Table (Active, Formula, Inactive, Caliper)';
+      evBtn.title = 'Open full A→Z EngView 21.10 Parameters Table (Active, Formula, Inactive, Caliper)';
       evBtn.addEventListener('click', () => {
         evOpen = !evOpen;
-        if (evOpen) impOpen = false;
         syncDrawers();
       });
       quickStripEl.appendChild(evBtn);
-
-      const impBtn = document.createElement('button');
-      impBtn.type = 'button';
-      impBtn.className = 'mscad-qbtn mscad-qbtn-imp';
-      impBtn.id = 'mscad-imp-toggle';
-      impBtn.textContent = 'Sheet Calculator';
-      impBtn.title = 'Compare & optimize multiple die-cut layouts across standard press sheets';
-      impBtn.addEventListener('click', () => {
-        impOpen = !impOpen;
-        if (impOpen) {
-          evOpen = false;
-          impCache = null;
-        }
-        syncDrawers();
-      });
-      quickStripEl.appendChild(impBtn);
 
       const firstChild = headerRow.firstElementChild;
       if (firstChild && firstChild.nextSibling) {
@@ -977,7 +953,7 @@
     if (sub && st && st.params) {
       const cat = eng && eng.getAllCatalog ? eng.getAllCatalog() : [];
       const item = cat.find((x) => x.id === st.params.boxType);
-      sub.textContent = `${item ? item.label : st.params.boxType} · ${allRows.length} total (${activeCount} active, ${inactiveCount} inactive on family — zero truncation)`;
+      sub.textContent = `${item ? item.label : st.params.boxType} · ${allRows.length} total A→Z (${activeCount} active, ${inactiveCount} inactive — zero truncation)`;
     }
 
     // §2 Caliper Compensation & Provenance card
@@ -1215,530 +1191,6 @@
   }
 
   // ==========================================================================
-  // 5. PRESS SHEET IMPOSITION CALCULATOR (Multi-Sheet & Multi-Strategy Optimizer)
-  // ==========================================================================
-  function buildOneUpSvgPaths(computed) {
-    if (!computed || !computed.paths || !computed.bounds) return { cut: '', crease: '', glue: '' };
-    const b = computed.bounds;
-    const ox = b.minX;
-    const oy = b.minY;
-    const h = b.height;
-    const tx = (x) => (x - ox).toFixed(2);
-    const ty = (y) => (h - (y - oy)).toFixed(2);
-
-    const out = { cut: [], crease: [], glue: [] };
-    for (const p of computed.paths) {
-      const bucket =
-        p.type === 'cut' || p.type === 'cut-crease' || p.type === 'perf'
-          ? out.cut
-          : p.type === 'crease'
-            ? out.crease
-            : p.type === 'glue'
-              ? out.glue
-              : null;
-      if (!bucket) continue;
-      for (const s of p.segments || []) {
-        if (s.kind === 'line') {
-          bucket.push(`M${tx(s.p1.x)},${ty(s.p1.y)}L${tx(s.p2.x)},${ty(s.p2.y)}`);
-        } else if (s.kind === 'arc') {
-          const sa = (s.startAngleDeg * Math.PI) / 180;
-          const ea = (s.endAngleDeg * Math.PI) / 180;
-          const x1 = s.cx + s.r * Math.cos(sa);
-          const y1 = s.cy + s.r * Math.sin(sa);
-          const x2 = s.cx + s.r * Math.cos(ea);
-          const y2 = s.cy + s.r * Math.sin(ea);
-          let da = s.ccw ? s.endAngleDeg - s.startAngleDeg : s.startAngleDeg - s.endAngleDeg;
-          while (da < 0) da += 360;
-          if (da === 0) da = 360;
-          const large = da > 180 ? 1 : 0;
-          const sweep = s.ccw ? 0 : 1; // inverted Y
-          bucket.push(
-            `M${tx(x1)},${ty(y1)}A${s.r.toFixed(2)},${s.r.toFixed(2)} 0 ${large} ${sweep} ${tx(x2)},${ty(y2)}`
-          );
-        }
-      }
-    }
-    return {
-      cut: out.cut.join(' '),
-      crease: out.crease.join(' '),
-      glue: out.glue.join(' '),
-    };
-  }
-
-  function runImpositionCalculator() {
-    const st = window.__MSCAD_STATE__;
-    const eng = window.__MSCAD_ENGINE__;
-    if (!st || !st.computed || !st.params || !eng || !eng.impose) return null;
-
-    const p = st.params;
-    const baseCfg = {
-      ...(eng.defaultImpositionConfig || {}),
-      layoutDriver: 'sheet',
-      sheetMode: 'auto-best',
-      gutterMode: impState.gutterMode,
-      customGutter: Math.max(0, Number(impState.customGutter) || 0),
-      impositionMode: impState.impositionMode,
-      allowRotation90: true,
-      allowInterlock180: true,
-      allowAbsHeight: true,
-      maxFormWidthMM: 1450,
-      absFormHeightMM: 1050,
-    };
-    const costCfg = {
-      costPerSqm: Math.max(0, Number(impState.costPerSqm) || 0),
-      currency: impState.currency || 'EGP',
-      runQuantity: Math.max(100, Math.round(Number(impState.runQuantity) || 1000)),
-    };
-
-    const result = eng.impose(st.computed, p, baseCfg, costCfg);
-    let options = Array.isArray(result.optimalOptions) ? result.optimalOptions.slice() : [];
-
-    // Optionally evaluate custom press sheet alongside all 18 standard sheets
-    if (impState.includeCustom) {
-      const cw = Math.max(200, Math.min(2000, Number(impState.customSheetW) || 1000));
-      const ch = Math.max(200, Math.min(2000, Number(impState.customSheetH) || 1400));
-      const customRes = eng.impose(
-        st.computed,
-        p,
-        { ...baseCfg, sheetMode: 'custom', customSheetW: cw, customSheetH: ch },
-        costCfg
-      );
-      if (customRes && customRes.activeLayout && customRes.activeLayout.totalUp > 0) {
-        options.unshift({
-          ...customRes.activeLayout,
-          id: `custom_${cw}x${ch}`,
-          tierLabel: 'Custom Sheet',
-          isCustom: true,
-        });
-      }
-    }
-
-    // Filter by sheet tier if requested
-    if (impState.tierFilter === 'full') {
-      options = options.filter((o) => o.sheetTier === 'full' || o.isCustom);
-    } else if (impState.tierFilter === 'half-quarter') {
-      options = options.filter((o) => o.sheetTier !== 'full' || o.isCustom);
-    }
-
-    // Compute straight-grid baseline per sheet so operator sees real nesting gain (+N Up vs grid)
-    const gridBaselineBySheet = new Map();
-    if (impState.impositionMode !== 'pattern') {
-      try {
-        const gridRes = eng.impose(st.computed, p, { ...baseCfg, impositionMode: 'pattern', allowInterlock180: false }, costCfg);
-        for (const g of (gridRes && gridRes.optimalOptions) || []) {
-          gridBaselineBySheet.set(g.id, g.totalUp);
-        }
-      } catch (_e) {
-        // optional baseline
-      }
-    }
-
-    // Enrich each option with exact gross sheets, cost per 1,000, and nesting gain vs straight grid
-    const effGutter = result.effectiveGutterMM || 0;
-    const spoilagePct = baseCfg.spoilagePct || 3;
-    const enriched = options.map((opt) => {
-      const netSheets = Math.ceil(costCfg.runQuantity / Math.max(1, opt.totalUp));
-      const makeready = Math.max(25, Math.ceil((spoilagePct / 100) * netSheets));
-      const grossSheets = netSheets + makeready;
-      const sheetSqm = (opt.sheetW * opt.sheetH) / 1e6;
-      const costPerSheet = sheetSqm * costCfg.costPerSqm;
-      const costPer1000 = (costPerSheet / Math.max(1, opt.totalUp)) * 1000;
-      const totalRunCost = grossSheets * costPerSheet;
-      const oneUpCut = (result.oneUp && result.oneUp.cutRuleM) || 0;
-      const oneUpCrease = (result.oneUp && result.oneUp.creaseRuleM) || 0;
-      const oneUpGlue = (result.oneUp && result.oneUp.glueMarkRuleM) || 0;
-      const totalRuleM = Number(((oneUpCut + oneUpCrease + oneUpGlue) * opt.totalUp).toFixed(2));
-      const gridUp = gridBaselineBySheet.get(opt.id);
-      const nestGainUp = typeof gridUp === 'number' ? opt.totalUp - gridUp : 0;
-      return {
-        ...opt,
-        netSheets,
-        makeready,
-        grossSheets,
-        costPerSheet,
-        costPer1000,
-        totalRunCost,
-        totalRuleM,
-        nestGainUp,
-      };
-    });
-
-    if (!impState.selectedLayoutId || !enriched.some((x) => x.id === impState.selectedLayoutId)) {
-      impState.selectedLayoutId = enriched[0] ? enriched[0].id : null;
-    }
-
-    return {
-      result,
-      options: enriched,
-      effGutter,
-      baseCfg,
-      costCfg,
-      oneUpPaths: buildOneUpSvgPaths(st.computed),
-      oneUpBounds: st.computed.bounds,
-      centerPaths: result.centerLidComputed ? buildOneUpSvgPaths(result.centerLidComputed) : null,
-      centerBounds: result.centerLidComputed ? result.centerLidComputed.bounds : null,
-    };
-  }
-
-  function placementSvgTransform(pl, sheetH, bw, bh) {
-    const o = pl.x;
-    const s = sheetH - (pl.y + pl.height);
-    if (pl.flipY) {
-      switch (pl.rotationDeg) {
-        case 0:
-          return `translate(${o.toFixed(2)}, ${(s + bh).toFixed(2)}) scale(1, -1)`;
-        case 90:
-          return `matrix(0, -1, -1, 0, ${(o + bh).toFixed(2)}, ${(s + bw).toFixed(2)})`;
-        case 180:
-          return `translate(${(o + bw).toFixed(2)}, ${s.toFixed(2)}) scale(-1, 1)`;
-        case 270:
-          return `matrix(0, 1, 1, 0, ${o.toFixed(2)}, ${s.toFixed(2)})`;
-      }
-    }
-    switch (pl.rotationDeg) {
-      case 180:
-        return `translate(${(o + bw).toFixed(2)}, ${(s + bh).toFixed(2)}) rotate(180)`;
-      case 90:
-        return `translate(${o.toFixed(2)}, ${(s + bw).toFixed(2)}) rotate(-90)`;
-      case 270:
-        return `translate(${(o + bh).toFixed(2)}, ${s.toFixed(2)}) rotate(90)`;
-      default:
-        return `translate(${o.toFixed(2)}, ${s.toFixed(2)})`;
-    }
-  }
-
-  function ensureImpDrawer() {
-    if (impDrawerEl && document.body.contains(impDrawerEl)) return;
-
-    impDrawerEl = document.createElement('aside');
-    impDrawerEl.id = 'mscad-impose-drawer';
-    impDrawerEl.setAttribute('data-testid', 'sheet-imposition-calculator');
-
-    const head = document.createElement('div');
-    head.className = 'mscad-imp-head';
-
-    const titleWrap = document.createElement('div');
-    const title = document.createElement('span');
-    title.className = 'mscad-ev-title';
-    title.textContent = 'Press Sheet Imposition Calculator';
-    const sub = document.createElement('span');
-    sub.className = 'mscad-ev-sub';
-    sub.id = 'mscad-imp-subtitle';
-    titleWrap.appendChild(title);
-    titleWrap.appendChild(sub);
-
-    const closeBtn = document.createElement('button');
-    closeBtn.type = 'button';
-    closeBtn.className = 'mscad-ev-close';
-    closeBtn.setAttribute('aria-label', 'Close Sheet Imposition Calculator');
-    closeBtn.textContent = '×';
-    closeBtn.addEventListener('click', () => {
-      impOpen = false;
-      syncDrawers();
-    });
-
-    head.appendChild(titleWrap);
-    head.appendChild(closeBtn);
-
-    // Controls strip
-    const ctrls = document.createElement('div');
-    ctrls.className = 'mscad-imp-controls';
-    ctrls.innerHTML = `
-      <label class="mscad-imp-ctrl">Run Qty
-        <input id="mscad-imp-qty" type="number" min="100" step="500" value="${impState.runQuantity}" style="width:78px">
-      </label>
-      <label class="mscad-imp-ctrl">Board / m²
-        <input id="mscad-imp-cost" type="number" min="0" step="1" value="${impState.costPerSqm}" style="width:62px">
-        <select id="mscad-imp-cur">
-          <option value="EGP">EGP</option>
-          <option value="USD">USD</option>
-          <option value="EUR">EUR</option>
-        </select>
-      </label>
-      <label class="mscad-imp-ctrl">Knife Gap
-        <select id="mscad-imp-gutter">
-          <option value="auto-stripping">Stripping (3/5 mm)</option>
-          <option value="common-knife">Common-Knife (0 mm)</option>
-          <option value="custom">Custom Gap</option>
-        </select>
-        <input id="mscad-imp-cgut" type="number" min="0" max="20" step="0.5" value="${impState.customGutter}" style="width:48px;display:none">
-      </label>
-      <label class="mscad-imp-ctrl">Strategy
-        <select id="mscad-imp-mode">
-          <option value="auto">Auto Best (All)</option>
-          <option value="regular">180° Interlock</option>
-          <option value="center">Center-Lid Pair</option>
-          <option value="t-interlock">T / ⊥ Tight Nest</option>
-          <option value="mixed-combo">Mixed 0° + 90°</option>
-          <option value="pattern">Straight Grid</option>
-        </select>
-      </label>
-      <label class="mscad-imp-ctrl">Press Tier
-        <select id="mscad-imp-tier">
-          <option value="all">All Standard Sheets</option>
-          <option value="full">Full Press (B1 / RA1)</option>
-          <option value="half-quarter">Half / Quarter (B2 / B3 / SRA3)</option>
-        </select>
-      </label>
-      <label class="mscad-imp-ctrl">
-        <input id="mscad-imp-usecustom" type="checkbox"> Custom Sheet
-        <input id="mscad-imp-cw" type="number" min="200" max="2000" step="10" value="${impState.customSheetW}" style="width:58px" title="Sheet Width (mm)">×
-        <input id="mscad-imp-ch" type="number" min="200" max="2000" step="10" value="${impState.customSheetH}" style="width:58px" title="Sheet Height (mm)">
-      </label>
-    `;
-
-    // Main Split
-    const split = document.createElement('div');
-    split.className = 'mscad-imp-split';
-
-    const listCol = document.createElement('div');
-    listCol.className = 'mscad-imp-list';
-    listCol.innerHTML = `
-      <table class="mscad-imp-table">
-        <thead>
-          <tr>
-            <th>Press Sheet & Layout</th>
-            <th class="num">N-Up</th>
-            <th class="num">Utilization</th>
-            <th class="num">Waste</th>
-            <th class="num">Gross Sheets</th>
-            <th class="num">Cost / 1k</th>
-          </tr>
-        </thead>
-        <tbody id="mscad-imp-tbody"></tbody>
-      </table>
-    `;
-
-    const prevCol = document.createElement('div');
-    prevCol.className = 'mscad-imp-preview';
-    prevCol.innerHTML = `
-      <div class="mscad-imp-kpis" id="mscad-imp-kpis"></div>
-      <div class="mscad-imp-svgbox" id="mscad-imp-svgbox"></div>
-      <div class="mscad-imp-specs" id="mscad-imp-specs"></div>
-      <div class="mscad-imp-footer">
-        <span id="mscad-imp-note" style="font-size:11px;color:#475569"></span>
-        <button type="button" class="mscad-imp-apply" id="mscad-imp-apply">Apply to Montage View</button>
-      </div>
-    `;
-
-    split.appendChild(listCol);
-    split.appendChild(prevCol);
-
-    impDrawerEl.appendChild(head);
-    impDrawerEl.appendChild(ctrls);
-    impDrawerEl.appendChild(split);
-    document.body.appendChild(impDrawerEl);
-
-    // Wire control events
-    const recalc = () => {
-      impCache = null;
-      syncImpDrawer();
-    };
-    const qtyEl = document.getElementById('mscad-imp-qty');
-    const costEl = document.getElementById('mscad-imp-cost');
-    const curEl = document.getElementById('mscad-imp-cur');
-    const gutEl = document.getElementById('mscad-imp-gutter');
-    const cgutEl = document.getElementById('mscad-imp-cgut');
-    const modeEl = document.getElementById('mscad-imp-mode');
-    const tierEl = document.getElementById('mscad-imp-tier');
-    const useCEl = document.getElementById('mscad-imp-usecustom');
-    const cwEl = document.getElementById('mscad-imp-cw');
-    const chEl = document.getElementById('mscad-imp-ch');
-
-    qtyEl.addEventListener('change', () => { impState.runQuantity = Math.max(100, parseInt(qtyEl.value, 10) || 1000); recalc(); });
-    costEl.addEventListener('change', () => { impState.costPerSqm = Math.max(0, parseFloat(costEl.value) || 0); recalc(); });
-    curEl.addEventListener('change', () => { impState.currency = curEl.value; recalc(); });
-    gutEl.addEventListener('change', () => {
-      impState.gutterMode = gutEl.value;
-      cgutEl.style.display = gutEl.value === 'custom' ? '' : 'none';
-      recalc();
-    });
-    cgutEl.addEventListener('change', () => { impState.customGutter = Math.max(0, parseFloat(cgutEl.value) || 0); recalc(); });
-    modeEl.addEventListener('change', () => { impState.impositionMode = modeEl.value; recalc(); });
-    tierEl.addEventListener('change', () => { impState.tierFilter = tierEl.value; recalc(); });
-    useCEl.addEventListener('change', () => { impState.includeCustom = useCEl.checked; recalc(); });
-    cwEl.addEventListener('change', () => { impState.customSheetW = Math.max(200, parseFloat(cwEl.value) || 1000); if (impState.includeCustom) recalc(); });
-    chEl.addEventListener('change', () => { impState.customSheetH = Math.max(200, parseFloat(chEl.value) || 1400); if (impState.includeCustom) recalc(); });
-
-    document.getElementById('mscad-imp-apply').addEventListener('click', () => {
-      const st = window.__MSCAD_STATE__;
-      if (!st || !st.setImpositionConfig || !impCache) return;
-      const sel = impCache.options.find((x) => x.id === impState.selectedLayoutId) || impCache.options[0];
-      if (!sel) return;
-      st.setImpositionConfig((prev) => ({
-        ...prev,
-        layoutDriver: 'sheet',
-        sheetMode: sel.isCustom ? 'custom' : 'selected',
-        selectedSheetId: sel.isCustom ? prev.selectedSheetId : sel.id,
-        customSheetW: sel.isCustom ? sel.sheetW : prev.customSheetW,
-        customSheetH: sel.isCustom ? sel.sheetH : prev.customSheetH,
-        gutterMode: impState.gutterMode,
-        customGutter: impState.customGutter,
-        impositionMode: impState.impositionMode,
-        allowAbsHeight: sel.sheetH > 700 ? true : prev.allowAbsHeight,
-      }));
-      if (st.setActiveTab) st.setActiveTab('imposition');
-      impOpen = false;
-      syncDrawers();
-    });
-  }
-
-  function renderImpositionPreviewSvg(layout, oneUpPaths, oneUpBounds, centerPaths, centerBounds, cfg) {
-    if (!layout || !oneUpBounds) return '';
-    const W = layout.sheetW;
-    const H = layout.sheetH;
-    const pad = Math.max(W, H) * 0.045;
-    const mGrip = (cfg && cfg.marginGripper) || 12;
-    const mSide = (cfg && cfg.marginLeft) || 5;
-    const mTop = (cfg && cfg.marginTop) || 5;
-
-    const placementsMarkup = (layout.placements || [])
-      .map((pl) => {
-        const useCenter = !!(pl.useCenterLidVariant && centerPaths && centerBounds);
-        const b = useCenter ? centerBounds : oneUpBounds;
-        const tf = placementSvgTransform(pl, H, b.width, b.height);
-        return `<use href="${useCenter ? '#mscad-calc-center' : '#mscad-calc-oneup'}" transform="${tf}"/>`;
-      })
-      .join('');
-
-    return `
-      <svg viewBox="${(-pad).toFixed(1)} ${(-pad).toFixed(1)} ${(W + 2 * pad).toFixed(1)} ${(H + 2 * pad).toFixed(1)}" xmlns="http://www.w3.org/2000/svg">
-        <defs>
-          <g id="mscad-calc-oneup">
-            ${oneUpPaths.cut ? `<path d="${oneUpPaths.cut}" fill="none" stroke="#dc2626" stroke-width="1.15" vector-effect="non-scaling-stroke"/>` : ''}
-            ${oneUpPaths.crease ? `<path d="${oneUpPaths.crease}" fill="none" stroke="#16a34a" stroke-width="0.9" vector-effect="non-scaling-stroke"/>` : ''}
-            ${oneUpPaths.glue ? `<path d="${oneUpPaths.glue}" fill="none" stroke="#f59e0b" stroke-width="0.9" vector-effect="non-scaling-stroke"/>` : ''}
-          </g>
-          ${centerPaths ? `
-          <g id="mscad-calc-center">
-            ${centerPaths.cut ? `<path d="${centerPaths.cut}" fill="none" stroke="#dc2626" stroke-width="1.15" vector-effect="non-scaling-stroke"/>` : ''}
-            ${centerPaths.crease ? `<path d="${centerPaths.crease}" fill="none" stroke="#16a34a" stroke-width="0.9" vector-effect="non-scaling-stroke"/>` : ''}
-            ${centerPaths.glue ? `<path d="${centerPaths.glue}" fill="none" stroke="#f59e0b" stroke-width="0.9" vector-effect="non-scaling-stroke"/>` : ''}
-          </g>` : ''}
-        </defs>
-        <rect x="0" y="0" width="${W}" height="${H}" fill="#ffffff" stroke="#334155" stroke-width="1.5" vector-effect="non-scaling-stroke"/>
-        <rect x="0" y="${(H - mGrip).toFixed(1)}" width="${W}" height="${mGrip}" fill="rgba(245, 158, 11, 0.16)" stroke="none"/>
-        <rect x="${mSide}" y="${mTop}" width="${Math.max(0, W - 2 * mSide)}" height="${Math.max(0, H - mGrip - mTop)}" fill="none" stroke="#94a3b8" stroke-dasharray="6 4" stroke-width="0.8" vector-effect="non-scaling-stroke"/>
-        ${placementsMarkup}
-        <text x="${(W / 2).toFixed(1)}" y="${(-pad * 0.28).toFixed(1)}" text-anchor="middle" font-size="${Math.max(14, W * 0.022).toFixed(1)}" font-family="ui-monospace, monospace" font-weight="700" fill="#0f172a">${W} × ${H} mm · ${layout.totalUp}-Up (${layout.cols}×${layout.rows})</text>
-        <text x="${(W / 2).toFixed(1)}" y="${(H - mGrip * 0.26).toFixed(1)}" text-anchor="middle" font-size="${Math.max(10, mGrip * 0.72).toFixed(1)}" font-family="ui-sans-serif, sans-serif" font-weight="600" fill="#b45309">GRIPPER MARGIN (${mGrip} mm)</text>
-      </svg>
-    `;
-  }
-
-  function syncImpDrawer() {
-    ensureImpDrawer();
-    const toggleBtn = document.getElementById('mscad-imp-toggle');
-    if (toggleBtn) toggleBtn.classList.toggle('active', impOpen);
-    if (!impDrawerEl) return;
-
-    impDrawerEl.classList.toggle('open', impOpen);
-    if (!impOpen) return;
-
-    if (!impCache) {
-      impCache = runImpositionCalculator();
-    }
-    if (!impCache) return;
-
-    const { result, options, effGutter, baseCfg, costCfg, oneUpPaths, oneUpBounds, centerPaths, centerBounds } = impCache;
-    const sub = document.getElementById('mscad-imp-subtitle');
-    if (sub && oneUpBounds) {
-      sub.textContent = `1-Up Blank: ${fmt(oneUpBounds.width)} × ${fmt(oneUpBounds.height)} mm · Knife Gap: ${fmt(effGutter)} mm · ${options.length} press layouts ranked`;
-    }
-
-    const tbody = document.getElementById('mscad-imp-tbody');
-    tbody.innerHTML = '';
-
-    for (const opt of options) {
-      const tr = document.createElement('tr');
-      if (opt.id === impState.selectedLayoutId) tr.classList.add('selected');
-
-      const util = Number(opt.bboxUtilizationPct || opt.trueUtilizationPct || 0);
-      const utilCls = util >= 75 ? 'good' : util >= 58 ? 'mid' : 'low';
-      const isStar = String(opt.tierLabel || '').startsWith('★');
-      const gainBadge = opt.nestGainUp > 0 ? ` <span style="color:#059669;font-weight:700">(+${opt.nestGainUp} vs grid)</span>` : '';
-
-      tr.innerHTML = `
-        <td>
-          <span class="mscad-imp-sheetname">${isStar ? `<span class="mscad-imp-best">${opt.tierLabel}</span>` : ''}${opt.sheetName}</span>
-          <span class="mscad-imp-sheetmeta">${opt.strategyLabel}${gainBadge} · ${opt.sheetW}×${opt.sheetH} mm</span>
-        </td>
-        <td class="num"><strong>${opt.totalUp}-Up</strong><br><span class="mscad-imp-sheetmeta">${opt.cols}×${opt.rows}</span></td>
-        <td class="num">
-          <div class="mscad-util-wrap">
-            <span class="mscad-util-bar"><span class="mscad-util-fill ${utilCls}" style="width:${Math.min(100, Math.max(4, util))}%"></span></span>
-            <span>${fmt(util, 1)}%</span>
-          </div>
-          <div class="mscad-imp-sheetmeta">Net ${fmt(opt.trueUtilizationPct, 1)}%</div>
-        </td>
-        <td class="num">${fmt(opt.totalWastePct, 1)}%</td>
-        <td class="num"><strong>${opt.grossSheets.toLocaleString('en-US')}</strong><br><span class="mscad-imp-sheetmeta">${opt.netSheets}+${opt.makeready}</span></td>
-        <td class="num">${fmtMoney(opt.costPer1000, costCfg.currency)}</td>
-      `;
-
-      tr.addEventListener('click', () => {
-        impState.selectedLayoutId = opt.id;
-        syncImpDrawer();
-      });
-      tbody.appendChild(tr);
-    }
-
-    const sel = options.find((x) => x.id === impState.selectedLayoutId) || options[0];
-    const kpisEl = document.getElementById('mscad-imp-kpis');
-    const svgBox = document.getElementById('mscad-imp-svgbox');
-    const specsEl = document.getElementById('mscad-imp-specs');
-    const noteEl = document.getElementById('mscad-imp-note');
-
-    if (!sel) {
-      kpisEl.innerHTML = '';
-      svgBox.innerHTML = '<div style="color:#64748b;font-size:12px">No overlap-free layout fits the selected press sheet tier. Enable Custom Sheet or switch to Full Press.</div>';
-      specsEl.innerHTML = '';
-      noteEl.textContent = '';
-      return;
-    }
-
-    const eng = window.__MSCAD_ENGINE__;
-    const st = window.__MSCAD_STATE__;
-    const det =
-      eng && eng.imposeMetrics && result.oneUp
-        ? eng.imposeMetrics(
-            sel,
-            {
-              w: oneUpBounds.width,
-              h: oneUpBounds.height,
-              netAreaMM2: (result.oneUp.netBlankAreaCm2 || 0) * 100,
-              oneUp: result.oneUp,
-            },
-            st.params,
-            effGutter,
-            baseCfg,
-            costCfg
-          )
-        : { rules: result.rules, waste: result.waste };
-
-    const rules = det.rules || {};
-    kpisEl.innerHTML = `
-      <div class="mscad-imp-kpi"><span class="mscad-imp-kpi-lbl">Output / Sheet</span><span class="mscad-imp-kpi-val">${sel.totalUp}-Up (${sel.cols}×${sel.rows})</span></div>
-      <div class="mscad-imp-kpi"><span class="mscad-imp-kpi-lbl">BBox / Net Util</span><span class="mscad-imp-kpi-val">${fmt(sel.bboxUtilizationPct, 1)}% / ${fmt(sel.trueUtilizationPct, 1)}%</span></div>
-      <div class="mscad-imp-kpi"><span class="mscad-imp-kpi-lbl">Gross Sheets (${costCfg.runQuantity.toLocaleString()})</span><span class="mscad-imp-kpi-val">${sel.grossSheets.toLocaleString()}</span></div>
-      <div class="mscad-imp-kpi"><span class="mscad-imp-kpi-lbl">Total Board Cost</span><span class="mscad-imp-kpi-val">${fmtMoney(sel.totalRunCost, costCfg.currency)}</span></div>
-    `;
-
-    svgBox.innerHTML = renderImpositionPreviewSvg(sel, oneUpPaths, oneUpBounds, centerPaths, centerBounds, baseCfg);
-
-    specsEl.innerHTML = `
-      <div><strong>Cut Rule:</strong> ${rules.cutRuleSpec || '2 pt (0.71 mm) CB'} · ${fmt(rules.totalCutRuleM || 0)} m</div>
-      <div><strong>Crease Rule:</strong> ${rules.creaseRuleSpec || 'Round-Top'} · ${fmt(rules.totalCreaseRuleM || 0)} m</div>
-      <div><strong>Grand Total Rule:</strong> ${fmt(rules.grandTotalRuleM || sel.totalRuleM)} m ${rules.sharedKnifeSavedM > 0 ? `(saved ${fmt(rules.sharedKnifeSavedM)} m)` : ''}</div>
-      <div><strong>Matrix / Nicks:</strong> ${fmt(rules.matrixChannelWidthMM || 1.5)} mm ch · ${rules.totalNicks || sel.totalUp * 4} nicks</div>
-      <div><strong>Forma Block:</strong> ${fmt(sel.blockW)} × ${fmt(sel.blockH)} mm (Min sheet ${sel.minSheetW}×${sel.minSheetH})</div>
-      <div><strong>Unit Board Cost:</strong> ${fmtMoney(sel.costPer1000, costCfg.currency)} / 1,000 pcs</div>
-    `;
-
-    noteEl.textContent = `${sel.pressClass} · Knife status: ${sel.knifeState === 'overlap' ? 'Check spacing' : 'Clean polygon-verified'}`;
-  }
-
-  // ==========================================================================
   // 6. §5 DIMENSIONS QUICK-ACCESS SHORTCUTS (Family-Scoped, Synced w/ Locate & Advanced)
   // ==========================================================================
   function getShortcutSpecsForFamily(p, res) {
@@ -1760,6 +1212,7 @@
       out.push({ code: 'LH', key: 'LH', label: 'Lid Height (LH)', dock: 'flaps', val: res.trayLidH ?? p.LH ?? p.H });
       out.push({ code: 'ALid', key: 'trayLidAllowance', label: 'Lid Clearance', dock: 'flaps', val: p.trayLidAllowance ?? Number((2 * (p.d || 0.5)).toFixed(2)) });
       if (bt === 'tray-6-glued' || bt === 'tray-6-double-lid') {
+        out.push({ code: 'TPH', key: 'TPH', label: '6C Lid Wall (TPH)', dock: 'flaps', val: p.TPHAuto === false && typeof p.TPH === 'number' ? p.TPH : (res.trayTPH ?? p.H) });
         out.push({ code: 'FPH', key: 'trayFPH', label: 'Lid Front Flap', dock: 'flaps', val: p.trayFPH ?? 20 });
       }
       return out;
@@ -1797,26 +1250,178 @@
     return out;
   }
 
-  function locateParamOnCanvas(code, label) {
+  function computePartBoundsForCode(code, computed, params) {
+    const b = (computed && computed.bounds) || { minX: 0, maxX: 200, minY: 0, maxY: 160, width: 200, height: 160 };
+    const p = params || {};
+    const panels = (computed && computed.panels) || [];
+    const res = (computed && computed.resolved) || {};
+    const A = Number(p.A) || 100;
+    const B = Number(p.B) || 60;
+    const H = Number(p.H) || 120;
+    const GL = Number(res.GL ?? p.GL ?? 15);
+    const DFH = Number(res.DFH ?? p.DFH ?? 24);
+    const TEH = Number(p.TEH ?? 15);
+
+    if (['GL', 'GLA', 'GLA1', 'GLC', 'bagGL'].includes(code)) {
+      const p0 = panels[0];
+      const x0 = p0 ? p0.x0 - GL : b.minX;
+      const x1 = p0 ? p0.x0 : b.minX + GL;
+      return { minX: x0, maxX: x1, minY: 0, maxY: H, width: Math.abs(x1 - x0), height: H };
+    }
+    if (['DFH', 'DFC', 'Z', 'ZZ', 'PH'].includes(code)) {
+      const p1 = panels[1] || { x0: 0, x1: B };
+      return { minX: p1.x0, maxX: p1.x1, minY: H, maxY: H + DFH, width: Math.abs(p1.x1 - p1.x0), height: DFH };
+    }
+    if (['TEH', 'TER', 'TEC', 'LSC'].includes(code)) {
+      const p0 = panels[0] || { x0: 0, x1: A };
+      return { minX: p0.x0, maxX: p0.x1, minY: H + B, maxY: H + B + TEH, width: Math.abs(p0.x1 - p0.x0), height: TEH };
+    }
+    if (['SNT', 'Ext', 'EXT', 'CLPA', 'CLFA'].includes(code)) {
+      return { minX: b.minX, maxX: b.maxX, minY: b.minY, maxY: Math.min(0, b.maxY), width: b.width, height: Math.max(15, -b.minY) };
+    }
+    if (['DxT', 'DyT', 'CSW', 'LH', 'ALid', 'FPH', 'TPH'].includes(code)) {
+      const cw = Math.max(24, b.width * 0.42);
+      const ch = Math.max(24, b.height * 0.36);
+      return { minX: b.minX, maxX: b.minX + cw, minY: b.maxY - ch, maxY: b.maxY, width: cw, height: ch };
+    }
+    if (['PW', 'bagCR', 'bagOS', 'bagDist'].includes(code)) {
+      const pw = Math.max(18, Number(p.PW) || 40);
+      return { minX: b.minX, maxX: b.maxX, minY: b.maxY - pw - 10, maxY: b.maxY, width: b.width, height: pw + 10 };
+    }
+    return { minX: b.minX, maxX: b.maxX, minY: b.minY, maxY: b.maxY, width: b.width, height: b.height };
+  }
+
+  function buildOnCanvasPayload(code, label, hit, worldPt) {
     const st = window.__MSCAD_STATE__;
-    if (!st || !st.params) return;
+    if (!st || !st.params) return null;
     const p = st.params;
     const res = (st.computed && st.computed.resolved) || {};
     const key = resolveEditableParamKey(code, p);
     const val = key && p[key] !== undefined ? p[key] : res[code];
     const rel = PARAM_PROVENANCE_META[code] || { dependsOn: [], affects: [], tier: key ? 'measured' : 'formula' };
-    pinnedReadout = {
+    const bounds = computePartBoundsForCode(code, st.computed, p);
+
+    let angleLabel = '';
+    if (['GL', 'GLA', 'GLA1', 'GLC'].includes(code)) angleLabel = `GLA ${fmt(p.GLA ?? 15)}° / GLA1 ${fmt(p.GLA1 ?? 15)}°`;
+    else if (['SNT', 'Ext', 'CLPA', 'CLFA'].includes(code)) angleLabel = `Main ${fmt(p.CLPA ?? 87)}° / Side ${fmt(p.CLFA ?? 70)}°`;
+    else if (['lidWallH', 'lidWallAngle', 'lidWallCurveR'].includes(code)) angleLabel = `Taper ${fmt(p.lidWallAngle ?? 0)}° · R ${fmt(p.lidWallCurveR ?? 0)} mm`;
+    else if (['DxT', 'DyT', 'CSW'].includes(code)) angleLabel = `DxT ${fmt(p.DxT ?? 2)} / Bevel ${fmt(p.CSW ?? 3)} mm`;
+    else angleLabel = `90° Orthogonal`;
+
+    let clearanceLabel = '';
+    if (['GL', 'GLA', 'GLA1', 'GLC'].includes(code)) clearanceLabel = `GLC = ${fmt(p.GLC ?? p.d)} mm · Marks 65° (3mm inset)`;
+    else if (['DFH', 'DFC', 'Z', 'ZZ'].includes(code)) clearanceLabel = `DFC = ${fmt(res.DFC ?? 1.5 * (p.d || 0.5))} mm · Z=7 / ZZ=2`;
+    else if (['TEH', 'TER', 'TEC', 'LSC'].includes(code)) clearanceLabel = `TEC = ${fmt(p.TEC ?? p.d)} mm · TER = ${fmt(res.TER ?? p.TER ?? 8)} mm`;
+    else clearanceLabel = `d() = ${fmt(p.d)} mm`;
+
+    const eng = window.__MSCAD_ENGINE__;
+    const m = (eng && eng.paramMeta && eng.paramMeta[code]) || {};
+    const expr = m.defaultExpr || (code === 'DFC' ? '1.5 * d()' : code === 'PH' ? 'B - 1.5' : `${code} = ${fmt(val)}`);
+
+    return {
       code,
-      partLabel: label || code,
+      partLabel: label || (hit && hit.title) || code,
       value: val,
       unit: /Angle|GLA|CLPA|CLFA/i.test(code) ? '°' : 'mm',
+      expr,
+      angleLabel,
+      clearanceLabel,
       dependsOn: rel.dependsOn,
       affects: rel.affects,
-      tier: rel.tier,
+      tier: hit || key ? rel.tier : 'unbound',
       zoneId: inferZoneForCode(code),
+      bounds,
+      worldPt: worldPt || { x: (bounds.minX + bounds.maxX) * 0.5, y: (bounds.minY + bounds.maxY) * 0.5 },
       located: true,
     };
-    renderPinnedReadout();
+  }
+
+  function locateParamOnCanvas(code, label) {
+    onCanvasInspect = buildOnCanvasPayload(code, label, null, null);
+    renderOnCanvasPartOverlay();
+  }
+
+  function renderShortcutZoomControl() {
+    if (!shortcutPreviewFocus) {
+      if (shortcutZoomCtrlEl) shortcutZoomCtrlEl.style.display = 'none';
+      return;
+    }
+    const st = window.__MSCAD_STATE__;
+    if (!st || !st.params) return;
+    const p = st.params;
+    const res = (st.computed && st.computed.resolved) || {};
+    const sp = shortcutPreviewFocus;
+    const key = resolveEditableParamKey(sp.code, p);
+    const val = key && p[key] !== undefined ? p[key] : res[sp.code];
+    const bounds = computePartBoundsForCode(sp.code, st.computed, p);
+    sp.bounds = bounds;
+    const view = window.__MSCAD_CANVAS__ && window.__MSCAD_CANVAS__.getView ? window.__MSCAD_CANVAS__.getView() : { zoom: 1 };
+
+    if (!shortcutZoomCtrlEl || !document.body.contains(shortcutZoomCtrlEl)) {
+      shortcutZoomCtrlEl = document.createElement('div');
+      shortcutZoomCtrlEl.id = 'mscad-shortcut-zoom-ctrl';
+      shortcutZoomCtrlEl.setAttribute('data-testid', 'preview-shortcut-zoom-ctrl');
+      document.body.appendChild(shortcutZoomCtrlEl);
+    }
+    shortcutZoomCtrlEl.style.display = 'flex';
+    shortcutZoomCtrlEl.innerHTML = `
+      <span class="mscad-sz-badge">${sp.code}</span>
+      <span class="mscad-sz-meta"><strong>${fmt(val)} mm</strong> · Bounds ${fmt(bounds.width, 1)}×${fmt(bounds.height, 1)} mm · Zoom <strong>${fmt(view.zoom, 2)}×</strong></span>
+      <button type="button" tabindex="-1" class="mscad-sz-btn" data-sz="out" title="Zoom out">−</button>
+      <button type="button" tabindex="-1" class="mscad-sz-btn" data-sz="in" title="Zoom in">+</button>
+      <button type="button" tabindex="-1" class="mscad-sz-btn" data-sz="refocus" title="Refocus part bounds">Focus</button>
+      <button type="button" tabindex="-1" class="mscad-sz-btn" data-sz="fit" title="Fit whole blank">Fit</button>
+      <button type="button" tabindex="-1" class="mscad-sz-btn close" data-sz="close" aria-label="Close preview focus">×</button>
+    `;
+    shortcutZoomCtrlEl.querySelector('[data-sz="out"]').addEventListener('click', () => {
+      window.__MSCAD_CANVAS__ && window.__MSCAD_CANVAS__.zoomOut && window.__MSCAD_CANVAS__.zoomOut();
+    });
+    shortcutZoomCtrlEl.querySelector('[data-sz="in"]').addEventListener('click', () => {
+      window.__MSCAD_CANVAS__ && window.__MSCAD_CANVAS__.zoomIn && window.__MSCAD_CANVAS__.zoomIn();
+    });
+    shortcutZoomCtrlEl.querySelector('[data-sz="refocus"]').addEventListener('click', () => {
+      window.__MSCAD_CANVAS__ && window.__MSCAD_CANVAS__.zoomToBounds && window.__MSCAD_CANVAS__.zoomToBounds(sp.bounds);
+    });
+    shortcutZoomCtrlEl.querySelector('[data-sz="fit"]').addEventListener('click', () => {
+      window.__MSCAD_CANVAS__ && window.__MSCAD_CANVAS__.fit && window.__MSCAD_CANVAS__.fit();
+    });
+    shortcutZoomCtrlEl.querySelector('[data-sz="close"]').addEventListener('click', () => {
+      shortcutPreviewFocus = null;
+      renderShortcutZoomControl();
+    });
+  }
+
+  function focusShortcutInPreview(code, label, key) {
+    const st = window.__MSCAD_STATE__;
+    if (!st || !st.params) return;
+    const bounds = computePartBoundsForCode(code, st.computed, st.params);
+    shortcutPreviewFocus = { code, label, key, bounds };
+    if (window.__MSCAD_CANVAS__ && typeof window.__MSCAD_CANVAS__.zoomToBounds === 'function') {
+      window.__MSCAD_CANVAS__.zoomToBounds(bounds);
+    }
+    onCanvasInspect = buildOnCanvasPayload(code, label, null, null);
+    renderOnCanvasPartOverlay();
+    renderShortcutZoomControl();
+  }
+
+  // §2 Single-Tab direct input flow: remove secondary side buttons/arrows/Auto/Locate/Adv from Tab order
+  function enforceSingleTabFlow() {
+    const containers = [
+      document.querySelector('[data-testid="dock-panel-column"]'),
+      document.getElementById('mscad-dim-shortcuts'),
+      document.getElementById('mscad-quick-strip'),
+    ];
+    for (const root of containers) {
+      if (!root) continue;
+      // Only skip non-numeric secondary controls inside parameter panels (keep Library search/rows untouched)
+      if (root.getAttribute && root.getAttribute('data-active-dock') === 'library') continue;
+      const secondary = root.querySelectorAll('button, input[type="checkbox"], a');
+      for (const el of secondary) {
+        if (el.getAttribute('tabindex') !== '-1') {
+          el.setAttribute('tabindex', '-1');
+        }
+      }
+    }
   }
 
   function syncDimensionsShortcuts() {
@@ -1851,7 +1456,7 @@
 
       const hdr = document.createElement('div');
       hdr.className = 'mscad-sc-hdr';
-      hdr.innerHTML = '<span>Quick Shortcuts</span><span class="mscad-sc-sub">Advanced panels intact</span>';
+      hdr.innerHTML = '<span>Quick Shortcuts</span><span class="mscad-sc-sub">Double-click to focus preview</span>';
       shortcutsEl.appendChild(hdr);
 
       const errBanner = document.createElement('div');
@@ -1864,11 +1469,16 @@
         row.className = 'mscad-sc-row';
         row.dataset.shortcutCode = sp.code;
         row.setAttribute('data-testid', `shortcut-row-${sp.code}`);
+        row.title = `Double-click to zoom/focus ${sp.code} bounds in 2D preview`;
+        row.addEventListener('dblclick', (ev) => {
+          ev.stopPropagation();
+          focusShortcutInPreview(sp.code, sp.label, sp.key);
+        });
 
         const codeSpan = document.createElement('span');
         codeSpan.className = 'mscad-sc-code';
         codeSpan.textContent = sp.code;
-        codeSpan.title = sp.label;
+        codeSpan.title = `${sp.label} (double-click to focus preview)`;
 
         const lblSpan = document.createElement('span');
         lblSpan.className = 'mscad-sc-lbl';
@@ -1909,13 +1519,15 @@
 
         const locBtn = document.createElement('button');
         locBtn.type = 'button';
+        locBtn.tabIndex = -1;
         locBtn.className = 'mscad-sc-btn';
         locBtn.textContent = 'Locate';
-        locBtn.title = `Locate & inspect ${sp.code}`;
+        locBtn.title = `Locate & inspect ${sp.code} directly on 2D canvas`;
         locBtn.addEventListener('click', () => locateParamOnCanvas(sp.code, sp.label));
 
         const advBtn = document.createElement('button');
         advBtn.type = 'button';
+        advBtn.tabIndex = -1;
         advBtn.className = 'mscad-sc-btn adv';
         advBtn.setAttribute('data-testid', `shortcut-adv-${sp.code}`);
         advBtn.textContent = 'Adv ▸';
@@ -2076,51 +1688,175 @@
     return 'main-panel';
   }
 
-  function renderPinnedReadout() {
-    if (!pinnedReadout) {
-      if (readoutEl) readoutEl.classList.remove('open');
-      return;
+  // §8 ON-CANVAS Single-Click Inspection (NO external panel / NO side-by-side summary bar)
+  // Renders measurements, angles, W×H, and bound EngView code directly inside the 2D CAD SVG with zoom-progressive LOD detail!
+  function renderOnCanvasPartOverlay() {
+    const svg =
+      (window.__MSCAD_CANVAS__ && typeof window.__MSCAD_CANVAS__.getSvgElement === 'function'
+        ? window.__MSCAD_CANVAS__.getSvgElement()
+        : null) || document.querySelector('svg[viewBox]');
+
+    const existing = document.getElementById('mscad-oncanvas-inspect');
+    if (existing) existing.remove();
+
+    // Ensure no legacy external panel exists
+    const legacy = document.getElementById('mscad-part-readout');
+    if (legacy) legacy.remove();
+
+    if (!onCanvasInspect || !svg) return;
+
+    const r = onCanvasInspect;
+    const view = (window.__MSCAD_CANVAS__ && window.__MSCAD_CANVAS__.getView && window.__MSCAD_CANVAS__.getView()) || {
+      zoom: 1,
+      viewBox: { xt: 0, St: 0, yt: 500, bt: 400 },
+    };
+    const zoom = Number(view.zoom) || 1;
+    const rc = svg.getBoundingClientRect();
+    const vb = view.viewBox || { yt: 500, bt: 400 };
+    const wt = rc.width > 0 ? Math.max(0.08, Math.min(2.8, vb.yt / rc.width)) : 0.6;
+
+    // Progressive zoom LOD tier:
+    // LOD 1 (zoom < 1.8): Code + value + part W×H + primary angle
+    // LOD 2 (1.8 <= zoom < 3.0): + clearances & binding tier
+    // LOD 3 (zoom >= 3.0): + EngView formula, Depends on / Affects, & double-click hint
+    const lod = zoom >= 3.0 ? 3 : zoom >= 1.8 ? 2 : 1;
+
+    const NS = 'http://www.w3.org/2000/svg';
+    const g = document.createElementNS(NS, 'g');
+    g.setAttribute('id', 'mscad-oncanvas-inspect');
+    g.setAttribute('data-testid', 'oncanvas-part-overlay');
+    g.setAttribute('data-lod', String(lod));
+    g.setAttribute('data-code', r.code);
+    g.setAttribute('class', 'pointer-events-none');
+
+    const b = r.bounds || { minX: r.worldPt.x - 20, maxX: r.worldPt.x + 20, minY: r.worldPt.y - 15, maxY: r.worldPt.y + 15, width: 40, height: 30 };
+    const sx = b.minX;
+    const sy = -b.maxY;
+    const sw = Math.max(6, b.maxX - b.minX);
+    const sh = Math.max(6, b.maxY - b.minY);
+    const cx = sx + sw * 0.5;
+    const cy = sy + sh * 0.5;
+
+    const mk = (tag, attrs, text) => {
+      const el = document.createElementNS(NS, tag);
+      for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, String(v));
+      if (text !== undefined) el.textContent = text;
+      return el;
+    };
+
+    // 1. Highlighted part geometry frame directly on the blank
+    g.appendChild(
+      mk('rect', {
+        x: sx.toFixed(2),
+        y: sy.toFixed(2),
+        width: sw.toFixed(2),
+        height: sh.toFixed(2),
+        fill: 'rgba(14, 165, 233, 0.11)',
+        stroke: '#0284c7',
+        'stroke-width': (1.6 * wt).toFixed(3),
+        'stroke-dasharray': `${(5 * wt).toFixed(2)} ${(3 * wt).toFixed(2)}`,
+      })
+    );
+
+    // 2. Inline width & height witness ticks on the part edges
+    g.appendChild(
+      mk('line', {
+        x1: sx.toFixed(2),
+        y1: (sy - 5 * wt).toFixed(2),
+        x2: (sx + sw).toFixed(2),
+        y2: (sy - 5 * wt).toFixed(2),
+        stroke: '#0369a1',
+        'stroke-width': (1.0 * wt).toFixed(3),
+      })
+    );
+    g.appendChild(
+      mk('line', {
+        x1: (sx + sw + 5 * wt).toFixed(2),
+        y1: sy.toFixed(2),
+        x2: (sx + sw + 5 * wt).toFixed(2),
+        y2: (sy + sh).toFixed(2),
+        stroke: '#0369a1',
+        'stroke-width': (1.0 * wt).toFixed(3),
+      })
+    );
+
+    // 3. Progressive callout lines anchored directly at part center
+    const lines = [
+      `${r.code} = ${fmt(r.value)} ${r.unit || 'mm'} · ${r.partLabel}`,
+      `${fmt(b.width, 1)} × ${fmt(b.height, 1)} mm · ${r.angleLabel || '90°'}`,
+    ];
+    if (lod >= 2) {
+      lines.push(`${r.clearanceLabel || ''} · [${String(r.tier || 'measured').toUpperCase()}]`);
     }
-    if (!readoutEl || !document.body.contains(readoutEl)) {
-      readoutEl = document.createElement('div');
-      readoutEl.id = 'mscad-part-readout';
-      readoutEl.setAttribute('data-testid', 'part-click-readout');
-      document.body.appendChild(readoutEl);
+    if (lod >= 3) {
+      const deps = r.dependsOn && r.dependsOn.length ? r.dependsOn.join(', ') : 'Independent';
+      const affs = r.affects && r.affects.length ? r.affects.slice(0, 3).join(', ') : 'Local geometry';
+      lines.push(`Formula: ${r.expr} · Dep: ${deps}`);
+      lines.push(`Affects: ${affs} · Double-click to edit`);
     }
-    const r = pinnedReadout;
-    readoutEl.className = 'open';
-    const depChips = (r.dependsOn && r.dependsOn.length ? r.dependsOn : ['Independent'])
-      .map((c) => `<span class="mscad-chip dep">${c}</span>`)
-      .join('');
-    const affChips = (r.affects && r.affects.length ? r.affects : ['Local geometry'])
-      .map((c) => `<span class="mscad-chip aff">${c}</span>`)
-      .join('');
-    readoutEl.innerHTML = `
-      <div class="mscad-ro-head">
-        <span class="mscad-ro-code">${r.code}</span>
-        <span class="mscad-ro-label">${r.partLabel}</span>
-        <span class="mscad-tier tier-${r.tier}">${r.tier}</span>
-        <button type="button" class="mscad-ro-close" aria-label="Close readout">×</button>
-      </div>
-      <div class="mscad-ro-val">
-        <strong>${fmt(r.value)} ${r.unit || 'mm'}</strong>
-        <span class="mscad-ro-sync">${r.located ? '● Locate synced' : ''}</span>
-      </div>
-      <div class="mscad-ro-chips">
-        <div><span class="mscad-chip-lbl">Depends on:</span> ${depChips}</div>
-        <div><span class="mscad-chip-lbl">Affects:</span> ${affChips}</div>
-      </div>
-      <div class="mscad-ro-foot">
-        <button type="button" class="mscad-ro-inspect" data-testid="readout-open-inspector">Inspect Part (Double-Click)</button>
-      </div>
-    `;
-    readoutEl.querySelector('.mscad-ro-close').addEventListener('click', () => {
-      pinnedReadout = null;
-      renderPinnedReadout();
+
+    const fontSize = 9.5 * wt;
+    const lineH = 12.5 * wt;
+    const maxChars = Math.max(...lines.map((l) => l.length));
+    const boxW = Math.max(120 * wt, maxChars * 5.6 * wt + 16 * wt);
+    const boxH = lines.length * lineH + 10 * wt;
+    const bx = cx - boxW * 0.5;
+    const by = sy - boxH - 10 * wt;
+
+    // Leader line from callout pill to part top-center
+    g.appendChild(
+      mk('line', {
+        x1: cx.toFixed(2),
+        y1: (by + boxH).toFixed(2),
+        x2: cx.toFixed(2),
+        y2: sy.toFixed(2),
+        stroke: '#0284c7',
+        'stroke-width': (1.1 * wt).toFixed(3),
+      })
+    );
+    g.appendChild(
+      mk('circle', {
+        cx: cx.toFixed(2),
+        cy: sy.toFixed(2),
+        r: (2.8 * wt).toFixed(3),
+        fill: '#0284c7',
+        stroke: '#ffffff',
+        'stroke-width': (1 * wt).toFixed(3),
+      })
+    );
+
+    // Callout container inside SVG
+    g.appendChild(
+      mk('rect', {
+        x: bx.toFixed(2),
+        y: by.toFixed(2),
+        width: boxW.toFixed(2),
+        height: boxH.toFixed(2),
+        rx: (4 * wt).toFixed(2),
+        fill: 'rgba(15, 23, 42, 0.92)',
+        stroke: '#38bdf8',
+        'stroke-width': (1.1 * wt).toFixed(3),
+      })
+    );
+
+    lines.forEach((txt, idx) => {
+      g.appendChild(
+        mk(
+          'text',
+          {
+            x: (bx + 8 * wt).toFixed(2),
+            y: (by + (idx + 1) * lineH + 1 * wt).toFixed(2),
+            fill: idx === 0 ? '#38bdf8' : idx === 1 ? '#f8fafc' : '#cbd5e1',
+            'font-size': (idx === 0 ? fontSize * 1.04 : fontSize * 0.92).toFixed(3),
+            'font-family': 'JetBrains Mono, ui-monospace, monospace',
+            'font-weight': idx === 0 ? '700' : '500',
+          },
+          txt
+        )
+      );
     });
-    readoutEl.querySelector('.mscad-ro-inspect').addEventListener('click', () => {
-      openFloatingInspector(r.zoneId, window.innerWidth * 0.42, window.innerHeight * 0.28);
-    });
+
+    svg.appendChild(g);
   }
 
   function openFloatingInspector(zoneId, clientX, clientY) {
@@ -2396,22 +2132,13 @@
     const zoneId = classifyHitToZone(hit, st.params.boxType);
     const spec = PART_ZONES[zoneId] || PART_ZONES['main-panel'];
     const code = (hit && hit.primaryParamIds && hit.primaryParamIds[0]) || spec.codes[0] || 'A';
-    const key = resolveEditableParamKey(code, st.params);
-    const res = (st.computed && st.computed.resolved) || {};
-    const val = key && st.params[key] !== undefined ? st.params[key] : res[code];
-    const rel = PARAM_PROVENANCE_META[code] || { dependsOn: [], affects: [], tier: key ? 'measured' : 'unbound' };
-    pinnedReadout = {
-      code,
-      partLabel: (hit && hit.title) || spec.title,
-      value: val,
-      unit: /Angle|GLA|CLPA|CLFA/i.test(code) ? '°' : 'mm',
-      dependsOn: rel.dependsOn,
-      affects: rel.affects,
-      tier: hit ? rel.tier : 'unbound',
-      zoneId,
-      located: !!hit,
-    };
-    renderPinnedReadout();
+    onCanvasInspect = buildOnCanvasPayload(code, (hit && hit.title) || spec.title, hit, d.worldPt);
+    renderOnCanvasPartOverlay();
+  });
+
+  window.addEventListener('mscad:canvas-view', () => {
+    if (onCanvasInspect) renderOnCanvasPartOverlay();
+    if (shortcutPreviewFocus) renderShortcutZoomControl();
   });
 
   window.addEventListener('mscad:part-dblclick', (ev) => {
@@ -2424,15 +2151,16 @@
 
   // Expose helper for programmatic inspection / testing
   window.__MSCAD_STUDIO_UI__ = {
-    openParametersDrawer: () => { evOpen = true; impOpen = false; syncDrawers(); },
+    openParametersDrawer: () => { evOpen = true; syncDrawers(); },
     closeParametersDrawer: () => { evOpen = false; syncDrawers(); },
     openPartInspector: (zoneId, x, y) => openFloatingInspector(zoneId, x, y),
+    focusShortcutInPreview,
+    getOnCanvasInspect: () => onCanvasInspect,
     getEngViewRows: () => getEngViewRows(window.__MSCAD_STATE__, window.__MSCAD_ENGINE__),
   };
 
   function syncDrawers() {
     syncEvDrawer();
-    syncImpDrawer();
   }
 
   function syncUI() {
@@ -2453,10 +2181,14 @@
     syncSafetyBar();
     syncDimensionsShortcuts();
     syncBagHolesToggle();
+    enforceSingleTabFlow();
     if (evOpen) syncEvDrawer();
-    if (impOpen) {
-      impCache = null;
-      syncImpDrawer();
+    if (onCanvasInspect) {
+      onCanvasInspect = buildOnCanvasPayload(onCanvasInspect.code, onCanvasInspect.partLabel, null, onCanvasInspect.worldPt);
+      renderOnCanvasPartOverlay();
+    }
+    if (shortcutPreviewFocus) {
+      renderShortcutZoomControl();
     }
     if (floatingInspector && (!inspectorEl || !inspectorEl.querySelector('input:focus'))) {
       renderFloatingInspector();
@@ -2464,20 +2196,21 @@
   }
 
   window.addEventListener('mscad:state', syncUI);
+  document.addEventListener('focusin', enforceSingleTabFlow);
   window.addEventListener('keydown', (ev) => {
     if (ev.key === 'Escape') {
       if (floatingInspector) {
         floatingInspector = null;
         renderFloatingInspector();
-      } else if (pinnedReadout) {
-        pinnedReadout = null;
-        renderPinnedReadout();
+      } else if (shortcutPreviewFocus) {
+        shortcutPreviewFocus = null;
+        renderShortcutZoomControl();
+      } else if (onCanvasInspect) {
+        onCanvasInspect = null;
+        renderOnCanvasPartOverlay();
       } else if (pendingMaterialSwitch) {
         pendingMaterialSwitch = null;
         syncSafetyBar();
-      } else if (impOpen) {
-        impOpen = false;
-        syncDrawers();
       } else if (evOpen) {
         evOpen = false;
         syncDrawers();

@@ -36,14 +36,14 @@ async function run() {
     await page.waitForSelector('[data-testid="preview-box-header"]', { timeout: 15000 });
     await page.waitForTimeout(800);
 
-    // Ensure default box type is crash-lock or tuck-end where all 8 toolbar groups show (test on crash-lock)
+    // Start on crash-lock where all 8 toolbar groups show
     await page.evaluate(() => {
       window.__MSCAD_STATE__.selectType('crash-lock');
     });
     await page.waitForTimeout(500);
 
     // ------------------------------------------------------------------
-    // 1. §5 Toolbar exact order, Library label, text labels beneath icons, no duplicate type picker, Locks inside Add-ons
+    // 1. §7 Toolbar exact order, Library label, text labels beneath icons, feature removals
     // ------------------------------------------------------------------
     const toolbarInfo = await page.evaluate(() => {
       const rail = document.querySelector('[data-testid="dock-rail"]');
@@ -61,7 +61,10 @@ async function run() {
         };
       });
       const hasLegacyTypes = items.some((x) => x.label.toLowerCase() === 'types');
-      return { items, hasLegacyTypes };
+      const hasSheetCalc = !!document.getElementById('mscad-imp-toggle');
+      const hasJsonBtn = !!document.querySelector('[data-testid="save-project-json"]');
+      const hasDxfBtn = !!document.querySelector('button[aria-label="Export DXF"]');
+      return { items, hasLegacyTypes, hasSheetCalc, hasJsonBtn, hasDxfBtn };
     });
 
     const expectedPrefix = ['Library', 'Main', 'Dust flap', 'Tuck end', 'Glue flap', 'Base', 'Corners', 'Add-ons'];
@@ -72,12 +75,19 @@ async function run() {
       toolbarInfo.items.every((x) => x.label.length > 0 && x.labelBelowIcon);
 
     record(
-      '§5 Toolbar exact order (1. Library .. 8. Add-ons) + text label beneath every icon',
+      '§7 Toolbar exact order (1. Library .. 8. Add-ons) + text label beneath every icon',
       orderOk && allHaveLabelsBelow && !toolbarInfo.hasLegacyTypes,
       `order=[${actualPrefix.join(', ')}], totalButtons=${toolbarInfo.items.length}, allBelow=${allHaveLabelsBelow}`
     );
+    record(
+      '§9 Removed features absent: Sheet Calculator, JSON export, DXF export',
+      !toolbarInfo.hasSheetCalc && !toolbarInfo.hasJsonBtn && !toolbarInfo.hasDxfBtn,
+      `sheetCalc=${toolbarInfo.hasSheetCalc}, json=${toolbarInfo.hasJsonBtn}, dxf=${toolbarInfo.hasDxfBtn}`
+    );
 
-    // Open Main panel -> verify duplicate type-picker-toggle is removed AND Quick Shortcuts exist
+    // ------------------------------------------------------------------
+    // 2. §2 Single-Tab flow across numeric dimension inputs & Quick-Shortcuts preview zoom
+    // ------------------------------------------------------------------
     await page.locator('[data-testid="dock-btn-package"]').click();
     await page.waitForTimeout(450);
 
@@ -89,15 +99,77 @@ async function run() {
       return { hasDupTypePicker, hasShortcutsCard: !!card, rowCount: rows.length, rowCodes };
     });
     record(
-      '§5 Duplicate type selector removed from Dimensions panel',
-      !mainPanelCheck.hasDupTypePicker,
-      `hasDupTypePicker=${mainPanelCheck.hasDupTypePicker}`
+      '§7 Duplicate type selector removed + Quick-Access Shortcuts (DFH, TEH, GL, SNT)',
+      !mainPanelCheck.hasDupTypePicker &&
+        mainPanelCheck.hasShortcutsCard &&
+        ['DFH', 'TEH', 'GL'].every((c) => mainPanelCheck.rowCodes.includes(c)),
+      `dupPicker=${mainPanelCheck.hasDupTypePicker}, codes=[${mainPanelCheck.rowCodes.join(', ')}]`
     );
+
+    // Focus the first numeric input in the Main panel, press Tab ONCE -> must jump straight to the second numeric input!
+    const tabFlowInfo = await page.evaluate(() => {
+      const panel = document.querySelector('[data-testid="dock-panel-column"]');
+      const nums = panel
+        ? Array.from(panel.querySelectorAll('input[type="number"]')).filter((el) => el.offsetParent !== null && !el.disabled)
+        : [];
+      if (nums.length < 2) return { ok: false, count: nums.length };
+      nums[0].focus();
+      return {
+        ok: true,
+        count: nums.length,
+        firstVal: nums[0].value,
+        secondVal: nums[1].value,
+        firstId: nums[0].getAttribute('data-testid') || nums[0].id || nums[0].getAttribute('aria-label') || 'num0',
+        secondId: nums[1].getAttribute('data-testid') || nums[1].id || nums[1].getAttribute('aria-label') || 'num1',
+      };
+    });
+    await page.keyboard.press('Tab');
+    await page.waitForTimeout(100);
+    const afterSingleTab = await page.evaluate(() => {
+      const panel = document.querySelector('[data-testid="dock-panel-column"]');
+      const nums = panel
+        ? Array.from(panel.querySelectorAll('input[type="number"]')).filter((el) => el.offsetParent !== null && !el.disabled)
+        : [];
+      const active = document.activeElement;
+      return {
+        tag: active ? active.tagName : null,
+        type: active ? active.getAttribute('type') : null,
+        isSecondNumeric: nums.length >= 2 && active === nums[1],
+        isAnyNextNumeric: nums.indexOf(active) >= 1,
+        idx: nums.indexOf(active),
+      };
+    });
     record(
-      '§5 Dimensions panel Quick-Access Shortcuts (DFH, TEH, GL, SNT)',
-      mainPanelCheck.hasShortcutsCard && ['DFH', 'TEH', 'GL'].every((c) => mainPanelCheck.rowCodes.includes(c)),
-      `codes=[${mainPanelCheck.rowCodes.join(', ')}]`
+      '§2 Direct single-Tab navigation across numeric dimension inputs (skips buttons/arrows/Auto/Locate)',
+      tabFlowInfo.ok && afterSingleTab.isSecondNumeric,
+      `inputs=${tabFlowInfo.count}, landedOnIdx=${afterSingleTab.idx} (${afterSingleTab.tag}/${afterSingleTab.type})`
     );
+
+    // Double-click Quick Shortcut TEH -> focuses & zooms 2D preview onto TEH bounds + shows preview zoom control
+    const tehRow = page.locator('[data-testid="shortcut-row-TEH"]').first();
+    await tehRow.dblclick();
+    await page.waitForTimeout(350);
+    const scPreviewZoom = await page.evaluate(() => {
+      const ctrl = document.querySelector('[data-testid="preview-shortcut-zoom-ctrl"]');
+      const view = window.__MSCAD_CANVAS__ ? window.__MSCAD_CANVAS__.getView() : null;
+      const rc = ctrl ? ctrl.getBoundingClientRect() : null;
+      return {
+        hasCtrl: !!(rc && rc.width > 0 && rc.height > 0),
+        ctrlText: ctrl ? ctrl.innerText.replace(/\s+/g, ' ').trim() : '',
+        zoom: view ? Number(view.zoom.toFixed(2)) : 0,
+      };
+    });
+    record(
+      '§2 Double-click Quick Shortcut reveals preview zoom/bounds control and zooms preview',
+      scPreviewZoom.hasCtrl && scPreviewZoom.zoom > 1.05,
+      JSON.stringify(scPreviewZoom)
+    );
+    // Reset preview zoom
+    const fitBtn = page.locator('[data-testid="preview-shortcut-zoom-ctrl"] button:has-text("Fit")').first();
+    if (await fitBtn.isVisible().catch(() => false)) {
+      await fitBtn.click();
+      await page.waitForTimeout(200);
+    }
 
     // Click Adv ▸ on GL shortcut and verify Glue flap Advanced panel opens with AUTO & Locate intact
     const advGlBtn = page.locator('[data-testid="shortcut-adv-GL"]').first();
@@ -117,7 +189,7 @@ async function run() {
       };
     });
     record(
-      '§5 Shortcut Adv ▸ opens dedicated Glue flap Advanced panel with AUTO & Locate intact',
+      '§7 Shortcut Adv ▸ opens dedicated Glue flap Advanced panel with AUTO & Locate intact',
       advOpened && advCheck.activeDock === 'glue' && advCheck.hasAuto && advCheck.hasLocate,
       JSON.stringify(advCheck)
     );
@@ -130,11 +202,10 @@ async function run() {
       return {
         hasLocks: /Lock|Tuck Lock|Dust-Flap Lock|Security/i.test(txt),
         hasDisplayWindow: /Display Window|Inner Window/i.test(txt),
-        snippet: txt.slice(0, 140).replace(/\s+/g, ' '),
       };
     });
     record(
-      '§5/§7 Locks inside Add-ons (English) & inner Display Window completely removed',
+      '§7/§9 Locks inside Add-ons (English) & inner Display Window completely removed',
       addonsCheck.hasLocks && !addonsCheck.hasDisplayWindow,
       JSON.stringify(addonsCheck)
     );
@@ -144,7 +215,74 @@ async function run() {
     await page.waitForTimeout(200);
 
     // ------------------------------------------------------------------
-    // 2. §6 & §2 Parameters drawer full coverage (no truncation), read-only on open, Caliper provenance
+    // 3. §2 Library stays open on selection + ArrowUp/ArrowDown keyboard browsing + removals
+    // ------------------------------------------------------------------
+    await page.locator('[data-testid="dock-btn-library"]').click();
+    await page.waitForTimeout(400);
+    const libraryCheck = await page.evaluate(() => {
+      const cat = window.__MSCAD_ENGINE__.getCatalog();
+      const ids = cat.map((c) => c.id);
+      const panelTxt = document.querySelector('[data-testid="dock-panel-column"]')?.innerText || '';
+      const hasSearch = !!document.querySelector('[data-testid="library-search-input"]');
+      const rows = document.querySelectorAll('[data-testid^="system-tree-row-"]');
+      return {
+        catalogCount: ids.length,
+        visibleRows: rows.length,
+        hasSearch,
+        hasGussetBagId: ids.includes('bag-evf93020'),
+        hasAnySidedId: ids.includes('ngon-body'),
+        hasGussetBagText: /Gusset Bag|EVF93020/i.test(panelTxt),
+        hasAnySidedText: /Any-Sided Body/i.test(panelTxt),
+      };
+    });
+    record(
+      '§9 Library catalog removes Gusset Bag & Any-Sided Body and shows scannable catalog',
+      !libraryCheck.hasGussetBagId &&
+        !libraryCheck.hasAnySidedId &&
+        !libraryCheck.hasGussetBagText &&
+        !libraryCheck.hasAnySidedText &&
+        libraryCheck.visibleRows >= 10 &&
+        libraryCheck.hasSearch,
+      JSON.stringify(libraryCheck)
+    );
+
+    // Click a template in Library -> verify Library stays OPEN (does NOT auto-close!)
+    const tuckRow = page.locator('[data-testid="system-tree-row-tuck-end"]').first();
+    await tuckRow.click();
+    await page.waitForTimeout(350);
+    const afterLibClick = await page.evaluate(() => ({
+      boxType: window.__MSCAD_STATE__.params.boxType,
+      libStillOpen: !!document.querySelector('[data-testid="system-tree"]'),
+      activeAttr: document.querySelector('[data-testid="system-tree-row-tuck-end"]')?.getAttribute('data-active'),
+    }));
+
+    // Press ArrowDown inside Library -> steps to next template live while keeping Library open!
+    const libSearch = page.locator('[data-testid="library-search-input"]').first();
+    await libSearch.focus();
+    await page.keyboard.press('ArrowDown');
+    await page.waitForTimeout(350);
+    const afterArrowDown = await page.evaluate(() => ({
+      boxType: window.__MSCAD_STATE__.params.boxType,
+      libStillOpen: !!document.querySelector('[data-testid="system-tree"]'),
+    }));
+    record(
+      '§2 Library stays open on template selection and supports ArrowDown live keyboard stepping',
+      afterLibClick.boxType === 'tuck-end' &&
+        afterLibClick.libStillOpen &&
+        afterLibClick.activeAttr === 'true' &&
+        afterArrowDown.libStillOpen &&
+        afterArrowDown.boxType !== 'tuck-end',
+      `click=${JSON.stringify(afterLibClick)}, arrowDown=${JSON.stringify(afterArrowDown)}`
+    );
+
+    // Close Library and switch back to crash-lock
+    await page.locator('[data-testid="dock-btn-library"]').click();
+    await page.waitForTimeout(200);
+    await page.evaluate(() => window.__MSCAD_STATE__.selectType('crash-lock'));
+    await page.waitForTimeout(450);
+
+    // ------------------------------------------------------------------
+    // 4. §8 & §4 Parameters drawer A→Z alphabetical sorting, untruncated, read-only, Caliper provenance
     // ------------------------------------------------------------------
     await page.evaluate(() => {
       window.__MSCAD_STATE__.updateParams((p) => ({ ...p, GL: 17.5, glAuto: false }));
@@ -157,14 +295,21 @@ async function run() {
 
     const paramAudit = await page.evaluate(() => {
       const drawer = document.querySelector('[data-testid="engview-param-table"]');
-      const rows = drawer ? Array.from(drawer.querySelectorAll('tbody tr[data-code], tbody tr[data-param-code], tbody tr')) : [];
+      const rows = drawer ? Array.from(drawer.querySelectorAll('tbody tr')) : [];
       const dataRows = rows.filter((r) => r.querySelector('td'));
-      const badgeCounts = {};
-      dataRows.forEach((r) => {
-        const b = r.querySelector('.mscad-ev-prov-badge, [data-provenance]');
-        const key = b ? (b.getAttribute('data-provenance') || b.textContent.trim()) : 'row';
-        badgeCounts[key] = (badgeCounts[key] || 0) + 1;
-      });
+      const codes = dataRows.map((r) => {
+        const cEl = r.querySelector('.mscad-ev-code') || r.querySelector('td code') || r.querySelector('td');
+        return cEl ? cEl.textContent.trim() : '';
+      }).filter(Boolean);
+      let isSortedAZ = codes.length >= 20;
+      let firstOutOfOrder = null;
+      for (let i = 1; i < codes.length; i++) {
+        if (codes[i - 1].localeCompare(codes[i], 'en', { sensitivity: 'base' }) > 0) {
+          isSortedAZ = false;
+          firstOutOfOrder = `${codes[i - 1]} > ${codes[i]}`;
+          break;
+        }
+      }
       const drawerText = drawer ? drawer.innerText : '';
       const caliperCard = document.querySelector('[data-testid="caliper-provenance-card"]');
       const caliperText = caliperCard ? caliperCard.innerText : '';
@@ -174,7 +319,9 @@ async function run() {
       return {
         open: !!drawer && drawer.classList.contains('open'),
         rowCount: dataRows.length,
-        badgeCounts,
+        isSortedAZ,
+        firstOutOfOrder,
+        sampleFirst5: codes.slice(0, 5),
         afterGL,
         hasWindowParam,
         hasInactiveRows,
@@ -183,13 +330,14 @@ async function run() {
       };
     });
     record(
-      '§6 Parameters panel untruncated (active + dependent + Inactive on <family>) & read-only on open',
+      '§8 Parameters drawer A→Z sorted, untruncated (active + dependent + Inactive) & read-only on open',
       paramAudit.open &&
         paramAudit.rowCount >= 40 &&
+        paramAudit.isSortedAZ &&
         paramAudit.afterGL === 17.5 &&
         !paramAudit.hasWindowParam &&
         paramAudit.hasInactiveRows,
-      `rows=${paramAudit.rowCount}, preservedGL=${paramAudit.afterGL}, hasInactive=${paramAudit.hasInactiveRows}, badges=${JSON.stringify(paramAudit.badgeCounts)}`
+      `rows=${paramAudit.rowCount}, A-Z=${paramAudit.isSortedAZ} (first5=[${paramAudit.sampleFirst5.join(',')}]), preservedGL=${paramAudit.afterGL}`
     );
 
     const caliperMatrix = await page.evaluate(() => {
@@ -212,7 +360,7 @@ async function run() {
       caliperMatrix.fixedSample.provenance === 'sample-measured-fixed' &&
       /0\.05/.test(caliperMatrix.fixedSample.warningNote || '');
     record(
-      '§2 Caliper red-edge model across light/medium/heavy/corrugated + fixed-sample warning + overhang note',
+      '§4 Caliper red-edge model across light/medium/heavy/corrugated + fixed-sample warning + overhang note',
       !!caliperOk && paramAudit.hasCaliperCard && paramAudit.hasOverhangNote,
       caliperMatrix
         ? `light=${caliperMatrix.light.effectiveRedEdgeMM}mm, med=${caliperMatrix.medium.effectiveRedEdgeMM}mm, heavy=${caliperMatrix.heavy.effectiveRedEdgeMM}mm, E=${caliperMatrix.eFlute.effectiveRedEdgeMM}mm, B=${caliperMatrix.bFlute.effectiveRedEdgeMM}mm`
@@ -224,17 +372,15 @@ async function run() {
     await page.waitForTimeout(250);
 
     // ------------------------------------------------------------------
-    // 3. §6 Real 2D Canvas Single-Click Readout & Double-Click Floating Part Inspector
+    // 5. §8 Single-Click On-Canvas SVG Inspection (Zoom-Progressive LOD, NO external panel) & Double-Click Inspector
     // ------------------------------------------------------------------
-    // Compute the exact screen coordinate of the Glue Flap on the live 2D SVG canvas!
     const glueClickPt = await page.evaluate(() => {
       const st = window.__MSCAD_STATE__;
       const cv = window.__MSCAD_CANVAS__;
-      const svg = Array.from(document.querySelectorAll('svg[viewBox]')).find((s) => s.getBoundingClientRect().width > 300);
+      const svg = (cv && cv.getSvgElement && cv.getSvgElement()) || Array.from(document.querySelectorAll('svg[viewBox]')).find((s) => s.getBoundingClientRect().width > 300);
       if (!st || !cv || !svg) return null;
       const rc = svg.getBoundingClientRect();
       const vb = cv.getView().viewBox;
-      // Glue flap sits at world x = -GL/2, y = H/2 (svgY = -H/2)
       const worldX = -(st.params.GL || 17.5) * 0.5;
       const worldY = (st.params.H || 120) * 0.5;
       const svgX = worldX;
@@ -247,8 +393,6 @@ async function run() {
       return {
         clientX: rc.left + px + (svgX - vb.xt) * sc,
         clientY: rc.top + py + (svgY - vb.St) * sc,
-        worldX,
-        worldY,
       };
     });
 
@@ -256,27 +400,70 @@ async function run() {
       await page.mouse.click(glueClickPt.clientX, glueClickPt.clientY);
       await page.waitForTimeout(350);
     }
-    const readoutInfo = await page.evaluate(() => {
-      const el = document.querySelector('[data-testid="part-click-readout"]');
-      if (!el) return { visible: false };
-      const txt = el.innerText || '';
+    const onCanvasLod1 = await page.evaluate(() => {
+      const overlay = document.querySelector('[data-testid="oncanvas-part-overlay"]');
+      const externalReadout = document.querySelector('[data-testid="part-click-readout"]');
       return {
-        visible: true,
-        hasGL: /\bGL\b|Glue Flap/i.test(txt),
-        hasTier: /measured|formula|unbound/i.test(txt),
-        hasChips: /Depends on|Affects/i.test(txt),
-        snippet: txt.replace(/\s+/g, ' ').slice(0, 140),
+        inSvg: !!overlay && !!overlay.closest('svg'),
+        noExternalPanel: !externalReadout,
+        lod: overlay ? Number(overlay.getAttribute('data-lod')) : 0,
+        text: overlay ? (overlay.textContent || '').replace(/\s+/g, ' ').trim() : '',
       };
     });
+
+    // Zoom in to 3.5x -> LOD must advance to 3 revealing Formula / Affects directly on the SVG!
+    await page.evaluate(() => {
+      if (window.__MSCAD_CANVAS__ && window.__MSCAD_CANVAS__.setZoom) {
+        window.__MSCAD_CANVAS__.setZoom(3.5);
+      }
+    });
+    await page.waitForTimeout(300);
+    const onCanvasLod3 = await page.evaluate(() => {
+      const overlay = document.querySelector('[data-testid="oncanvas-part-overlay"]');
+      const txt = overlay ? (overlay.textContent || '').replace(/\s+/g, ' ').trim() : '';
+      return {
+        lod: overlay ? Number(overlay.getAttribute('data-lod')) : 0,
+        hasFormula: /Formula:/i.test(txt),
+        hasAffects: /Affects:|Depends:/i.test(txt),
+        snippet: txt.slice(0, 150),
+      };
+    });
+    // Reset zoom back to 1
+    await page.evaluate(() => {
+      if (window.__MSCAD_CANVAS__ && window.__MSCAD_CANVAS__.fit) window.__MSCAD_CANVAS__.fit();
+    });
+    await page.waitForTimeout(250);
+
     record(
-      '§6 Single-click 2D canvas glue-flap pinned readout (EngView code, tier, Depends on/Affects)',
-      readoutInfo.visible && readoutInfo.hasGL && readoutInfo.hasTier && readoutInfo.hasChips,
-      JSON.stringify(readoutInfo)
+      '§8 Single-click on-canvas SVG inspection (NO external panel) with zoom-progressive LOD 1→3',
+      onCanvasLod1.inSvg &&
+        onCanvasLod1.noExternalPanel &&
+        /\bGL\b/i.test(onCanvasLod1.text) &&
+        onCanvasLod3.lod >= 3 &&
+        onCanvasLod3.hasFormula,
+      `lod1=${onCanvasLod1.lod}, lod3=${onCanvasLod3.lod}, noExt=${onCanvasLod1.noExternalPanel}, txt="${onCanvasLod3.snippet}"`
     );
 
-    // Double-click the glue flap on the 2D canvas -> opens draggable floating part inspector
-    if (glueClickPt) {
-      await page.mouse.dblclick(glueClickPt.clientX, glueClickPt.clientY);
+    // Recompute click point after fit & double-click glue flap -> draggable floating part inspector
+    const glueClickPt2 = await page.evaluate(() => {
+      const st = window.__MSCAD_STATE__;
+      const cv = window.__MSCAD_CANVAS__;
+      const svg = (cv && cv.getSvgElement && cv.getSvgElement()) || Array.from(document.querySelectorAll('svg[viewBox]')).find((s) => s.getBoundingClientRect().width > 300);
+      if (!st || !cv || !svg) return null;
+      const rc = svg.getBoundingClientRect();
+      const vb = cv.getView().viewBox;
+      const worldX = -(st.params.GL || 17.5) * 0.5;
+      const worldY = (st.params.H || 120) * 0.5;
+      const sc = Math.min(rc.width / vb.yt, rc.height / vb.bt);
+      const px = (rc.width - vb.yt * sc) * 0.5;
+      const py = (rc.height - vb.bt * sc) * 0.5;
+      return {
+        clientX: rc.left + px + (worldX - vb.xt) * sc,
+        clientY: rc.top + py + (-worldY - vb.St) * sc,
+      };
+    });
+    if (glueClickPt2) {
+      await page.mouse.dblclick(glueClickPt2.clientX, glueClickPt2.clientY);
       await page.waitForTimeout(400);
     }
     const inspInitial = await page.evaluate(() => {
@@ -289,7 +476,6 @@ async function run() {
       };
     });
 
-    // Test out-of-range GL = 1 -> explicit floor rejection error, NO silent clamping!
     const glInput = page.locator('[data-testid="inspector-input-GL"]').first();
     let floorCheck = { errText: '', glUnchanged: false, glNow: null };
     let afterValidGL = null;
@@ -301,27 +487,21 @@ async function run() {
       floorCheck = await page.evaluate(() => {
         const errEl = document.querySelector('[data-testid="inspector-validation-error"]');
         const glNow = window.__MSCAD_STATE__.params.GL;
-        return {
-          errText: errEl ? errEl.textContent.trim() : '',
-          glUnchanged: glNow === 17.5,
-          glNow,
-        };
+        return { errText: errEl ? errEl.textContent.trim() : '', glUnchanged: glNow === 17.5, glNow };
       });
 
-      // Valid GL = 21 -> live bottom-up update
       await glInput.fill('21');
       await glInput.dispatchEvent('change');
       await page.waitForTimeout(250);
       afterValidGL = await page.evaluate(() => window.__MSCAD_STATE__.params.GL);
 
-      // Cancel -> exact revert to 17.5
       await page.locator('[data-testid="inspector-cancel"]').click();
       await page.waitForTimeout(250);
       afterCancelGL = await page.evaluate(() => window.__MSCAD_STATE__.params.GL);
     }
 
     record(
-      '§6 Double-click floating part inspector (GL/GLA/GLA1/GLC, explicit floor rejection, live update, Cancel revert)',
+      '§8 Double-click floating part inspector (GL/GLA/GLA1/GLC, explicit floor rejection, live update, Cancel revert)',
       inspInitial.open &&
         ['GL', 'GLA', 'GLA1', 'GLC'].every((c) => inspInitial.codes.includes(c)) &&
         floorCheck.errText.length > 0 &&
@@ -332,30 +512,8 @@ async function run() {
     );
 
     // ------------------------------------------------------------------
-    // 4. §3 & §8 Library check & Paper Bag (arc integrity, toolbar icon hygiene, hole toggle strips PW)
+    // 6. §5 & §2 Paper Bag: intact circle arcs, toolbar hygiene, hole toggle strips holes + PW
     // ------------------------------------------------------------------
-    await page.locator('[data-testid="dock-btn-library"]').click();
-    await page.waitForTimeout(400);
-    const libraryCheck = await page.evaluate(() => {
-      const cat = window.__MSCAD_ENGINE__.getCatalog();
-      const ids = cat.map((c) => c.id);
-      const panelTxt = document.querySelector('[data-testid="dock-panel-column"]')?.innerText || '';
-      return {
-        catalogCount: ids.length,
-        hasGussetBagId: ids.includes('bag-evf93020'),
-        hasAnySidedId: ids.includes('ngon-body'),
-        hasGussetBagText: /Gusset Bag|EVF93020/i.test(panelTxt),
-        hasAnySidedText: /Any-Sided Body/i.test(panelTxt),
-      };
-    });
-    record(
-      '§8 Library catalog removes Gusset Bag & Any-Sided Body',
-      !libraryCheck.hasGussetBagId && !libraryCheck.hasAnySidedId && !libraryCheck.hasGussetBagText && !libraryCheck.hasAnySidedText,
-      JSON.stringify(libraryCheck)
-    );
-    await page.locator('[data-testid="dock-btn-library"]').click();
-    await page.waitForTimeout(200);
-
     await page.evaluate(() => window.__MSCAD_STATE__.selectType('paper-bag'));
     await page.waitForTimeout(550);
 
@@ -369,10 +527,8 @@ async function run() {
       const pwDims = ((st.computed && st.computed.dims) || []).filter((d) => /\bPW\b/i.test(d.label || ''));
       const svgPaths = Array.from(document.querySelectorAll('svg path')).map((p) => p.getAttribute('d') || '');
       const hasNaNPath = svgPaths.some((d) => /NaN|undefined/.test(d));
-      // Verify closed 2-arc circles render cleanly with 'A ' SVG arc commands
       const arcSvgCount = svgPaths.filter((d) => /\sA\s/.test(d)).length;
       return {
-        boxType: st.params.boxType,
         hidesTuck: !btnIds.includes('dock-btn-tuckend'),
         hidesAddons: !btnIds.includes('dock-btn-addons'),
         hasToggle: !!toggle,
@@ -398,7 +554,7 @@ async function run() {
     });
 
     record(
-      '§3/§8 Paper Bag: hides Tuck/Add-ons, intact circle arcs, hole toggle removes holes + PW',
+      '§5/§2 Paper Bag: hides Tuck/Add-ons, intact circle arcs, hole toggle removes holes + PW',
       bagOnCheck.hidesTuck &&
         bagOnCheck.hidesAddons &&
         bagOnCheck.hasToggle &&
@@ -413,7 +569,7 @@ async function run() {
     );
 
     // ------------------------------------------------------------------
-    // 5. §4 Crash-Lock glue marks, zero stray orange lines, Swap A↔B, Validation/Fix
+    // 7. §6 & §3 Crash-Lock & Tuck-End: 60°-70° sloped glue marks, 0 stray orange, NO W:/H: prefix in 1-Up, Swap A↔B
     // ------------------------------------------------------------------
     await page.evaluate(() => window.__MSCAD_STATE__.selectType('crash-lock'));
     await page.waitForTimeout(550);
@@ -422,31 +578,44 @@ async function run() {
       const svgStrokes = Array.from(document.querySelectorAll('svg [stroke]')).map((el) => (el.getAttribute('stroke') || '').toUpperCase());
       const hasStrayOrange = svgStrokes.some((s) => s === '#EA580C' || s === '#D97706');
       const gluePaths = ((st.computed && st.computed.paths) || []).filter((p) => p.type === 'glueMark');
-      const leftGlueSlanted = gluePaths.some((p) => {
-        if (!p.segments || !p.segments.length) return false;
-        const s = p.segments[0];
-        if (s.kind !== 'line') return false;
-        if (s.p1.x < 0 && s.p2.x < 0) return Math.abs(s.p2.y - s.p1.y) > 0.2;
-        return false;
-      });
-      const overallLabels = ((st.computed && (st.computed.dimensions || st.computed.dims)) || []).filter((d) => /^W:|^H:/.test(d.label || '')).map((d) => d.label);
+      const leftGlueAngles = [];
+      for (const p of gluePaths) {
+        for (const s of p.segments || []) {
+          if (s.kind !== 'line') continue;
+          if (s.p1.x < 0 && s.p2.x < 0) {
+            const ang = Math.abs((Math.atan2(s.p2.y - s.p1.y, s.p2.x - s.p1.x) * 180) / Math.PI);
+            const acute = ang > 90 ? 180 - ang : ang;
+            leftGlueAngles.push(Number(acute.toFixed(1)));
+          }
+        }
+      }
+      const dims = (st.computed && (st.computed.dimensions || st.computed.dims)) || [];
+      const prefixedLabels = dims.filter((d) => /^[WH]:/.test(d.label || '')).map((d) => d.label);
+      const svgTexts = Array.from(document.querySelectorAll('svg text')).map((t) => (t.textContent || '').trim());
+      const svgHasWHPrefix = svgTexts.some((t) => /^[WH]:\s*\d/.test(t));
       const verifyRes = window.__MSCAD_ENGINE__.verify(st.computed, st.params);
       const hardErrors = (verifyRes && verifyRes.errors) || ((verifyRes && verifyRes.issues) || []).filter((i) => i.severity === 'error');
       return {
         hasStrayOrange,
         glueCount: gluePaths.length,
-        leftGlueSlanted,
-        overallLabels,
+        leftGlueAngles,
+        allSloped60to70: leftGlueAngles.length > 0 && leftGlueAngles.every((a) => a >= 55 && a <= 75),
+        prefixedLabels,
+        svgHasWHPrefix,
         verifyHardErrors: hardErrors.length,
       };
     });
     record(
-      '§4/§9/§11 Crash-Lock: 0 stray orange guides, straight left glue marks, W:/H: labels, 0 false validation errors',
-      !clCheck.hasStrayOrange && !clCheck.leftGlueSlanted && clCheck.glueCount > 0 && clCheck.overallLabels.length >= 2 && clCheck.verifyHardErrors === 0,
+      '§6/§3 Crash-Lock: 0 stray orange, glue-flap marks angled 60°-70° (not 0°), 1-Up NO W:/H: prefix, 0 errors',
+      !clCheck.hasStrayOrange &&
+        clCheck.allSloped60to70 &&
+        clCheck.prefixedLabels.length === 0 &&
+        !clCheck.svgHasWHPrefix &&
+        clCheck.verifyHardErrors === 0,
       JSON.stringify(clCheck)
     );
 
-    // Test Swap A↔B (set A < B so Swap advisory triggers, or test direct A↔B swap)
+    // Test Swap A↔B
     await page.evaluate(() => window.__MSCAD_STATE__.updateParams((p) => ({ ...p, A: 60, B: 110 })));
     await page.waitForTimeout(450);
     const swapBtn = page.locator('button:has-text("Swap A")').first();
@@ -464,126 +633,257 @@ async function run() {
     record('§11 Swap A↔B updates A & B cleanly', swapWorked, swapDetail);
 
     // ------------------------------------------------------------------
-    // 6. §7 Independent Buffer Wall (BW) on top-b140200 & Lid Side Walls on tray-hinged-slit
+    // 8. §9 Independent Buffer Wall (BW), Hinged Lid Walls, 4C/6C "7" Corners & 6C TPH Coupling
     // ------------------------------------------------------------------
     await page.evaluate(() => window.__MSCAD_STATE__.selectType('top-b140200'));
-    await page.waitForTimeout(450);
-    const bwBefore = await page.evaluate(() => {
-      const s = window.__MSCAD_STATE__;
-      return { w: s.computed.bounds.width, h: s.computed.bounds.height, H: s.params.H };
-    });
+    await page.waitForTimeout(400);
+    const bwBefore = await page.evaluate(() => ({
+      w: window.__MSCAD_STATE__.computed.bounds.width,
+      h: window.__MSCAD_STATE__.computed.bounds.height,
+      H: window.__MSCAD_STATE__.params.H,
+    }));
     await page.evaluate(() => window.__MSCAD_STATE__.updateParams((p) => ({ ...p, bufferWallBW: 28 })));
     await page.waitForTimeout(350);
-    const bwAfter = await page.evaluate(() => {
-      const s = window.__MSCAD_STATE__;
-      return { w: s.computed.bounds.width, h: s.computed.bounds.height, H: s.params.H, BW: s.params.bufferWallBW };
-    });
+    const bwAfter = await page.evaluate(() => ({
+      w: window.__MSCAD_STATE__.computed.bounds.width,
+      h: window.__MSCAD_STATE__.computed.bounds.height,
+      H: window.__MSCAD_STATE__.params.H,
+      BW: window.__MSCAD_STATE__.params.bufferWallBW,
+    }));
     record(
-      '§7 Independent Buffer Wall (BW) updates geometry decoupled from H',
+      '§9 Independent Buffer Wall (BW) updates geometry decoupled from H',
       bwAfter.BW === 28 && bwAfter.H === bwBefore.H && (Math.abs(bwAfter.w - bwBefore.w) > 1 || Math.abs(bwAfter.h - bwBefore.h) > 1),
       `before=(${bwBefore.w.toFixed(1)}x${bwBefore.h.toFixed(1)}, H=${bwBefore.H}), after=(${bwAfter.w.toFixed(1)}x${bwAfter.h.toFixed(1)}, H=${bwAfter.H}, BW=${bwAfter.BW})`
     );
 
-    await page.evaluate(() => window.__MSCAD_STATE__.selectType('tray-hinged-slit'));
-    await page.waitForTimeout(450);
-    const lidCheck = await page.evaluate(() => {
-      const s = window.__MSCAD_STATE__;
-      const hasParams = s.params.lidWallH != null && s.params.lidWallAngle != null && s.params.lidWallCurveR != null;
-      const beforeW = s.computed.bounds.width;
-      const beforeH = s.computed.bounds.height;
-      return { hasParams, beforeW, beforeH };
+    // 4-Corner "7" angled corner (4mm inward + 1mm standing wall drop)
+    await page.evaluate(() => {
+      window.__MSCAD_STATE__.selectType('tray-4-glued');
     });
-    record('§7 Hinged Lid Tray exposes lidWallH / lidWallAngle / lidWallCurveR', lidCheck.hasParams && lidCheck.beforeW > 100, JSON.stringify(lidCheck));
-
-    // ------------------------------------------------------------------
-    // 7. §10 Montage: Full-bleed preview, 0 / -3 / +3 offsets, single-carton un-inverted nudge
-    // ------------------------------------------------------------------
-    await page.evaluate(() => window.__MSCAD_STATE__.selectType('crash-lock'));
     await page.waitForTimeout(400);
-    await page.locator('button[title^="Montage"]').first().click();
-    await page.waitForTimeout(700);
+    await page.evaluate(() => window.__MSCAD_STATE__.updateParams((p) => ({ ...p, trayCornerLocks: false })));
+    await page.waitForTimeout(300);
+    const c4Off = await page.evaluate(() => ({
+      h: window.__MSCAD_STATE__.computed.bounds.height,
+      w: window.__MSCAD_STATE__.computed.bounds.width,
+    }));
+    await page.evaluate(() => window.__MSCAD_STATE__.updateParams((p) => ({ ...p, trayCornerLocks: true })));
+    await page.waitForTimeout(300);
+    const c4On = await page.evaluate(() => ({
+      h: window.__MSCAD_STATE__.computed.bounds.height,
+      w: window.__MSCAD_STATE__.computed.bounds.width,
+    }));
+    const c4DropOk = Math.abs(c4Off.h - c4On.h - 2) < 0.5 || Math.abs(c4Off.w - c4On.w - 2) < 0.5;
+    record(
+      '§9 4-Corner "7" angled corner: 1mm vertical wall drop per wall (-2mm total) & 4mm inward lock',
+      c4DropOk,
+      `locksOff=(${c4Off.w.toFixed(2)}x${c4Off.h.toFixed(2)}), locksOn=(${c4On.w.toFixed(2)}x${c4On.h.toFixed(2)})`
+    );
 
-    const montageInfo = await page.evaluate(() => {
+    // 6-Corner TPH override (50 -> 30mm) updates lid front + coupled lid side walls + lid glue flaps without changing base H
+    await page.evaluate(() => {
+      window.__MSCAD_STATE__.selectType('tray-6-glued');
+    });
+    await page.waitForTimeout(400);
+    await page.evaluate(() => window.__MSCAD_STATE__.updateParams((p) => ({ ...p, H: 50, TPHAuto: false, TPH: 50 })));
+    await page.waitForTimeout(350);
+    const measure6C = () =>
+      page.evaluate(() => {
+        const st = window.__MSCAD_STATE__;
+        const tph = st.computed.resolved.trayTPH;
+        const lw = st.computed.resolved.trayLW;
+        // Measure max y of lid glue-flap + lid side-wall cut segments strictly inside x in [0, tph + lw - 0.5]
+        let lidMaxY = 0;
+        for (const p of st.computed.paths || []) {
+          if (p.type !== 'cut') continue;
+          for (const s of p.segments || []) {
+            if (s.kind !== 'line') continue;
+            if (Math.max(s.p1.x, s.p2.x) <= tph + lw + 0.5 && Math.min(s.p1.x, s.p2.x) < tph + lw - 0.5) {
+              lidMaxY = Math.max(lidMaxY, s.p1.y, s.p2.y);
+            }
+          }
+        }
+        return {
+          H: st.params.H,
+          tph,
+          w: st.computed.bounds.width,
+          h: st.computed.bounds.height,
+          lidMaxY: Number(lidMaxY.toFixed(2)),
+        };
+      });
+    const c6Before = await measure6C();
+    await page.evaluate(() => window.__MSCAD_STATE__.updateParams((p) => ({ ...p, TPHAuto: false, TPH: 30 })));
+    await page.waitForTimeout(350);
+    const c6After = await measure6C();
+    record(
+      '§9 6-Corner manual TPH override (50→30mm) updates lid front + coupled lid side walls without altering base H',
+      c6After.H === 50 &&
+        c6After.tph === 30 &&
+        Math.abs(c6Before.w - c6After.w - 20) < 0.5 &&
+        Math.abs(c6Before.lidMaxY - c6After.lidMaxY - 20) < 0.5 &&
+        Math.abs(c6Before.h - c6After.h) < 0.5,
+      `before=(H=${c6Before.H}, TPH=${c6Before.tph}, blankW=${c6Before.w.toFixed(1)}, lidMaxY=${c6Before.lidMaxY}), after=(H=${c6After.H}, TPH=${c6After.tph}, blankW=${c6After.w.toFixed(1)}, lidMaxY=${c6After.lidMaxY})`
+    );
+
+    // ------------------------------------------------------------------
+    // 9. §3 & §11 Montage: EXT=0 interlocking, cursor scroll zoom, multi-carton 3mm nudge, red overlap highlight
+    // ------------------------------------------------------------------
+    await page.evaluate(() => {
+      window.__MSCAD_STATE__.selectType('crash-lock');
+    });
+    await page.waitForTimeout(350);
+    await page.evaluate(() => {
+      window.__MSCAD_STATE__.updateParams((p) => ({ ...p, A: 100, B: 60, H: 120, Ext: 0, SNT: 12 }));
+    });
+    await page.waitForTimeout(350);
+    await page.locator('button[title^="Montage"]').first().click();
+    await page.waitForTimeout(750);
+
+    const montageZeroExt = await page.evaluate(() => {
+      const m = window.__MSCAD_MONTAGE__;
       const svg = document.querySelector('[data-testid="montage-preview-svg"]');
       const rect = svg ? svg.getBoundingClientRect() : null;
-      const cartons = Array.from(document.querySelectorAll('[data-carton-idx]'));
-      const noFitMsg = /No fitting sheet layout/i.test(document.body.innerText || '');
       return {
-        hasSvg: !!svg,
+        hasBridge: !!m,
         svgW: rect ? Math.round(rect.width) : 0,
         svgH: rect ? Math.round(rect.height) : 0,
-        cartonCount: cartons.length,
-        noFitMsg,
+        knifeState: m ? m.getKnifeState() : null,
+        overlapCount: m ? m.getOverlapRegions().length : -1,
+        cartonCount: document.querySelectorAll('[data-carton-idx]').length,
+        noFitMsg: /No fitting sheet layout/i.test(document.body.innerText || ''),
+        viewBefore: m ? m.getView() : null,
       };
     });
+    record(
+      '§11 Montage Crash-Lock EXT=0 (with SNT=12) interlocks cleanly with ZERO false overlap',
+      montageZeroExt.hasBridge &&
+        montageZeroExt.svgH >= 480 &&
+        !montageZeroExt.noFitMsg &&
+        montageZeroExt.knifeState !== 'overlap' &&
+        montageZeroExt.overlapCount === 0,
+      JSON.stringify(montageZeroExt)
+    );
 
-    // Click -3 preset buttons & check no false "No fitting sheet layout"
-    const neg3Btn = page.locator('[data-testid="montage-y--3"]').first();
-    let neg3Ok = true;
-    if (await neg3Btn.isVisible().catch(() => false)) {
-      await neg3Btn.click();
-      await page.waitForTimeout(350);
-      neg3Ok = await page.evaluate(() => !/No fitting sheet layout/i.test(document.body.innerText || ''));
+    // Real mouse wheel scroll zoom over Montage SVG -> verify zoom increases smoothly around cursor!
+    const svgBox = await page.locator('[data-testid="montage-preview-svg"]').boundingBox();
+    let wheelZoomInfo = { before: 1, after: 1, panChanged: false };
+    if (svgBox) {
+      const cx = svgBox.x + svgBox.width * 0.65;
+      const cy = svgBox.y + svgBox.height * 0.4;
+      await page.mouse.move(cx, cy);
+      await page.mouse.wheel(0, -240);
+      await page.waitForTimeout(250);
+      wheelZoomInfo = await page.evaluate((prev) => {
+        const v = window.__MSCAD_MONTAGE__ ? window.__MSCAD_MONTAGE__.getView() : { zoom: 1, dx: 0, dy: 0 };
+        return {
+          before: prev.zoom,
+          after: Number(v.zoom.toFixed(3)),
+          dx: Number(v.dx.toFixed(2)),
+          dy: Number(v.dy.toFixed(2)),
+          panChanged: Math.abs(v.dx - prev.dx) > 0.1 || Math.abs(v.dy - prev.dy) > 0.1,
+        };
+      }, montageZeroExt.viewBefore || { zoom: 1, dx: 0, dy: 0 });
     }
+    record(
+      '§3 Montage mouse-wheel scroll zoom works smoothly around cursor',
+      wheelZoomInfo.after > wheelZoomInfo.before * 1.05 && wheelZoomInfo.panChanged,
+      JSON.stringify(wheelZoomInfo)
+    );
 
-    // Select carton 0 and nudge Right (+1mm) and Up (+1mm), verify ONLY carton 0 moves in un-inverted direction!
-    const carton0 = page.locator('[data-carton-idx="0"]').first();
-    let singleNudgeOk = false;
-    let nudgeDetail = '';
-    if (await carton0.isVisible().catch(() => false)) {
-      await carton0.click({ force: true });
+    // Select Carton #2 via toolbar pill (`select-carton-1`), verify default 3mm nudge moves ONLY Carton #2 by 3mm & marks MANUAL
+    const pill1 = page.locator('[data-testid="select-carton-1"]').first();
+    let multiCartonOk = false;
+    let multiCartonDetail = '';
+    let overlapVisible = false;
+    let overlapDetail = '';
+    if (await pill1.isVisible().catch(() => false)) {
+      await pill1.click();
       await page.waitForTimeout(200);
-      const getRectPos = () =>
+      const getPos = () =>
         page.evaluate(() => {
-          const c0 = document.querySelector('[data-carton-idx="0"] use');
-          const c1 = document.querySelector('[data-carton-idx="1"] use');
+          const p0 = document.querySelector('[data-carton-idx="0"] use');
+          const p1 = document.querySelector('[data-carton-idx="1"] use');
+          const m1 = document.querySelector('[data-carton-idx="1"]')?.getAttribute('data-carton-manual');
           const parseXY = (el) => {
             if (!el) return null;
             const m = (el.getAttribute('transform') || '').match(/translate\(\s*([-\d.]+)[,\s]+([-\d.]+)/);
             return m ? { x: parseFloat(m[1]), y: parseFloat(m[2]) } : null;
           };
-          return { p0: parseXY(c0), p1: parseXY(c1) };
+          return { p0: parseXY(p0), p1: parseXY(p1), manual1: m1 };
         });
-      const beforePos = await getRectPos();
+      const bPos = await getPos();
       await page.locator('[data-testid="nudge-right"]').click();
       await page.waitForTimeout(250);
-      const afterRight = await getRectPos();
-      await page.locator('[data-testid="nudge-up"]').click();
-      await page.waitForTimeout(250);
-      const afterUp = await getRectPos();
+      const aPos = await getPos();
+      const dx1 = aPos.p1 && bPos.p1 ? aPos.p1.x - bPos.p1.x : 0;
+      const c0Still = aPos.p0 && bPos.p0 && Math.abs(aPos.p0.x - bPos.p0.x) < 0.01 && Math.abs(aPos.p0.y - bPos.p0.y) < 0.01;
+      multiCartonOk = Math.abs(dx1 - 3) < 0.25 && c0Still && aPos.manual1 === 'true';
+      multiCartonDetail = `dx1=${dx1.toFixed(2)}mm (expected 3mm), c0Unchanged=${c0Still}, manual1=${aPos.manual1}`;
 
-      const dx0 = afterRight.p0 && beforePos.p0 ? afterRight.p0.x - beforePos.p0.x : 0;
-      const dy0Svg = afterUp.p0 && afterRight.p0 ? afterUp.p0.y - afterRight.p0.y : 0; // Up in world = smaller SVG Y!
-      const c1Still =
-        !beforePos.p1 ||
-        (afterUp.p1 &&
-          Math.abs(afterUp.p1.x - beforePos.p1.x) < 0.01 &&
-          Math.abs(afterUp.p1.y - beforePos.p1.y) < 0.01);
-      singleNudgeOk = dx0 > 0.5 && dy0Svg < -0.5 && c1Still;
-      nudgeDetail = `dx0=${dx0.toFixed(2)}mm (+X), dy0Svg=${dy0Svg.toFixed(2)}mm (up), c1Unchanged=${c1Still}`;
+      // Now force a genuine collision by nudging Carton #1 right into Carton #2 (or #2 left into #1) so overlap highlight appears!
+      await page.locator('[data-testid="nudge-reset"]').click();
+      await page.waitForTimeout(200);
+      await page.locator('[data-testid="select-carton-0"]').click();
+      await page.waitForTimeout(150);
+      for (let k = 0; k < 5; k++) {
+        await page.locator('[data-testid="nudge-right"]').click();
+      }
+      await page.waitForTimeout(300);
+      const ovInfo = await page.evaluate(() => {
+        const els = document.querySelectorAll('[data-testid="montage-overlap-region"]');
+        const regs = window.__MSCAD_MONTAGE__ ? window.__MSCAD_MONTAGE__.getOverlapRegions() : [];
+        return { domCount: els.length, regionCount: regs.length, first: regs[0] || null };
+      });
+      overlapVisible = ovInfo.domCount > 0 && ovInfo.regionCount > 0;
+      overlapDetail = JSON.stringify(ovInfo);
     }
+    record('§11 Montage multi-carton selection (#2 pill) + 3mm default nudge + MANUAL flag', multiCartonOk, multiCartonDetail);
+    record('§11 Montage bright red hatched overlap highlight renders on genuine collision', overlapVisible, overlapDetail);
 
+    // ------------------------------------------------------------------
+    // 10. §3 PDF Export: clean exported PDF without top-left or bottom-left metadata blocks
+    // ------------------------------------------------------------------
+    await page.locator('button[title="1-Up Design"]').first().click();
+    await page.waitForTimeout(350);
+
+    // Spy on Blob creation / URL.createObjectURL to inspect actual generated PDF bytes without leaving a download dialog
+    await page.evaluate(() => {
+      window.__CAPTURED_PDF_TEXT__ = '';
+      const origCreate = URL.createObjectURL;
+      URL.createObjectURL = function (blob) {
+        if (blob && blob.type === 'application/pdf') {
+          blob.text().then((t) => {
+            window.__CAPTURED_PDF_TEXT__ = t;
+          });
+        }
+        return origCreate.apply(this, arguments);
+      };
+    });
+    const pdfBtn = page.locator('button[aria-label="Export PDF"], button:has-text("PDF")').first();
+    if (await pdfBtn.isVisible().catch(() => false)) {
+      await pdfBtn.click();
+      await page.waitForTimeout(500);
+    }
+    const pdfAudit = await page.evaluate(() => {
+      const txt = window.__CAPTURED_PDF_TEXT__ || '';
+      return {
+        capturedBytes: txt.length,
+        isPdf: txt.startsWith('%PDF-'),
+        hasBottomLeftMarbach: /Die specification|Marbach S1/i.test(txt),
+        hasTopLeftUsedParams: /\bA=\d+.*B=\d+.*H=\d+/.test(txt) && /usedParams/i.test(txt),
+      };
+    });
     record(
-      '§10 Montage full-bleed preview, -3 has 0 false "No fitting sheet layout", single-carton un-inverted nudge',
-      montageInfo.hasSvg && montageInfo.svgH >= 480 && !montageInfo.noFitMsg && neg3Ok && singleNudgeOk,
-      `svg=${montageInfo.svgW}x${montageInfo.svgH}, cartons=${montageInfo.cartonCount}, neg3Ok=${neg3Ok}, ${nudgeDetail}`
+      '§3 PDF Export removes top-left and bottom-left metadata blocks cleanly',
+      pdfAudit.isPdf && !pdfAudit.hasBottomLeftMarbach && !pdfAudit.hasTopLeftUsedParams,
+      JSON.stringify(pdfAudit)
     );
 
     // ------------------------------------------------------------------
-    // 8. §11 PDF export & Runtime cleanliness
+    // 11. Runtime cleanliness
     // ------------------------------------------------------------------
-    await page.locator('button[title="1-Up Design"]').first().click();
-    await page.waitForTimeout(300);
-    await page.evaluate(() => window.__MSCAD_STATE__.selectType('paper-bag'));
-    await page.waitForTimeout(400);
-    const pdfCheck = await page.evaluate(() => {
-      const expBtn = Array.from(document.querySelectorAll('button')).find((b) => /PDF/i.test(b.textContent || b.title || ''));
-      return { hasPdfBtn: !!expBtn };
-    });
-    record('§11 PDF export control available on Paper Bag', pdfCheck.hasPdfBtn);
-
     record(
-      '§11 Runtime Cleanliness (0 console errors, 0 page errors)',
+      '§12 Runtime Cleanliness (0 console errors, 0 page errors)',
       consoleErrors.length === 0 && pageErrors.length === 0,
       `consoleErrors=${consoleErrors.length}, pageErrors=${pageErrors.length}${consoleErrors.length ? ' :: ' + consoleErrors.join(' | ') : ''}${pageErrors.length ? ' :: ' + pageErrors.join(' | ') : ''}`
     );

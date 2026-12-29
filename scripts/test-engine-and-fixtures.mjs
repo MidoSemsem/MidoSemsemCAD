@@ -1257,6 +1257,47 @@ test('§10 Montage Offsets & Single-Carton Nudge: 0=contact, -3=open-space-only 
   assert.equal(rNudge.placements[3].x, 113, 'Carton #3 must NOT move');
 });
 
+test('§11 Crash-Lock EXT=0 Zero-Gap Interlocking & Montage Overlap Region Calculation', () => {
+  assert.equal(typeof fixes.isCrashLockZeroExtInterlock, 'function', 'isCrashLockZeroExtInterlock exported');
+  assert.equal(typeof fixes.computeMontageOverlapRegions, 'function', 'computeMontageOverlapRegions exported');
+
+  // Crash-Lock with EXT=0 (even when SNT > 0) activates zero-gap heel interlocking
+  assert.equal(fixes.isCrashLockZeroExtInterlock({ boxType: 'crash-lock', Ext: 0, SNT: 12 }), true, 'crash-lock Ext=0, SNT=12 must interlock');
+  assert.equal(fixes.isCrashLockZeroExtInterlock({ boxType: 'crash-lock', Ext: 0, SNT: 0 }), true, 'crash-lock Ext=0, SNT=0 must interlock');
+  assert.equal(fixes.isCrashLockZeroExtInterlock({ boxType: 'crash-lock', Ext: 8, SNT: 12 }), false, 'crash-lock Ext=8 must NOT treat as EXT=0 interlock');
+  assert.equal(fixes.isCrashLockZeroExtInterlock({ boxType: 'tuck-end', Ext: 0, SNT: 12 }), false, 'non-crash-lock must return false');
+
+  // Non-overlapping placements -> 0 overlap regions
+  const cleanPlacements = [
+    { index: 0, x: 10, y: 10, width: 100, height: 80 },
+    { index: 1, x: 110, y: 10, width: 100, height: 80 }, // exact 0mm touching
+  ];
+  assert.equal(fixes.computeMontageOverlapRegions(cleanPlacements, { toleranceMM: 0.25 }).length, 0, '0mm touching placements have zero overlap');
+
+  // Genuine overlapping placements (e.g., manual 3mm collision nudge) -> exact overlap rectangle returned
+  const collided = [
+    { index: 0, x: 10, y: 10, width: 100, height: 80 },
+    { index: 1, x: 107, y: 10, width: 100, height: 80 }, // 3mm overlap in X, 80mm in Y
+  ];
+  const regions = fixes.computeMontageOverlapRegions(collided, { toleranceMM: 0.25 });
+  assert.equal(regions.length, 1, 'Colliding pair must produce 1 overlap region');
+  assert.equal(Number(regions[0].x.toFixed(2)), 107, 'Overlap X starts at 107');
+  assert.equal(Number(regions[0].width.toFixed(2)), 3, 'Overlap width is 3mm');
+  assert.equal(Number(regions[0].height.toFixed(2)), 80, 'Overlap height is 80mm');
+  assert.equal(Number(regions[0].areaMM2.toFixed(1)), 240, 'Overlap area is 240 mm^2');
+
+  // Interlocked Crash-Lock EXT=0 baseline with skipInterlocked=true suppresses false overlap on un-nudged pair
+  const interlocked = [
+    { index: 0, x: 10, y: 10, width: 100, height: 80, rotationDeg: 0, manual: false },
+    { index: 1, x: 10, y: 78, width: 100, height: 80, rotationDeg: 180, manual: false }, // 12mm heel interlock
+  ];
+  const suppressed = fixes.computeMontageOverlapRegions(interlocked, {
+    toleranceMM: 0.25,
+    skipInterlocked: true,
+  });
+  assert.equal(suppressed.length, 0, 'EXT=0 interlocked Crash-Lock un-nudged pair must produce 0 false overlap warnings');
+});
+
 console.log(`\nSummary: ${passed} tests passed.`);
 if (process.exitCode) process.exit(process.exitCode);
 

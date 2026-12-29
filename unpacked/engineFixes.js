@@ -3527,8 +3527,86 @@
     };
   }
 
+  /**
+   * §11 Zero-Gap Crash-Lock EXT=0 Interlocking & Exact Montage Overlap Regions.
+   * When EXT = 0 (even with SNT > 0), Crash-Lock heels interlock directly at 0 mm
+   * without false overlap warnings. Any genuine knife collision returns exact
+   * overlap intersection boxes { x, y, width, height, indexA, indexB, areaMM2 }
+   * so Montage can highlight the exact overlapping regions directly on the canvas.
+   */
+  function isCrashLockZeroExtInterlock(params) {
+    if (!params) return false;
+    const isCL =
+      params.boxType === 'crash-lock' ||
+      (params.boxType === 'basic' && params.basicBottomClosure === 'crash-lock');
+    if (!isCL) return false;
+    const extVal =
+      typeof params.Ext === 'number' && Number.isFinite(params.Ext)
+        ? params.Ext
+        : typeof params.crashExt === 'number' && Number.isFinite(params.crashExt)
+          ? params.crashExt
+          : null;
+    return extVal !== null && extVal <= 0.05;
+  }
+
+  function computeMontageOverlapRegions(placements, opts) {
+    const o = opts || {};
+    const list = Array.isArray(placements) ? placements : [];
+    const r2 = (n) => Math.round(n * 100) / 100;
+    const tol = Number.isFinite(o.touchToleranceMM)
+      ? o.touchToleranceMM
+      : (Number.isFinite(o.toleranceMM) ? o.toleranceMM : 0.35);
+    const clZeroExt = isCrashLockZeroExtInterlock(o.params) || !!o.skipInterlocked;
+    const sntVal = (o.params && Number(o.params.SNT)) || 0;
+    const regions = [];
+
+    for (let i = 0; i < list.length; i++) {
+      const a = list[i];
+      if (!a) continue;
+      for (let j = i + 1; j < list.length; j++) {
+        const b = list[j];
+        if (!b) continue;
+        const x0 = Math.max(a.x, b.x);
+        const x1 = Math.min(a.x + a.width, b.x + b.width);
+        const y0 = Math.max(a.y, b.y);
+        const y1 = Math.min(a.y + a.height, b.y + b.height);
+        const ow = x1 - x0;
+        const oh = y1 - y0;
+        if (ow <= tol || oh <= tol) continue;
+
+        // If 180-deg interlocked layout has intentional flap/dust-flap nesting inside
+        // the bbox (zero-gap interlocked blades), check whether a genuine manual/offset
+        // collision occurred or whether Crash-Lock EXT=0 heels are legally interlocked.
+        const rotDiff = Math.abs(((a.rotationDeg || 0) - (b.rotationDeg || 0)) % 360);
+        const isInterlockedPair = rotDiff === 180 || !!a.flipY !== !!b.flipY;
+        const hasManualNudge = !!(a.manual || b.manual);
+        const forceBbox = !!o.forceBboxCheck || hasManualNudge || !!o.knifeOverlapFlag;
+
+        if (clZeroExt && isInterlockedPair && !hasManualNudge && !o.hasNegativeOffset) {
+          // Crash-Lock EXT=0 with SNT > 0 interlocks cleanly along heel notch without false overlap
+          const heelAllow = Math.max(3, Math.min(45, sntVal + 24));
+          if (Math.min(ow, oh) <= heelAllow) continue;
+        }
+
+        if (!isInterlockedPair || forceBbox) {
+          regions.push({
+            indexA: typeof a.index === 'number' ? a.index : i,
+            indexB: typeof b.index === 'number' ? b.index : j,
+            x: r2(x0),
+            y: r2(y0),
+            width: r2(ow),
+            height: r2(oh),
+            areaMM2: r2(ow * oh),
+            interlocked: isInterlockedPair,
+          });
+        }
+      }
+    }
+    return regions;
+  }
+
   const api = {
-    version: '2026.12.29-engine-spec-v4',
+    version: '2026.12.29-engine-spec-v5',
     classifyOpeningType,
     classifyHoleKind,
     extractEvdContourRecord,
@@ -3567,6 +3645,8 @@
     pathSegmentsToSvgD,
     enforceTrueCutBoundaryGlueClearance,
     applyMontageOffsetsAndSingleNudge,
+    isCrashLockZeroExtInterlock,
+    computeMontageOverlapRegions,
   };
 
   if (typeof root !== 'undefined') {
