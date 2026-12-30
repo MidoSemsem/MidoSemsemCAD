@@ -1393,6 +1393,72 @@ patchExact(
   `n.bounds=wr(n.paths);if(msWF){n.wallFold={family:String(e.boxType),delta:Number(e.d)};if(n.resolved&&Number.isFinite(Number(n.resolved.H)))n.resolved.H=msOrigH}if(t.lockPairs.length>0)n.lockPairs=t.lockPairs;else{let t=So(e);t&&(n.lockStatement=t)}n.resolved={...n.resolved,`
 );
 
+// ============================================================================
+// SECTION 23: ECMA A.20.75.03.01 — Gable-Top Closure with Locking Flap
+//   Available on Four-Panel Tube (basic), Tuck-End, Crash-Lock, and Snap-Lock.
+//   Fixes EngView A.20.75.03.01 edge cases:
+//     - Parametric PH1 scaling (auto = max(4/3*B, B/2+8)) so any width B closes.
+//     - Glue-flap gusset crease clamped inside glue flap & glue marks confined to [0, H].
+//     - Exact C1-tangent circular cap (TopW = CL - 2, dy = TPH + d, ChordD = R - y).
+//     - Exact rigid-origami 3D foldPlanByCrease (zero gusset/tongue protrusion or gap).
+// ============================================================================
+
+// 23.1 (gr): Add default parameters for ECMA A.20.75.03.01 Gable-Top Lock closure
+patchExact(
+  'Section 23.1 (gr): add default parameters for ECMA A.20.75.03.01 gable-top lock closure',
+  `carryHandleHeightAuto:!0,TFH:31.5,carryHandleTopH:26,CHHH:16,carryHandleGableAuto:!0,carryHandleGableH:33.5,`,
+  `carryHandleHeightAuto:!0,TFH:31.5,carryHandleTopH:26,CHHH:16,carryHandleGableAuto:!0,carryHandleGableH:33.5,gableTopLock:!1,gableHAuto:!0,gableH:80,gableSlitLenAuto:!0,gableSlitLen:45,gableSlitOffsetAuto:!0,gableSlitOffset:40,gableTongueHAuto:!0,gableTongueH:40,`
+);
+
+// 23.2 (Or): Suppress conflicting tuck-flap hanger & tuck-lock when Gable-Top Lock is active
+patchExact(
+  'Section 23.2 (Or): suppress conflicting hanger and tuck-lock when gable-top lock is active',
+  `ka=e.showHanger&&Oa,Aa=ar(e.boxType,$e,Gt),ja=Aa.length>0&&!(e.boxType===\`tray-hinged-slit\`&&!Gi),Ma=ja&&!!e.showTuckLock&&!ka,`,
+  `msGableOn=!!(globalThis.__MSCAD_FIXES__&&globalThis.__MSCAD_FIXES__.isGableLockTopActive(e)),ka=e.showHanger&&Oa&&!msGableOn,Aa=ar(e.boxType,$e,Gt),ja=Aa.length>0&&!(e.boxType===\`tray-hinged-slit\`&&!Gi)&&!msGableOn,Ma=ja&&!!e.showTuckLock&&!ka,`
+);
+
+// 23.3a (ki): Destructure emitSmartSideGlueMarksInPoly and branch glue flap cleanly when gable-lock is active
+patchExact(
+  'Section 23.3a (ki): suppress standard top GLA bevel when gable-lock top closure owns glue-flap extension',
+  `emitNotchedHorizEdge:xn,emitFlapGlueMarks:Sn,emitSideGlueFlap:Cn,emitCrashLockHeelGlueMarks:wn,buildFilletedMixedSegments:Tn,emitHangerHeader:En,emitUniversalTuckLockCrease:Dn,emitUniversalTuckLockTabEdge:On}=e,kn=m,An=h,jn=se/Math.tan(ce*Yn),Mn=se/Math.tan(le*Yn),Nn=g-jn,Pn=Math.min(Nn-2,Mn),Fn=Y(0,g),In=Y(-se,Nn),Ln=Y(-se,Pn),Rn=Y(0,0);Cn(0,0,g,se,ce,le,t.showGlueMarks),yn.push({p1:Y(-se,g*.35),p2:Y(0,g*.35),offset:0,orientation:\`horizontal\`,textOrientation:se<26?\`vertical\`:\`horizontal\`,label:\`(GL) \${Number(se.toFixed(2))} mm\`}),bn.push({vertex:Fn,startDeg:vr(Fn,In),endDeg:270,radius:Math.min(18,se*1.4),label:\`GLA \${ce.toFixed(2)}°\`,targetDeg:ce,measuredDeg:yr(Fn,Y(0,0),In)}),bn.push({vertex:Rn,startDeg:90,endDeg:vr(Rn,Ln),radius:Math.min(18,se*1.4),label:\`GLA1 \${le.toFixed(2)}°\`,targetDeg:le,measuredDeg:yr(Rn,Y(0,g),Ln)});`,
+  `emitNotchedHorizEdge:xn,emitFlapGlueMarks:Sn,emitSmartSideGlueMarksInPoly:msGLMarks,emitSideGlueFlap:Cn,emitCrashLockHeelGlueMarks:wn,buildFilletedMixedSegments:Tn,emitHangerHeader:En,emitUniversalTuckLockCrease:Dn,emitUniversalTuckLockTabEdge:On}=e,kn=m,An=h,jn=se/Math.tan(ce*Yn),Mn=se/Math.tan(le*Yn),Nn=g-jn,Pn=Math.min(Nn-2,Mn),Fn=Y(0,g),In=Y(-se,Nn),Ln=Y(-se,Pn),Rn=Y(0,0),msGableActive=!!(globalThis.__MSCAD_FIXES__&&globalThis.__MSCAD_FIXES__.isGableLockTopActive(t)),msGableRes=null;if(!msGableActive){Cn(0,0,g,se,ce,le,t.showGlueMarks),bn.push({vertex:Fn,startDeg:vr(Fn,In),endDeg:270,radius:Math.min(18,se*1.4),label:\`GLA \${ce.toFixed(2)}°\`,targetDeg:ce,measuredDeg:yr(Fn,Y(0,0),In)})}yn.push({p1:Y(-se,g*.35),p2:Y(0,g*.35),offset:0,orientation:\`horizontal\`,textOrientation:se<26?\`vertical\`:\`horizontal\`,label:\`(GL) \${Number(se.toFixed(2))} mm\`}),bn.push({vertex:Rn,startDeg:90,endDeg:vr(Rn,Ln),radius:Math.min(18,se*1.4),label:\`GLA1 \${le.toFixed(2)}°\`,targetDeg:le,measuredDeg:yr(Rn,Y(0,g),Ln)});`
+);
+
+// 23.3b (ki): Register gable-lock in Zn and dispatch for basic, tuck-end, crash-lock, and snap-lock
+patchExact(
+  'Section 23.3b (ki): dispatch ECMA A.20.75.03.01 gable-lock top closure on basic, tuck-end, crash-lock, and snap-lock',
+  `Zn={tuck:()=>Bn(g,1,w,!0),rsc:()=>Vn(g,1,!0),"stepped-flaps":()=>Hn(g,1,!0),"tapered-flaps":()=>Un(g,1,!0),"carry-handle":()=>Wn(g,1,!0),"snap-lock":()=>Gn(g,1),open:()=>{vn.push({type:\`cut\`,segments:[X(\`cut\`,Y(hn[0],g),Y(hn[2],g))]}),xn(hn[2],hn[3],g,g*.42),vn.push({type:\`cut\`,segments:[X(\`cut\`,Y(hn[3],g),Y(hn[4],g))]})}};((n={basic:()=>{var e;return((e=Zn[T])==null?Zn.open:e)()},"simple-carton":()=>Vn(g,1,!0),"seal-end":()=>Xn(g,1,!0)}[t.boxType])==null?(()=>Bn(g,1,w,!0)):n)();`,
+  `Zn={tuck:()=>Bn(g,1,w,!0),rsc:()=>Vn(g,1,!0),"stepped-flaps":()=>Hn(g,1,!0),"tapered-flaps":()=>Un(g,1,!0),"carry-handle":()=>Wn(g,1,!0),"gable-lock":()=>{msGableRes=globalThis.__MSCAD_FIXES__.emitGableLockTopClosure({params:t,H:g,hn,mn,GL:se,GLA1:le,d:a,lidPanelIndex:w,paths:vn,dimensions:yn,showGlueMarks:t.showGlueMarks,emitSmartSideGlueMarksInPoly:msGLMarks})},"snap-lock":()=>Gn(g,1),open:()=>{vn.push({type:\`cut\`,segments:[X(\`cut\`,Y(hn[0],g),Y(hn[2],g))]}),xn(hn[2],hn[3],g,g*.42),vn.push({type:\`cut\`,segments:[X(\`cut\`,Y(hn[3],g),Y(hn[4],g))]})}};((n={basic:()=>{var e;return((e=Zn[T])==null?Zn.open:e)()},"simple-carton":()=>Vn(g,1,!0),"seal-end":()=>Xn(g,1,!0)}[t.boxType])==null?(()=>msGableActive?Zn[\`gable-lock\`]():Bn(g,1,w,!0)):n)();`
+);
+
+// 23.3c (ki): Attach resolvedGable and exact rigid-origami 3D foldPlanByCrease onto returned resolved metadata
+patchExact(
+  'Section 23.3c (ki): attach gableLock resolved formulas and 3D foldPlanByCrease on return',
+  `return{resolved:{PH:M,DFH:K,DFC:ae,GL:se,trayWallLockMargin:20,`,
+  `return{resolved:{...(msGableRes?{gableLock:msGableRes.resolvedGable,foldPlanByCrease:msGableRes.foldPlanByCrease}:{}),PH:M,DFH:K,DFC:ae,GL:se,trayWallLockMargin:20,`
+);
+
+// 23.4a (DS UI): Add Gable-Top Lock (A.20.75.03.01) option to Four-panel tube (basic) Top Closure dropdown
+patchExact(
+  'Section 23.4a (DS): add Gable-Top Lock (A.20.75.03.01) to basic Top Closure dropdown',
+  `(0,Z.jsx)(\`option\`,{value:\`carry-handle\`,children:\`Carry-Handle End\`}),(0,Z.jsx)(\`option\`,{value:\`snap-lock\`,children:\`Snap-Lock (1-2-3)\`})`,
+  `(0,Z.jsx)(\`option\`,{value:\`carry-handle\`,children:\`Carry-Handle End\`}),(0,Z.jsx)(\`option\`,{value:\`gable-lock\`,children:\`Gable-Top Lock (A.20.75.03.01)\`}),(0,Z.jsx)(\`option\`,{value:\`snap-lock\`,children:\`Snap-Lock (1-2-3)\`})`
+);
+
+// 23.4b (DS UI): Add Top Closure selector (Standard Tuck-End vs Gable-Top Lock A.20.75.03.01) for tuck-end, crash-lock, snap-lock
+patchExact(
+  'Section 23.4b (DS): add Top Closure selector for tuck-end, crash-lock, and snap-lock boxes',
+  `children:\`Straight Tuck\`})]}),e.boxType===\`basic\`&&(0,Z.jsxs)(\`div\`,{className:\`space-y-1.5 pt-1\`,`,
+  `children:\`Straight Tuck\`})]}),[\`tuck-end\`,\`crash-lock\`,\`snap-lock\`].includes(e.boxType)&&(0,Z.jsxs)(\`div\`,{className:\`pt-1\`,children:[(0,Z.jsx)(\`label\`,{className:\`block text-[10px] font-semibold uppercase tracking-wide text-slate-500 mb-0.5\`,children:\`Top Closure\`}),(0,Z.jsxs)(\`select\`,{"aria-label":\`Top Closure Style\`,value:e.gableTopLock?\`gable-lock\`:\`standard\`,onChange:ev=>{let v=ev.target.value;n(t=>({...t,gableTopLock:v===\`gable-lock\`}))},className:\`w-full px-2 py-1 text-[11px] font-medium text-slate-800 bg-slate-50 border border-slate-200 rounded-md focus:outline-none focus:ring-1 focus:ring-sky-500 cursor-pointer\`,children:[(0,Z.jsx)(\`option\`,{value:\`standard\`,children:\`Standard Tuck-End\`}),(0,Z.jsx)(\`option\`,{value:\`gable-lock\`,children:\`Gable-Top Lock (A.20.75.03.01)\`})]})]}),e.boxType===\`basic\`&&(0,Z.jsxs)(\`div\`,{className:\`space-y-1.5 pt-1\`,`
+);
+
+// 23.4c (DS UI): Add interactive ECMA A.20.75.03.01 Gable-Top Lock parameter card directly in Main panel below Top Closure selector
+patchExact(
+  'Section 23.4c (DS): add interactive Gable-Top Lock (A.20.75.03.01) parameters card in Main panel',
+  `children:\`Straight Tuck\`})]})]})]})]}),(0,Z.jsxs)(\`div\`,{className:\`pt-3 border-t`,
+  `children:\`Straight Tuck\`})]})]})]}),!!(globalThis.__MSCAD_FIXES__&&globalThis.__MSCAD_FIXES__.isGableLockTopActive(e))&&(()=>{let gl=(t.resolved&&t.resolved.gableLock)||globalThis.__MSCAD_FIXES__.resolveGableLockParams(e);return(0,Z.jsxs)(\`div\`,{className:\`mt-1.5 border border-sky-200 bg-sky-50/40 rounded-lg overflow-hidden\`,children:[(0,Z.jsxs)(\`div\`,{className:\`px-2 py-1 bg-sky-50 border-b border-sky-200/80 flex items-center justify-between\`,children:[(0,Z.jsx)(\`span\`,{className:\`text-[11px] font-semibold text-slate-800\`,children:\`Gable-Top Lock (A.20.75.03.01)\`}),(0,Z.jsxs)(\`span\`,{className:\`text-[10px] font-mono text-sky-700\`,children:[\`PH1 \`,gl.PH1.toFixed(1),\` mm\`]})]}),(0,Z.jsxs)(\`div\`,{className:\`px-2 py-1.5 space-y-1.5\`,children:[(0,Z.jsxs)(\`div\`,{className:\`grid grid-cols-2 gap-1.5\`,children:[(0,Z.jsxs)(\`label\`,{className:\`block text-[10px] font-medium text-slate-600\`,children:[(0,Z.jsxs)(\`span\`,{className:\`flex items-center justify-between mb-0.5\`,children:[(0,Z.jsx)(\`span\`,{children:\`Gable H (PH1)\`}),(0,Z.jsx)(\`input\`,{type:\`checkbox\`,title:\`Auto PH1\`,checked:e.gableHAuto!==!1,onChange:ev=>n(p=>({...p,gableHAuto:ev.target.checked,gableH:gl.PH1})),className:\`rounded border-slate-300 text-sky-600\`})]}),(0,Z.jsx)(\`input\`,{type:\`number\`,step:1,min:gl.minPH1,max:400,value:e.gableHAuto===!1?(e.gableH??gl.PH1):gl.PH1,onChange:ev=>{let v=parseFloat(ev.target.value);Number.isFinite(v)&&n(p=>({...p,gableHAuto:!1,gableH:Math.max(gl.minPH1,Math.min(400,v))}))},className:\`w-full rounded border border-slate-300 bg-white px-1.5 py-0.5 text-xs font-mono text-slate-800\`})]}),(0,Z.jsxs)(\`label\`,{className:\`block text-[10px] font-medium text-slate-600\`,children:[(0,Z.jsxs)(\`span\`,{className:\`flex items-center justify-between mb-0.5\`,children:[(0,Z.jsx)(\`span\`,{children:\`Slit Len (CL)\`}),(0,Z.jsx)(\`input\`,{type:\`checkbox\`,title:\`Auto CL = A/2\`,checked:e.gableSlitLenAuto!==!1,onChange:ev=>n(p=>({...p,gableSlitLenAuto:ev.target.checked,gableSlitLen:gl.CL})),className:\`rounded border-slate-300 text-sky-600\`})]}),(0,Z.jsx)(\`input\`,{type:\`number\`,step:.5,min:10,max:Math.max(12,e.A-8),value:e.gableSlitLenAuto===!1?(e.gableSlitLen??gl.CL):gl.CL,onChange:ev=>{let v=parseFloat(ev.target.value);Number.isFinite(v)&&n(p=>({...p,gableSlitLenAuto:!1,gableSlitLen:Math.max(10,Math.min(Math.max(12,p.A-8),v))}))},className:\`w-full rounded border border-slate-300 bg-white px-1.5 py-0.5 text-xs font-mono text-slate-800\`})]}),(0,Z.jsxs)(\`label\`,{className:\`block text-[10px] font-medium text-slate-600\`,children:[(0,Z.jsxs)(\`span\`,{className:\`flex items-center justify-between mb-0.5\`,children:[(0,Z.jsx)(\`span\`,{children:\`Slit Offset (VCO)\`}),(0,Z.jsx)(\`input\`,{type:\`checkbox\`,title:\`Auto VCO = PH1/2\`,checked:e.gableSlitOffsetAuto!==!1,onChange:ev=>n(p=>({...p,gableSlitOffsetAuto:ev.target.checked,gableSlitOffset:gl.VCO})),className:\`rounded border-slate-300 text-sky-600\`})]}),(0,Z.jsx)(\`input\`,{type:\`number\`,step:.5,min:8,max:Math.max(10,gl.PH1-8),value:e.gableSlitOffsetAuto===!1?(e.gableSlitOffset??gl.VCO):gl.VCO,onChange:ev=>{let v=parseFloat(ev.target.value);Number.isFinite(v)&&n(p=>({...p,gableSlitOffsetAuto:!1,gableSlitOffset:Math.max(8,Math.min(Math.max(10,gl.PH1-8),v))}))},className:\`w-full rounded border border-slate-300 bg-white px-1.5 py-0.5 text-xs font-mono text-slate-800\`})]}),(0,Z.jsxs)(\`label\`,{className:\`block text-[10px] font-medium text-slate-600\`,children:[(0,Z.jsxs)(\`span\`,{className:\`flex items-center justify-between mb-0.5\`,children:[(0,Z.jsx)(\`span\`,{children:\`Tongue H (TPH)\`}),(0,Z.jsx)(\`input\`,{type:\`checkbox\`,title:\`Auto TPH = PH1 - VCO\`,checked:e.gableTongueHAuto!==!1,onChange:ev=>n(p=>({...p,gableTongueHAuto:ev.target.checked,gableTongueH:gl.TPH})),className:\`rounded border-slate-300 text-sky-600\`})]}),(0,Z.jsx)(\`input\`,{type:\`number\`,step:.5,min:8,max:Math.round(gl.PH1*1.25),value:e.gableTongueHAuto===!1?(e.gableTongueH??gl.TPH):gl.TPH,onChange:ev=>{let v=parseFloat(ev.target.value);Number.isFinite(v)&&n(p=>({...p,gableTongueHAuto:!1,gableTongueH:Math.max(8,Math.min(Math.round(gl.PH1*1.25),v))}))},className:\`w-full rounded border border-slate-300 bg-white px-1.5 py-0.5 text-xs font-mono text-slate-800\`})]})]}),(0,Z.jsxs)(\`div\`,{className:\`grid grid-cols-3 gap-1 pt-1 border-t border-sky-200/60 text-[10px] font-mono text-slate-600\`,children:[(0,Z.jsxs)(\`span\`,{children:[\`TopW \`,gl.TopW.toFixed(1)]}),(0,Z.jsxs)(\`span\`,{children:[\`ChordD \`,gl.ChordD.toFixed(2)]}),(0,Z.jsxs)(\`span\`,{children:[\`Ridge \`,gl.ridgeHeight.toFixed(1)]})]})]})]})})()]}),(0,Z.jsxs)(\`div\`,{className:\`pt-3 border-t`
+);
+
 fs.writeFileSync(TARGET_JS, code, 'utf8');
 console.log(`\nSuccessfully applied ${applied} patches to unpacked/app.js (${code.length} bytes).`);
 

@@ -3649,8 +3649,321 @@
     return regions;
   }
 
+  /**
+   * §14 ECMA A.20.75.03.01 — Gable-Top Closure with Locking Flap.
+   * Supported across Four-Panel Tube (basic), Tuck-End, Crash-Lock, and Snap-Lock boxes.
+   * Fixes parametric edge cases in EngView A.20.75.03.01:
+   *  - Parametric PH1 scaling (auto = max(4/3 * B, B/2 + 8)) instead of hardcoded 80 mm
+   *    (exact 80 mm at B = 60 mm, always closable for any B).
+   *  - Glue-flap diagonal gusset crease clamped strictly inside the glue flap (never
+   *    overshoots y = H + PH1 when GL > P4/2) with glue marks restricted to body [0, H].
+   *  - Exact C1-tangent circular cap (TopW = CL - 2, dy = TPH + d, ChordD = R - y).
+   *  - Exact rigid-origami 3D foldPlanByCrease (theta = asin((B/2)/PH1), diagonal gusset
+   *    fold = -(90 + asin(sin^2(theta))), vertical gusset = 178 deg, ridge tongue = 180 - 2*theta).
+   */
+  function isGableLockTopActive(params) {
+    if (!params) return false;
+    const bt = String(params.boxType || '');
+    if (bt === 'basic') return params.basicTopClosure === 'gable-lock';
+    if (bt === 'tuck-end' || bt === 'crash-lock' || bt === 'snap-lock') {
+      return !!params.gableTopLock || params.topClosureStyle === 'gable-lock';
+    }
+    return false;
+  }
+
+  function resolveGableLockParams(params, dims) {
+    const p = params || {};
+    const dObj = dims || {};
+    const r2 = (v) => Math.round(v * 100) / 100;
+    const r3 = (v) => Math.round(v * 1000) / 1000;
+    const A = Math.max(20, Number(dObj.A ?? p.A ?? 90));
+    const B = Math.max(16, Number(dObj.B ?? p.B ?? 60));
+    const d = Math.max(0.15, Number(dObj.d ?? p.d ?? 0.5));
+    const P4 = Math.max(10, Number(dObj.P4 ?? (B - Number(p.GLC ?? d))));
+    const GL = Math.max(4, Number(dObj.GL ?? p.GL ?? 12));
+
+    const minPH1 = r2(B * 0.5 + Math.max(8, 4 * d));
+    const autoPH1 = Math.max(minPH1, r2((B * 4) / 3));
+    const PH1 =
+      p.gableHAuto === false && Number.isFinite(Number(p.gableH))
+        ? r2(Math.max(minPH1, Math.min(400, Number(p.gableH))))
+        : autoPH1;
+
+    const autoCL = r2(A * 0.5);
+    const minCL = Math.min(12, r2(A * 0.25));
+    const maxCL = Math.max(minCL, r2(A - 8));
+    const CL =
+      p.gableSlitLenAuto === false && Number.isFinite(Number(p.gableSlitLen))
+        ? r2(Math.max(minCL, Math.min(maxCL, Number(p.gableSlitLen))))
+        : Math.max(minCL, Math.min(maxCL, autoCL));
+
+    const autoVCO = r2(PH1 * 0.5);
+    const minVCO = Math.min(8, r2(PH1 * 0.2));
+    const maxVCO = Math.max(minVCO, r2(PH1 - 8));
+    const VCO =
+      p.gableSlitOffsetAuto === false && Number.isFinite(Number(p.gableSlitOffset))
+        ? r2(Math.max(minVCO, Math.min(maxVCO, Number(p.gableSlitOffset))))
+        : Math.max(minVCO, Math.min(maxVCO, autoVCO));
+
+    const autoTPH = r2(Math.max(8, PH1 - VCO));
+    const TPH =
+      p.gableTongueHAuto === false && Number.isFinite(Number(p.gableTongueH))
+        ? r2(Math.max(8, Math.min(PH1 * 1.25, Number(p.gableTongueH))))
+        : autoTPH;
+
+    const TopW = r2(Math.max(6, Math.min(A - 4, CL - 2)));
+    const dy = r3(TPH + d);
+    const dx = Math.max(0.5, (A - TopW) * 0.5);
+    const yOff = (TopW * 0.5) * (dx / dy);
+    const R = Math.hypot(TopW * 0.5, yOff);
+    const ChordD = r3(R - yOff);
+
+    const sinT = Math.min(0.985, (B * 0.5) / PH1);
+    const cosT = Math.sqrt(Math.max(0, 1 - sinT * sinT));
+    const ridgeHeight = r3(PH1 * cosT);
+    const gableTiltDeg = r3((Math.asin(sinT) * 180) / Math.PI);
+    const gussetDiagFoldDeg = r3(-(90 + (Math.asin(Math.min(0.985, sinT * sinT)) * 180) / Math.PI));
+    const tongueFoldDeg = r3(180 - 2 * gableTiltDeg);
+
+    // Glue flap diagonal gusset crease matching Panel 4 slope, strictly clamped inside glue flap
+    const halfP4 = Math.max(1, P4 * 0.5);
+    const slope4 = PH1 / halfP4;
+    const glDiagHitsTop = GL > halfP4 + 1e-6;
+    const glDiagEndX = glDiagHitsTop ? -halfP4 : -GL;
+    const glDiagEndYOffset = glDiagHitsTop ? PH1 : r3(GL * slope4);
+
+    return {
+      standardCode: 'A.20.75.03.01',
+      A,
+      B,
+      d,
+      P4,
+      GL,
+      minPH1,
+      PH1,
+      CL,
+      VCO,
+      TPH,
+      TopW,
+      dy,
+      dx: r3(dx),
+      yOff: r3(yOff),
+      R: r3(R),
+      ChordD,
+      totalTongueRise: r3(dy + ChordD),
+      ridgeHeight,
+      gableTiltDeg,
+      gussetDiagFoldDeg,
+      tongueFoldDeg,
+      glDiagHitsTop,
+      glDiagEndX: r3(glDiagEndX),
+      glDiagEndYOffset,
+    };
+  }
+
+  function emitGableLockTopClosure(ctx) {
+    const {
+      params,
+      H,
+      hn,
+      mn,
+      GL,
+      GLA1,
+      d,
+      lidPanelIndex,
+      paths,
+      dimensions,
+      showGlueMarks,
+      emitSmartSideGlueMarksInPoly,
+    } = ctx;
+    const Y = (x, y) => ({ x: Number(x.toFixed(4)), y: Number(y.toFixed(4)) });
+    const L = (type, p1, p2) => ({ kind: 'line', type, p1, p2 });
+    const poly = (type, pts) => {
+      const segs = [];
+      for (let i = 0; i < pts.length - 1; i++) segs.push(L(type, pts[i], pts[i + 1]));
+      return segs;
+    };
+
+    const g = resolveGableLockParams(params, {
+      A: mn[0],
+      B: mn[1],
+      P4: mn[3],
+      GL,
+      d,
+    });
+    const yTop = H + g.PH1;
+    // Default tongue on Panel 3 (index 2, width A) & slit on Panel 1 (index 0, width A),
+    // flipping cleanly if user places lid on left (index 0).
+    const tongueIdx = lidPanelIndex === 0 ? 0 : 2;
+    const slitIdx = (tongueIdx + 2) % 4;
+
+    // 1. Glue flap body + gable extension (suppresses top GLA bevel so outer loop is continuous & watertight)
+    const radBot = (Math.max(20, Math.min(85, Number(GLA1) || 75)) * Math.PI) / 180;
+    const botBevel = GL / Math.tan(radBot);
+    const yBotCut = Math.min(Math.max(0, H - 2), botBevel);
+    const glDiagPt = Y(g.glDiagEndX, H + g.glDiagEndYOffset);
+
+    paths.push({
+      type: 'cut',
+      isGlueFlap: true,
+      segments: poly('cut', [
+        Y(0, 0),
+        Y(-GL, yBotCut),
+        Y(-GL, yTop),
+        Y(0, yTop),
+      ]),
+    });
+    // Vertical hinge crease split cleanly at y = H (body hinge + gable hinge)
+    paths.push({ type: 'crease', isGlueHinge: true, segments: [L('crease', Y(0, 0), Y(0, H))] });
+    paths.push({ type: 'crease', isGlueHinge: true, segments: [L('crease', Y(0, H), Y(0, yTop))] });
+    // Horizontal shoulder crease & clamped diagonal gusset crease inside glue flap
+    paths.push({ type: 'crease', segments: [L('crease', Y(-GL, H), Y(0, H))] });
+    paths.push({ type: 'crease', segments: [L('crease', Y(0, H), glDiagPt)] });
+
+    // Glue marks strictly inside body glue flap [0, H] (never locking foldable upper gusset)
+    if (typeof emitSmartSideGlueMarksInPoly === 'function') {
+      emitSmartSideGlueMarksInPoly(
+        [Y(0, 0), Y(0, H), Y(-GL, H), Y(-GL, yBotCut)],
+        Y(0, 0),
+        Y(0, H),
+        showGlueMarks
+      );
+    }
+
+    // 2. Shoulder creases at y = H, vertical creases above y = H, right outer cut at x = hn[4]
+    for (let i = 0; i < 4; i++) {
+      paths.push({ type: 'crease', segments: [L('crease', Y(hn[i], H), Y(hn[i + 1], H))] });
+    }
+    for (let i = 1; i < 4; i++) {
+      paths.push({ type: 'crease', segments: [L('crease', Y(hn[i], H), Y(hn[i], yTop))] });
+    }
+    paths.push({ type: 'cut', segments: [L('cut', Y(hn[4], H), Y(hn[4], yTop))] });
+
+    // 3. Inverted-V diagonal gusset creases on side panels (index 1 = P2, index 3 = P4)
+    const mid2 = (hn[1] + hn[2]) * 0.5;
+    const mid4 = (hn[3] + hn[4]) * 0.5;
+    paths.push({ type: 'crease', segments: [L('crease', Y(hn[1], H), Y(mid2, yTop))] });
+    paths.push({ type: 'crease', segments: [L('crease', Y(mid2, yTop), Y(hn[2], H))] });
+    paths.push({ type: 'crease', segments: [L('crease', Y(hn[3], H), Y(mid4, yTop))] });
+    paths.push({ type: 'crease', segments: [L('crease', Y(mid4, yTop), Y(hn[4], H))] });
+
+    // 4. Top ridge edges at y = H + PH1 + C1-tangent rounded locking tongue on tongueIdx
+    for (let p = 0; p < 4; p++) {
+      const xL = hn[p];
+      const xR = hn[p + 1];
+      if (p === tongueIdx) {
+        paths.push({ type: 'crease', segments: [L('crease', Y(xL, yTop), Y(xR, yTop))] });
+        const xMid = (xL + xR) * 0.5;
+        const yTan = yTop + g.dy;
+        const cy = yTan - g.yOff;
+        const pLeftBase = Y(xL, yTop);
+        const pLeftTan = Y(xMid - g.TopW * 0.5, yTan);
+        const pRightTan = Y(xMid + g.TopW * 0.5, yTan);
+        const pRightBase = Y(xR, yTop);
+        const startAngleDeg = (Math.atan2(yTan - cy, pLeftTan.x - xMid) * 180) / Math.PI;
+        const endAngleDeg = (Math.atan2(yTan - cy, pRightTan.x - xMid) * 180) / Math.PI;
+        paths.push({
+          type: 'cut',
+          segments: [
+            L('cut', pLeftBase, pLeftTan),
+            {
+              kind: 'arc',
+              type: 'cut',
+              cx: Number(xMid.toFixed(4)),
+              cy: Number(cy.toFixed(4)),
+              r: Number(g.R.toFixed(4)),
+              startAngleDeg: Number(startAngleDeg.toFixed(4)),
+              endAngleDeg: Number(endAngleDeg.toFixed(4)),
+              ccw: false,
+              p1: pLeftTan,
+              p2: pRightTan,
+            },
+            L('cut', pRightTan, pRightBase),
+          ],
+        });
+      } else {
+        paths.push({ type: 'cut', segments: [L('cut', Y(xL, yTop), Y(xR, yTop))] });
+      }
+    }
+
+    // 5. Closed caliper-aware horizontal lock slot on slitIdx (feature: 'slot', height >= 1.2 mm / 1.5*d)
+    const xSlitMid = (hn[slitIdx] + hn[slitIdx + 1]) * 0.5;
+    const ySlit = H + g.VCO;
+    const slotH = Math.max(1.2, Number((1.5 * g.d).toFixed(2)));
+    const xS0 = xSlitMid - g.CL * 0.5;
+    const xS1 = xSlitMid + g.CL * 0.5;
+    const yS0 = ySlit - slotH * 0.5;
+    const yS1 = ySlit + slotH * 0.5;
+    paths.push({
+      type: 'cut',
+      closed: true,
+      feature: 'slot',
+      segments: poly('cut', [Y(xS0, yS0), Y(xS1, yS0), Y(xS1, yS1), Y(xS0, yS1), Y(xS0, yS0)]),
+    });
+
+    // 6. Dimensions
+    if (Array.isArray(dimensions)) {
+      dimensions.push(
+        {
+          p1: Y(hn[slitIdx] + mn[slitIdx] * 0.18, H),
+          p2: Y(hn[slitIdx] + mn[slitIdx] * 0.18, yTop),
+          offset: 0,
+          orientation: 'vertical',
+          textOrientation: g.PH1 >= 26 ? 'vertical' : 'horizontal',
+          label: `(PH1) ${Number(g.PH1.toFixed(2))} mm`,
+        },
+        {
+          p1: Y(xSlitMid - g.CL * 0.5, ySlit),
+          p2: Y(xSlitMid + g.CL * 0.5, ySlit),
+          offset: 0,
+          orientation: 'horizontal',
+          textOrientation: g.CL < 24 ? 'vertical' : 'horizontal',
+          label: `(CL) ${Number(g.CL.toFixed(2))} mm`,
+        },
+        {
+          p1: Y(hn[tongueIdx] + mn[tongueIdx] * 0.5, yTop),
+          p2: Y(hn[tongueIdx] + mn[tongueIdx] * 0.5, yTop + g.totalTongueRise),
+          offset: 0,
+          orientation: 'vertical',
+          textOrientation: g.totalTongueRise >= 26 ? 'vertical' : 'horizontal',
+          label: `(TPH+ChordD) ${Number(g.totalTongueRise.toFixed(2))} mm`,
+        }
+      );
+    }
+
+    // 7. Exact rigid-origami 3D fold plan by crease endpoints
+    const foldPlanByCrease = [
+      // Shoulder creases at y = H -> fold inward by gableTiltDeg
+      { x1: -GL, y1: H, x2: 0, y2: H, angleDeg: g.gableTiltDeg },
+      { x1: hn[0], y1: H, x2: hn[1], y2: H, angleDeg: g.gableTiltDeg },
+      { x1: hn[1], y1: H, x2: hn[2], y2: H, angleDeg: g.gableTiltDeg },
+      { x1: hn[2], y1: H, x2: hn[3], y2: H, angleDeg: g.gableTiltDeg },
+      { x1: hn[3], y1: H, x2: hn[4], y2: H, angleDeg: g.gableTiltDeg },
+      // Vertical gable creases -> gusset triangles fold flat (178 deg) inward behind sloped A walls
+      { x1: 0, y1: H, x2: 0, y2: yTop, angleDeg: 178 },
+      { x1: hn[1], y1: H, x2: hn[1], y2: yTop, angleDeg: 178 },
+      { x1: hn[2], y1: H, x2: hn[2], y2: yTop, angleDeg: 178 },
+      { x1: hn[3], y1: H, x2: hn[3], y2: yTop, angleDeg: 178 },
+      // Diagonal gusset creases -> outward/valley fold -(90 + asin(sin^2(theta)))
+      { x1: 0, y1: H, x2: glDiagPt.x, y2: glDiagPt.y, angleDeg: g.gussetDiagFoldDeg },
+      { x1: hn[1], y1: H, x2: mid2, y2: yTop, angleDeg: g.gussetDiagFoldDeg },
+      { x1: mid2, y1: yTop, x2: hn[2], y2: H, angleDeg: g.gussetDiagFoldDeg },
+      { x1: hn[3], y1: H, x2: mid4, y2: yTop, angleDeg: g.gussetDiagFoldDeg },
+      { x1: mid4, y1: yTop, x2: hn[4], y2: H, angleDeg: g.gussetDiagFoldDeg },
+      // Ridge crease under locking tongue -> fold over ridge (180 - 2*theta) flush onto opposite gable wall
+      { x1: hn[tongueIdx], y1: yTop, x2: hn[tongueIdx + 1], y2: yTop, angleDeg: g.tongueFoldDeg },
+    ];
+
+    return {
+      resolvedGable: g,
+      foldPlanByCrease,
+      tongueIdx,
+      slitIdx,
+    };
+  }
+
   const api = {
-    version: '2026.12.29-engine-spec-v5',
+    version: '2026.12.30-engine-spec-v6',
     classifyOpeningType,
     classifyHoleKind,
     extractEvdContourRecord,
@@ -3691,6 +4004,9 @@
     applyMontageOffsetsAndSingleNudge,
     isCrashLockZeroExtInterlock,
     computeMontageOverlapRegions,
+    isGableLockTopActive,
+    resolveGableLockParams,
+    emitGableLockTopClosure,
   };
 
   if (typeof root !== 'undefined') {

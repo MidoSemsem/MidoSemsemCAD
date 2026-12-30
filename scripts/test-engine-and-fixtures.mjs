@@ -1352,8 +1352,81 @@ test('§13 Best-of-Both Formula & Patch Integrity: Section 22 hooks active in un
   assert.ok(!appCode.includes('burgerLidHeight:42'), 'Section 22.8a hardcoded burgerLidHeight=42 removed');
 });
 
+test('§14 ECMA A.20.75.03.01 Gable-Top Lock: exact EngView formulas, parametric PH1 & glue-gusset clamping, closed slot, 3D rigid-origami fold plan', () => {
+  assert.equal(typeof fixes.isGableLockTopActive, 'function', 'isGableLockTopActive exported');
+  assert.equal(typeof fixes.resolveGableLockParams, 'function', 'resolveGableLockParams exported');
+  assert.equal(typeof fixes.emitGableLockTopClosure, 'function', 'emitGableLockTopClosure exported');
+
+  // 1) Activation across Four-Panel Tube (basic), Tuck-End, Crash-Lock, Snap-Lock only
+  assert.equal(fixes.isGableLockTopActive({ boxType: 'basic', basicTopClosure: 'gable-lock' }), true);
+  assert.equal(fixes.isGableLockTopActive({ boxType: 'basic', basicTopClosure: 'tuck' }), false);
+  assert.equal(fixes.isGableLockTopActive({ boxType: 'tuck-end', gableTopLock: true }), true);
+  assert.equal(fixes.isGableLockTopActive({ boxType: 'crash-lock', gableTopLock: true }), true);
+  assert.equal(fixes.isGableLockTopActive({ boxType: 'snap-lock', gableTopLock: true }), true);
+  assert.equal(fixes.isGableLockTopActive({ boxType: 'crash-lock', gableTopLock: false }), false);
+  assert.equal(fixes.isGableLockTopActive({ boxType: 'tray-4-glued', gableTopLock: true }), false);
+
+  // 2) Exact EngView A.20.75.03.01 default benchmark (A=90, B=60, d=0.5, GL=12, P4=59.5)
+  const gStd = fixes.resolveGableLockParams({ A: 90, B: 60, d: 0.5, GL: 12, P4: 59.5, gableHAuto: true, gableSlitLenAuto: true, gableSlitOffsetAuto: true, gableTongueHAuto: true });
+  assert.equal(gStd.PH1, 80, 'Auto PH1 reproduces EngView exact 80 mm at B=60');
+  assert.equal(gStd.CL, 45, 'Auto CL = A/2 = 45 mm');
+  assert.equal(gStd.VCO, 40, 'Auto VCO = PH1/2 = 40 mm');
+  assert.equal(gStd.TPH, 40, 'Auto TPH = PH1 - VCO = 40 mm');
+  assert.equal(gStd.TopW, 43, 'TopW = CL - 2 = 43 mm');
+  assert.ok(Math.abs(gStd.ChordD - 12.382) < 0.005, `Exact C1-tangent ChordD = 12.382 mm (got ${gStd.ChordD})`);
+  assert.ok(Math.abs(gStd.ridgeHeight - 74.162) < 0.01, `Exact ridge height sqrt(PH1^2-(B/2)^2) = 74.162 mm (got ${gStd.ridgeHeight})`);
+  assert.ok(Math.abs(gStd.gableTiltDeg - 22.024) < 0.02, `Gable tilt = 22.024 deg (got ${gStd.gableTiltDeg})`);
+  assert.ok(Math.abs(gStd.gussetDiagFoldDeg - -98.084) < 0.02, `Exact rigid-origami gusset diagonal valley fold = -98.084 deg (got ${gStd.gussetDiagFoldDeg})`);
+  assert.ok(Math.abs(gStd.tongueFoldDeg - 135.952) < 0.02, `Tongue ridge fold = 135.952 deg (got ${gStd.tongueFoldDeg})`);
+  assert.equal(gStd.glDiagHitsTop, false);
+
+  // 3) Fixes EngView bug #1: wide box (B=180) scales PH1 parametrically (> B/2) instead of hardcoding PH1=80
+  const gWide = fixes.resolveGableLockParams({ A: 140, B: 180, d: 0.5, GL: 15, gableHAuto: true });
+  assert.ok(gWide.PH1 >= 240 && gWide.PH1 > gWide.B / 2, `Wide box B=180 scales PH1 >= 240 mm so gable closes (got ${gWide.PH1})`);
+  assert.ok(gWide.ridgeHeight > 0 && Number.isFinite(gWide.gableTiltDeg), 'Wide box produces real positive ridge height & tilt angle');
+
+  // 4) Fixes EngView bug #2: narrow box where GL > P4/2 clamps glue-flap diagonal crease to top edge (never overshoots)
+  const gNarrow = fixes.resolveGableLockParams({ A: 60, B: 20, d: 0.5, GL: 12, P4: 19.5, gableHAuto: true });
+  assert.equal(gNarrow.glDiagHitsTop, true, 'Narrow box with GL=12 > P4/2=9.75 clamps diagonal to top edge');
+  assert.equal(gNarrow.glDiagEndYOffset, gNarrow.PH1, 'Clamped diagonal terminates cleanly on top edge y = H + PH1');
+  assert.ok(Math.abs(gNarrow.glDiagEndX - -9.75) < 0.01, `Clamped diagonal X terminates at -P4/2 = -9.75 (got ${gNarrow.glDiagEndX})`);
+
+  // 5) Geometry emission: closed caliper-aware lock slot, C1-tangent arc, 15 foldPlanByCrease entries, glue marks confined to body [0, H]
+  const paths = [];
+  const dimensions = [];
+  let gluePolyMaxY = -Infinity;
+  const emitted = fixes.emitGableLockTopClosure({
+    params: { A: 90, B: 60, H: 150, d: 0.5, GL: 12, gableHAuto: true, gableSlitLenAuto: true, gableSlitOffsetAuto: true, gableTongueHAuto: true },
+    H: 150,
+    hn: [0, 90, 150, 240, 299.5],
+    mn: [90, 60, 90, 59.5],
+    GL: 12,
+    GLA1: 75,
+    d: 0.5,
+    lidPanelIndex: 2,
+    paths,
+    dimensions,
+    showGlueMarks: true,
+    emitSmartSideGlueMarksInPoly: (poly) => {
+      for (const pt of poly) if (pt.y > gluePolyMaxY) gluePolyMaxY = pt.y;
+    },
+  });
+  const slotPath = paths.find((p) => p.feature === 'slot' && p.closed === true);
+  assert.ok(slotPath && slotPath.segments.length === 4, 'Closed caliper-aware lock slot emitted with closed:true, feature:"slot"');
+  const arcSeg = paths.flatMap((p) => p.segments || []).find((s) => s.kind === 'arc');
+  assert.ok(arcSeg && arcSeg.ccw === false && Math.abs(arcSeg.r - gStd.R) < 0.01, 'C1-tangent clockwise locking tongue cap arc emitted');
+  assert.equal(emitted.foldPlanByCrease.length, 15, 'All 15 rigid-origami 3D gable fold creases emitted');
+  assert.ok(gluePolyMaxY <= 150 + 1e-6, `Glue marks confined strictly to body [0, H=150] (maxY=${gluePolyMaxY})`);
+
+  // 6) Verify Section 23 hooks exist in unpacked/app.js
+  const appCode = fs.readFileSync(path.join(ROOT, 'unpacked', 'app.js'), 'utf8');
+  assert.ok(appCode.includes('emitGableLockTopClosure'), 'Section 23.3b gable-lock dispatcher wired into unpacked/app.js');
+  assert.ok(appCode.includes('Gable-Top Lock (A.20.75.03.01)'), 'Section 23.4 UI option wired into unpacked/app.js');
+});
+
 console.log(`\nSummary: ${passed} tests passed.`);
 if (process.exitCode) process.exit(process.exitCode);
+
 
 
 
