@@ -1746,6 +1746,29 @@
     paths.push(makePath('cut', makeRoundedRectPts(4.0, rearMidY - sSlotW * 0.5, slotT, sSlotW, 1.4, 4), { piece: 'display', feature: 'lock-slot' }));
     paths.push(makePath('cut', makeRoundedRectPts(A - 4.0 - slotT, rearMidY - sSlotW * 0.5, slotT, sSlotW, 1.4, 4), { piece: 'display', feature: 'lock-slot' }));
 
+    const foldPlanByCrease = [
+      // Base perimeter -> walls stand up 90 deg
+      { x1: 0, y1: 0, x2: A, y2: 0, angleDeg: 90 },
+      { x1: A, y1: 0, x2: A, y2: B, angleDeg: 90 },
+      { x1: A, y1: B, x2: 0, y2: B, angleDeg: 90 },
+      { x1: 0, y1: B, x2: 0, y2: 0, angleDeg: 90 },
+      // Side wall front & rear corner ears fold 90 deg inward
+      { x1: -frontH, y1: 0, x2: 0, y2: 0, angleDeg: 90 },
+      { x1: A, y1: 0, x2: A + frontH, y2: 0, angleDeg: 90 },
+      { x1: -H, y1: B, x2: 0, y2: B, angleDeg: 90 },
+      { x1: A, y1: B, x2: A + H, y2: B, angleDeg: 90 },
+      // Front double-rollover wall (90 + 90 = 180 deg)
+      { x1: rl, y1: -frontH, x2: A - rl, y2: -frontH, angleDeg: 90 },
+      { x1: rl, y1: -(frontH + dc), x2: A - rl, y2: -(frontH + dc), angleDeg: 90 },
+      // Left & Right side double-rollover walls (90 + 90 = 180 deg)
+      { x1: -H, y1: yStep1, x2: -H, y2: B + rl, angleDeg: 90 },
+      { x1: -(H + dc), y1: yStep1, x2: -(H + dc), y2: B + rl, angleDeg: 90 },
+      { x1: A + H, y1: yStep1, x2: A + H, y2: B + rl, angleDeg: 90 },
+      { x1: A + H + dc, y1: yStep1, x2: A + H + dc, y2: B + rl, angleDeg: 90 },
+      // Upright POS Header stands straight (0 deg relative to back wall)
+      { x1: rl, y1: yBackTop, x2: A - rl, y2: yBackTop, angleDeg: 0 },
+    ];
+
     const panels = [
       { index: 0, label: `Display Base (${A.toFixed(0)}×${B.toFixed(0)})`, role: 'base', x0: 0, x1: A, width: A },
       { index: 1, label: `Back + POS Header (${headerH.toFixed(0)})`, role: 'back', x0: 0, x1: A, width: A },
@@ -1755,7 +1778,15 @@
       dimV(0, 0, B, -(xSideOut + tabD) - 16, `(B) ${B.toFixed(1)}`, 'B'),
       dimV(A, B, yBackTop, xSideOut + tabD + 16, `(H) ${H.toFixed(1)}`, 'H'),
     ];
-    return { paths, panels, dims };
+    return {
+      paths,
+      panels,
+      dims,
+      extraResolved: {
+        counterDisplay: { standardCode: 'FEFCO 0451', frontH, headerH, dc },
+        foldPlanByCrease,
+      },
+    };
   }
 
   // =========================================================================
@@ -2012,22 +2043,947 @@
   }
 
   // =========================================================================
-  // CATALOG METADATA & REGISTRY DISPATCH (11 Truly Unique, Zero-Overlap Templates)
+  // TEMPLATE 10: dispenser-tapered-top (EngView EVF12080 Dispenser with Tapered Top)
+  // Authentic EngView EVF12080 retail tilt-bin gravity dispenser carton:
+  //   - Exact benchmark A=150, B=130, H=280, d=0.5, GL=12 -> 571.50 x 627.148 mm
+  //   - Sloped top roof (H -> H1 = 0.75*H, x = sqrt(B^2 + (H-H1)^2), alpha = asin(B/x))
+  //   - Sloped dust flaps (DFH = 20, BAng = 65 deg), lid tuck flap (LH = x - d, TEH = 20, TER = 10)
+  //   - Top lock tab on Back panel (TTW = A/4, TPH = 10) mating with closed lid lock slot
+  //   - Front upper panel (DrH..H1) with centered thumb cutout (r = TCR1) & upper-only glue flap
+  //   - Side-wall lower retainer L-hook flaps (ShL, TO1, LFTL)
+  //   - Hinged tilt-out dispenser hopper (FDH = DrH, bottom pull tab TTL = 15) with curved
+  //     quarter-circle side cheeks (FlR = 0.8*TO2) + outer V-catch + inner stop-ear
+  // =========================================================================
+  function buildDispenserTaperedTop(params) {
+    const p = params || {};
+    const A = Math.max(55, Number(p.A) || 150);
+    const B = Math.max(50, Number(p.B) || 130);
+    const H = Math.max(90, Number(p.H) || 280);
+    const d = Math.max(0.2, Number(p.d) || 0.5);
+    const GL = clamp(
+      Number.isFinite(Number(p.GL)) && Number(p.GL) >= 8 ? Number(p.GL) : 12,
+      8,
+      Math.min(28, B * 0.25)
+    );
+    const GLC = d;
+    const GLA = clamp(Number(p.GLA) || 75, 45, 85);
+
+    // Tapered front height H1 (auto = 0.75 * H = 210 mm at H=280)
+    const minH1 = r4(Math.max(55, H * 0.45));
+    const maxH1 = r4(Math.max(minH1 + 10, H - 15));
+    const H1 =
+      p.dispenserFrontHAuto === false && Number.isFinite(Number(p.dispenserFrontH))
+        ? r4(clamp(Number(p.dispenserFrontH), minH1, maxH1))
+        : r4(clamp(H * 0.75, minH1, maxH1));
+
+    // Dispenser tilt-bin / hopper height DrH (auto = H1 / 2 = 105 mm at H1=210)
+    const minDrH = r4(Math.max(30, H1 * 0.25));
+    const maxDrH = r4(Math.max(minDrH + 10, H1 * 0.65));
+    const DrH =
+      p.dispenserHopperHAuto === false && Number.isFinite(Number(p.dispenserHopperH))
+        ? r4(clamp(Number(p.dispenserHopperH), minDrH, maxDrH))
+        : r4(clamp(H1 * 0.5, minDrH, maxDrH));
+
+    // Sloped roof geometry
+    const dH = H - H1;
+    const xSlope = Math.hypot(B, dH);
+    const alphaDeg = r4((Math.asin(Math.min(0.9999, B / xSlope)) * 180) / Math.PI);
+    const LH = r4(xSlope - d); // exact 147.148 mm at default
+    const TEH = r4(clamp(Number(p.TEH) || 20, 12, Math.min(35, H * 0.18)));
+    const TER = r4(clamp(Number(p.TER) || 10, 4, Math.min(TEH * 0.85, A * 0.12)));
+
+    // Front upper panel & glue flap
+    const frontW = r4(A - GLC);
+    const upperH = H1 - DrH;
+    const glBevel = r4(clamp(GL / Math.tan((GLA * Math.PI) / 180), 2.0, Math.min(12, upperH * 0.22)));
+
+    // Sloped dust flaps (DFH = 20, BAng = 65 deg)
+    const DFH = r4(clamp(20, 10, Math.min(B * 0.22, dH + 16)));
+    const BAngRad = (65 * Math.PI) / 180;
+    const ux = B / xSlope;
+    const uy = dH / xSlope;
+    // Outward normal to Left slope (-B, H1) -> (0, H): (-uy, ux)
+    const dfVert = r4(DFH / ux);
+    const dfBackInset = r4(clamp(DFH / Math.tan(BAngRad), 4, xSlope * 0.35));
+    // Left dust flap outer-top peak (at back end, offset along inward slope by dfBackInset, out by DFH)
+    const lDfBackX = r4(-dfBackInset * ux - DFH * uy);
+    const lDfBackY = r4(H - dfBackInset * uy + DFH * ux);
+    // Right dust flap mirror across x = A/2
+    const rDfBackX = r4(A + dfBackInset * ux + DFH * uy);
+    const rDfBackY = lDfBackY;
+
+    // Back panel top lock tab (TTW = A/4, TPH = 10)
+    const midA = r4(A * 0.5);
+    const TTW = r4(clamp(A * 0.25, 18, A * 0.38));
+    const TPH = r4(clamp(10, 6, 16));
+    const tabR = r4(clamp(TPH * 0.72, 3, Math.min(TPH - 0.5, TTW * 0.3)));
+
+    // Front upper thumb cutout (TCR1 = 14) & corner chamfer (DxTB1 = 3)
+    const xFront0 = r4(A + B);
+    const xFront1 = r4(xFront0 + frontW);
+    const xFrontMid = r4((xFront0 + xFront1) * 0.5);
+    const TCR1 = r4(clamp(14, 6, Math.min(frontW * 0.16, upperH * 0.32)));
+    const DxTB1 = r4(clamp(3, 1.5, Math.min(5, upperH * 0.08)));
+
+    // Side-wall lower retainer flaps (below y = 0) with L-hook stop
+    const gSplit = r4(Math.max(1.5, 2 * d));
+    const TO1 = r4(clamp(DrH * 0.75, 26, B * 0.72));
+    const ShL = r4(clamp(TO1 + 15, TO1 + 10, B - 6));
+    const LFTL = r4(clamp(TO1 * 0.28, 12, B * 0.28));
+    const SW = r4(clamp(4, 2.5, 6));
+    const sideOuterRel = r4(clamp(2.0, 1.5, 3.0));
+    const hookInnerX = r4(clamp(B * 0.38, gSplit + 12, B - LFTL - 12));
+
+    // Tilt-out hopper front panel & curved side cheeks (below y = -B)
+    const FDH = DrH;
+    const yBaseBot = r4(-B);
+    const yHopperBot = r4(-B - FDH);
+    const TTL = r4(clamp(15, 7, Math.min(20, A * 0.14)));
+    const pullR = TTL;
+    const cheekW = r4(clamp(DrH * 0.7, 26, Math.min(B * 0.82, FDH * 0.82)));
+    const FR = r4(clamp(10, 4, Math.min(cheekW * 0.28, FDH * 0.2)));
+    const ArcW = r4(clamp(cheekW * 0.25, 10, cheekW * 0.35));
+    const ArcH = r4(clamp(ArcW * 0.25, 2.5, 6.5));
+    const vCatchX = r4(clamp(cheekW * 0.28, 12, cheekW * 0.36));
+    const vCatchY = r4(clamp(FDH * 0.13, 8, FDH * 0.22));
+    const vFlatW = r4(clamp(cheekW * 0.14, 6, vCatchX - 4));
+
+    // Helper: smooth quarter-circle cheek lower arc from V-catch peak to inner stop-ear
+    function buildCheekCurveRight() {
+      // Right cheek: x in [A, A + cheekW], y in [yHopperBot, yBaseBot]
+      const out = [];
+      // Top edge from (A, yBaseBot) -> rounded top-right corner -> outer edge down to yHopperBot
+      out.push(pt(A + cheekW - FR, yBaseBot));
+      const topRightArc = arcPts(A + cheekW - FR, yBaseBot - FR, FR, 90, 0, 7);
+      for (let i = 1; i < topRightArc.length; i++) out.push(topRightArc[i]);
+      out.push(pt(A + cheekW, yHopperBot));
+      // Outer bottom flat + V-catch peak
+      out.push(pt(A + cheekW - vFlatW, yHopperBot));
+      const pPeak = pt(A + cheekW - vCatchX, yHopperBot + vCatchY);
+      out.push(pPeak);
+      // Smooth curved quadrant sweep from pPeak down-left to inner stop-ear start
+      const pEarStart = pt(A + ArcW, yHopperBot + 1.5);
+      const steps = 12;
+      for (let i = 1; i <= steps; i++) {
+        const t = i / steps;
+        // Concave-upward quadrant curve (quadratic Bezier approximating FlR = 0.8*cheekW)
+        const mt = 1 - t;
+        const cx = A + cheekW * 0.42;
+        const cy = yHopperBot - FDH * 0.04;
+        const qx = mt * mt * pPeak.x + 2 * mt * t * cx + t * t * pEarStart.x;
+        const qy = mt * mt * pPeak.y + 2 * mt * t * cy + t * t * pEarStart.y;
+        out.push(pt(qx, qy));
+      }
+      // Small rounded inner stop-ear dipping smoothly by ArcH and joining (A, yHopperBot)
+      const earSteps = 8;
+      for (let i = 1; i <= earSteps; i++) {
+        const t = i / earSteps;
+        const ang = t * Math.PI;
+        const ex = A + ArcW * (1 - t);
+        const ey = yHopperBot + 1.5 * (1 - t) - ArcH * Math.sin(ang);
+        out.push(pt(ex, ey));
+      }
+      out.push(pt(A, yHopperBot));
+      return out;
+    }
+
+    function buildCheekCurveLeft() {
+      // Exact mirror of right cheek across x = A/2, traversed from (0, yHopperBot) -> (0, yBaseBot)
+      const rightPts = buildCheekCurveRight();
+      const mirrored = [];
+      for (let i = rightPts.length - 1; i >= 0; i--) {
+        mirrored.push(pt(A - rightPts[i].x, rightPts[i].y));
+      }
+      // Note: mirrored[0] is (0, yHopperBot), mirrored[last] is (-cheekW + FR, yBaseBot)
+      mirrored.push(pt(0, yBaseBot));
+      return mirrored;
+    }
+
+    // Build SINGLE WATERTIGHT COUNTER-CLOCKWISE OUTER CUT LOOP
+    const outline = [];
+    const add = (x, y) => outline.push(pt(x, y));
+
+    // 1. Left Glue Flap (upper only: y in [DrH, H1])
+    add(-B, DrH);
+    add(-B - GL, DrH + glBevel);
+    add(-B - GL, H1 - glBevel);
+    add(-B, H1);
+
+    // 2. Left Sloped Top Dust Flap
+    add(-B, H1 + dfVert);
+    add(lDfBackX, lDfBackY);
+    add(0, H);
+
+    // 3. Back Panel Top Edge + Rounded Lock Tab
+    add(midA - TTW * 0.5, H);
+    add(midA - TTW * 0.5, H + TPH - tabR);
+    for (const q of arcPts(midA - TTW * 0.5 + tabR, H + TPH - tabR, tabR, 180, 90, 6).slice(1)) outline.push(q);
+    add(midA + TTW * 0.5 - tabR, H + TPH);
+    for (const q of arcPts(midA + TTW * 0.5 - tabR, H + TPH - tabR, tabR, 90, 0, 6).slice(1)) outline.push(q);
+    add(midA + TTW * 0.5, H);
+    add(A, H);
+
+    // 4. Right Sloped Top Dust Flap
+    add(rDfBackX, rDfBackY);
+    add(xFront0, H1 + dfVert);
+    add(xFront0, H1);
+
+    // 5. Sloped Top Lid + Rounded Lid Tuck-In Flap + Front Upper Panel
+    add(xFront0, H1 + LH);
+    add(xFront0, H1 + LH + TEH - TER);
+    for (const q of arcPts(xFront0 + TER, H1 + LH + TEH - TER, TER, 180, 90, 7).slice(1)) outline.push(q);
+    add(xFront1 - TER, H1 + LH + TEH);
+    for (const q of arcPts(xFront1 - TER, H1 + LH + TEH - TER, TER, 90, 0, 7).slice(1)) outline.push(q);
+    add(xFront1, H1 + LH);
+    add(xFront1, H1);
+    add(xFront1, DrH + DxTB1);
+    add(xFront1 - DxTB1, DrH);
+    // Centered semicircular upward thumb cutout on lower edge of Front Upper Panel
+    add(xFrontMid + TCR1, DrH);
+    for (const q of arcPts(xFrontMid, DrH, TCR1, 0, 180, 12).slice(1)) outline.push(q);
+    add(xFront0, DrH);
+
+    // 6. Right Side Panel lower edge down to y = 0
+    add(xFront0, 0);
+
+    // 7. Right Side-Wall Lower Retainer Flap (with L-stop hook + clean gSplit relief from Base Panel)
+    add(xFront0 - sideOuterRel, -sideOuterRel);
+    add(xFront0 - sideOuterRel, -TO1);
+    add(A + hookInnerX, -TO1);
+    add(A + hookInnerX, -TO1 - SW);
+    add(A + hookInnerX + LFTL, -TO1 - SW);
+    add(A + hookInnerX + LFTL, -ShL);
+    add(A + gSplit, -ShL);
+    add(A + gSplit, 0);
+    add(A, 0);
+
+    // 8. Base Panel right vertical edge
+    add(A, yBaseBot);
+
+    // 9. Right Curved Hopper Side Cheek
+    for (const q of buildCheekCurveRight()) outline.push(q);
+
+    // 10. Tilt-Out Hopper Front Panel bottom edge + semicircular pull tab
+    add(midA + pullR, yHopperBot);
+    for (const q of arcPts(midA, yHopperBot, pullR, 0, -180, 12).slice(1)) outline.push(q);
+    add(0, yHopperBot);
+
+    // 11. Left Curved Hopper Side Cheek
+    for (const q of buildCheekCurveLeft().slice(1)) outline.push(q);
+
+    // 12. Base Panel left vertical edge
+    add(0, 0);
+
+    // 13. Left Side-Wall Lower Retainer Flap (exact mirror of Right)
+    add(-gSplit, 0);
+    add(-gSplit, -ShL);
+    add(-hookInnerX - LFTL, -ShL);
+    add(-hookInnerX - LFTL, -TO1 - SW);
+    add(-hookInnerX, -TO1 - SW);
+    add(-hookInnerX, -TO1);
+    add(-B + sideOuterRel, -TO1);
+    add(-B + sideOuterRel, -sideOuterRel);
+    add(-B, 0);
+
+    // 14. Left Side Panel lower edge back to start (-B, DrH)
+    add(-B, DrH);
+
+    const paths = [makePath('cut', outline, { piece: 'dispenser' })];
+
+    // Closed locking slot on Sloped Top Lid / Tuck Flap crease (receives Back Top Lock Tab)
+    const slotH = r4(Math.max(1.4, 1.8 * d));
+    const xSlot0 = r4(xFrontMid - TTW * 0.5);
+    const xSlot1 = r4(xFrontMid + TTW * 0.5);
+    const yLidCrease = r4(H1 + LH);
+    const yS0 = r4(yLidCrease - slotH * 0.5);
+    const yS1 = r4(yLidCrease + slotH * 0.5);
+    paths.push(
+      makePath(
+        'cut',
+        [pt(xSlot0, yS0), pt(xSlot1, yS0), pt(xSlot1, yS1), pt(xSlot0, yS1), pt(xSlot0, yS0)],
+        { piece: 'dispenser', feature: 'slot' }
+      )
+    );
+
+    // Creases
+    const hopperTiltDeg = clamp(Number(p.dispenserTiltDeg) || 50, 20, 88);
+    const foldPlanByCrease = [];
+    const addCrease = (x1, y1, x2, y2, angleDeg) => {
+      paths.push(makeCrease(x1, y1, x2, y2, 'dispenser'));
+      foldPlanByCrease.push({ x1: r4(x1), y1: r4(y1), x2: r4(x2), y2: r4(y2), angleDeg });
+    };
+
+    // Main vertical body creases
+    addCrease(-B, DrH, -B, H1, 90);           // Left Glue Flap
+    addCrease(0, 0, 0, H, 90);                // Left Side Wall
+    addCrease(A, 0, A, H, 90);                // Right Side Wall
+    addCrease(xFront0, DrH, xFront0, H1, 90); // Front Upper Panel
+
+    // Sloped top dust flap creases
+    addCrease(-B, H1, 0, H, 90);              // Left Sloped Dust Flap
+    addCrease(A, H, xFront0, H1, 90);         // Right Sloped Dust Flap
+
+    // Back panel top lock tab crease (0 deg: stays upright to enter lid slot)
+    addCrease(midA - TTW * 0.5, H, midA + TTW * 0.5, H, 0);
+
+    // Sloped top lid & split tuck-in flap creases
+    addCrease(xFront0, H1, xFront1, H1, alphaDeg); // Sloped lid lays flush at exact roof angle alpha
+    const tuckFoldDeg = r4(180 - alphaDeg);
+    addCrease(xFront0, yLidCrease, xSlot0, yLidCrease, tuckFoldDeg);
+    addCrease(xSlot1, yLidCrease, xFront1, yLidCrease, tuckFoldDeg);
+
+    // Bottom horizontal creases at y = 0
+    addCrease(-B, 0, -gSplit, 0, 90);         // Left Lower Retainer Flap
+    addCrease(0, 0, A, 0, 90);                // Base Panel
+    addCrease(A + gSplit, 0, xFront0, 0, 90); // Right Lower Retainer Flap
+
+    // Tilt-out dispenser hopper creases
+    addCrease(0, yBaseBot, A, yBaseBot, hopperTiltDeg); // Hopper tilts open in dispenser pose!
+    addCrease(0, yHopperBot, 0, yBaseBot, 90);          // Left Curved Hopper Cheek
+    addCrease(A, yHopperBot, A, yBaseBot, 90);          // Right Curved Hopper Cheek
+
+    // Glue marks inside upper Left Glue Flap
+    makeGlueMarks(paths, -B - GL, -B, DrH + glBevel, H1 - glBevel, p.showGlueMarks !== false, 'dispenser');
+
+    const panels = [
+      { index: 0, label: `GL (${GL.toFixed(1)})`, role: 'glue', x0: -B - GL, x1: -B, width: GL },
+      { index: 1, label: `Left Side (${B.toFixed(0)}×${H.toFixed(0)}→${H1.toFixed(0)})`, role: 'side', x0: -B, x1: 0, width: B },
+      { index: 2, label: `Back (${A.toFixed(0)}×${H.toFixed(0)})`, role: 'back', x0: 0, x1: A, width: A },
+      { index: 3, label: `Right Side (${B.toFixed(0)}×${H.toFixed(0)}→${H1.toFixed(0)})`, role: 'side', x0: A, x1: xFront0, width: B },
+      { index: 4, label: `Front Upper (${frontW.toFixed(1)}×${upperH.toFixed(0)})`, role: 'front', x0: xFront0, x1: xFront1, width: frontW },
+    ];
+
+    const dims = [
+      dimH(0, 0, A, H + TPH + 18, `(A) ${A.toFixed(1)}`, 'A'),
+      dimH(A, 0, xFront0, H + dfVert + 18, `(B) ${B.toFixed(1)}`, 'B'),
+      dimV(0, 0, H, -B - GL - 18, `(H) ${H.toFixed(1)}`, 'H'),
+      dimV(xFront1, 0, H1, xFront1 + 18, `(H1) ${H1.toFixed(1)}`, 'H1'),
+      dimV(xFront1, H1, yLidCrease, xFront1 + 18, `(LH) ${LH.toFixed(1)}`, 'LH'),
+      dimV(0, yHopperBot, yBaseBot, -cheekW - 18, `(DrH) ${DrH.toFixed(1)}`, 'DrH'),
+    ];
+
+    return {
+      paths,
+      panels,
+      dims,
+      extraResolved: {
+        dispenser: {
+          standardCode: 'EVF12080',
+          A,
+          B,
+          H,
+          H1,
+          DrH,
+          xSlope: r4(xSlope),
+          alphaDeg,
+          LH,
+          TEH,
+          TER,
+          DFH,
+          TTW,
+          TPH,
+          TO1,
+          ShL,
+          cheekW,
+          TTL,
+          hopperTiltDeg,
+        },
+        foldPlanByCrease,
+      },
+    };
+  }
+
+  // =========================================================================
+  // TEMPLATE 11: gable-carry-0217 (ECMA A60 / FEFCO 0217 Auto-Bottom Gable Carry Box)
+  // Authentic retail carry-pack with:
+  //   - 4-panel glued tube body (A, B, A, B) + left glue flap
+  //   - Sloped front/back gable roof walls + twin interlocking carry-handle tabs
+  //     with die-cut grip apertures & side lock notches
+  //   - Triangular side gable peaks with centered vertical lock slots
+  //   - 45-degree crash-lock auto-bottom (pre-glued fast-erect base)
+  // =========================================================================
+  function buildGableCarry0217(params) {
+    const p = params || {};
+    const A = Math.max(90, Number(p.A) || 180);
+    const B = Math.max(60, Number(p.B) || 110);
+    const H = Math.max(55, Number(p.H) || 95);
+    const d = clamp(Number(p.d) || 0.5, 0.3, 4.0);
+    const GL = clamp(
+      Number.isFinite(Number(p.GL)) && Number(p.GL) >= 10 ? Number(p.GL) : 16,
+      10,
+      Math.min(28, B * 0.3)
+    );
+    const glBevel = r4(clamp(GL * 0.35, 3, Math.min(10, H * 0.2)));
+    const gSplit = r4(Math.max(1.8, 2 * d + 0.8));
+
+    // Gable roof & carry-handle geometry
+    const gableRise = r4(clamp(Number(p.gableRoofRise) || B * 0.62, 26, Math.max(36, B * 0.95)));
+    const roofH = r4(Math.hypot(B * 0.5, gableRise));
+    const roofFoldDeg = r4((Math.atan2(B * 0.5, gableRise) * 180) / Math.PI);
+    const roofTaper = r4(clamp(Math.max(2.0, d * 2.0), 2.0, 5.0));
+
+    const handleH = r4(clamp(Number(p.gableHandleH) || Math.round(A * 0.2), 26, Math.min(54, A * 0.32)));
+    const handleChamfer = r4(clamp(handleH * 0.28, 6, 14));
+    const lockNotchW = r4(clamp(4.0, 2.8, 6.0));
+    const lockNotchY = r4(clamp(handleH * 0.34, 7, handleH - 8));
+
+    // Rounded grip aperture inside each handle tab
+    const gripW = r4(clamp(A * 0.44, 42, Math.min(108, A - 34)));
+    const gripH = r4(clamp(handleH * 0.52, 14, handleH - 10));
+    const gripR = r4(clamp(gripH * 0.28, 3, Math.min(6, gripH * 0.45)));
+
+    // Side triangular gable peaks + vertical handle-lock slots
+    const peakR = r4(clamp(B * 0.11, 7, 15));
+    const peakH = r4(gableRise + handleH * 0.55);
+    const slotW = r4(clamp(Math.max(2.6, 2.2 * d + 1.4), 2.6, 5.8));
+    const slotH = r4(clamp(handleH * 0.68, 16, Math.max(18, peakH - 18)));
+
+    // Crash-lock auto-bottom dimensions
+    const majorH = r4(clamp(B * 0.5 + Math.max(10, B * 0.12), 26, B * 0.85));
+    const minorH = r4(clamp(B * 0.5 + Math.max(6, B * 0.06), 22, majorH - 3));
+    const hookStep = r4(clamp(B * 0.1, 6, 14));
+    const diagRun = r4(Math.min(majorH - hookStep - 2, A * 0.42, B * 0.55));
+    const rightCornerRel = r4(clamp(Math.max(3.5, d * 2.5 + 2.0), 3.5, 8.0));
+
+    const x0 = 0;
+    const x1 = r4(A);
+    const x2 = r4(A + B);
+    const x3 = r4(2 * A + B);
+    const x4 = r4(2 * A + 2 * B);
+
+    const yRoofTop = r4(H + roofH);
+    const yHandleTop = r4(yRoofTop + handleH);
+
+    // Helper: top gable roof + handle tab profile for a front/back panel [xL..xR]
+    function pushRoofAndHandle(out, xL, xR) {
+      const xRL = r4(xL + roofTaper);
+      const xRR = r4(xR - roofTaper);
+      out.push(pt(xRL, yRoofTop));
+      // Left side of handle tab with lock catch notch
+      out.push(pt(xRL - 1.5, yRoofTop + 2.0));
+      out.push(pt(xRL + 1.5, yRoofTop + handleH - lockNotchY));
+      out.push(pt(xRL + 1.5 + lockNotchW, yRoofTop + handleH - lockNotchY - 3.0));
+      out.push(pt(xRL + 1.5 + lockNotchW, yRoofTop + handleH - lockNotchY + 3.0));
+      out.push(pt(xRL + handleChamfer, yHandleTop));
+      // Handle top edge
+      out.push(pt(xRR - handleChamfer, yHandleTop));
+      // Right side of handle tab with lock catch notch
+      out.push(pt(xRR - 1.5 - lockNotchW, yRoofTop + handleH - lockNotchY + 3.0));
+      out.push(pt(xRR - 1.5 - lockNotchW, yRoofTop + handleH - lockNotchY - 3.0));
+      out.push(pt(xRR - 1.5, yRoofTop + handleH - lockNotchY));
+      out.push(pt(xRR + 1.5, yRoofTop + 2.0));
+      out.push(pt(xRR, yRoofTop));
+      out.push(pt(xR, H));
+    }
+
+    // Helper: triangular side gable peak with rounded apex on [xL..xR]
+    function pushSidePeak(out, xL, xR) {
+      const cx = r4((xL + xR) * 0.5);
+      const halfB = (xR - xL) * 0.5;
+      const apexY = r4(H + peakH);
+      // Tangent angle from base corner to rounded apex circle of radius peakR
+      const cy = apexY - peakR;
+      const dx = halfB;
+      const dy = cy - H;
+      const dist = Math.hypot(dx, dy);
+      const alpha = Math.atan2(dy, dx);
+      const beta = Math.asin(Math.min(0.95, peakR / Math.max(peakR + 1, dist)));
+      const aStartDeg = ((Math.PI - (alpha - beta)) * 180) / Math.PI;
+      const aEndDeg = ((alpha - beta) * 180) / Math.PI;
+      const arc = arcPts(cx, cy, peakR, aStartDeg, aEndDeg, 10);
+      for (const q of arc) out.push(q);
+      out.push(pt(xR, H));
+    }
+
+    // Helper: crash-lock minor bottom flap traversed right-to-left [xR -> xL]
+    function pushCrashMinor(out, xL, xR) {
+      const w = xR - xL;
+      const xRightIn = r4(xR - gSplit);
+      const xLeftIn = r4(xL + gSplit);
+      const xFlatR = r4(xL + w * 0.48);
+      const xFlatL = r4(xL + w * 0.18);
+      out.push(pt(xRightIn, 0));
+      out.push(pt(xFlatR, -minorH));
+      out.push(pt(xFlatL, -minorH));
+      out.push(pt(xLeftIn, 0));
+      out.push(pt(xL, 0));
+    }
+
+    // Helper: crash-lock major bottom flap traversed right-to-left [xR -> xL]
+    function pushCrashMajor(out, xL, xR) {
+      const xRightCut = r4(xR - rightCornerRel);
+      const xDiagEnd = r4(xRightCut - diagRun);
+      const xMidNotchR = r4(Math.min(xDiagEnd - 2, xL + (xR - xL) * 0.56));
+      const xMidNotchL = r4(xL + (xR - xL) * 0.42);
+      const xLeftIn = r4(xL + gSplit);
+      out.push(pt(xRightCut, -rightCornerRel));
+      out.push(pt(xRightCut, -majorH));
+      out.push(pt(xDiagEnd, -majorH));
+      out.push(pt(xMidNotchR, -(majorH - hookStep)));
+      out.push(pt(xMidNotchL, -(majorH - hookStep)));
+      out.push(pt(xMidNotchL - hookStep, -majorH));
+      out.push(pt(xLeftIn, -majorH));
+      out.push(pt(xLeftIn, 0));
+      out.push(pt(xL, 0));
+    }
+
+    // Single watertight outer cut contour (CW/CCW closed)
+    const outline = [];
+    // Left Glue Flap
+    outline.push(pt(x0, 0));
+    outline.push(pt(-GL, glBevel));
+    outline.push(pt(-GL, H - glBevel));
+    outline.push(pt(x0, H));
+    // Top Edge: Front Roof + Handle -> Right Side Peak -> Back Roof + Handle -> Left Side Peak
+    pushRoofAndHandle(outline, x0, x1);
+    pushSidePeak(outline, x1, x2);
+    pushRoofAndHandle(outline, x2, x3);
+    pushSidePeak(outline, x3, x4);
+    // Right body edge down to y = 0
+    outline.push(pt(x4, 0));
+    // Bottom Edge: Left Side Minor -> Back Major -> Right Side Minor -> Front Major
+    pushCrashMinor(outline, x3, x4);
+    pushCrashMajor(outline, x2, x3);
+    pushCrashMinor(outline, x1, x2);
+    pushCrashMajor(outline, x0, x1);
+
+    const paths = [makePath('cut', outline, { piece: 'gable-carry' })];
+
+    // Interior closed cut paths: 2 handle grip apertures + 2 side peak lock slots
+    for (const [xL, xR] of [
+      [x0, x1],
+      [x2, x3],
+    ]) {
+      const cx = r4((xL + xR) * 0.5);
+      const gx = r4(cx - gripW * 0.5);
+      const gy = r4(yRoofTop + (handleH - gripH) * 0.42);
+      paths.push(
+        makePath('cut', makeRoundedRectPts(gx, gy, gripW, gripH, gripR, 4), {
+          piece: 'gable-carry',
+          feature: 'handle-hole',
+        })
+      );
+    }
+    for (const [xL, xR] of [
+      [x1, x2],
+      [x3, x4],
+    ]) {
+      const cx = r4((xL + xR) * 0.5);
+      const sy = r4(H + peakH - peakR - slotH - 2.0);
+      paths.push(
+        makePath('cut', makeRoundedRectPts(cx - slotW * 0.5, sy, slotW, slotH, Math.min(1.2, slotW * 0.4), 3), {
+          piece: 'gable-carry',
+          feature: 'lock-slot',
+        })
+      );
+    }
+
+    // Creases + exact 3D fold plan
+    const foldPlanByCrease = [];
+    const addCrease = (ax, ay, bx, by, angleDeg) => {
+      paths.push(makeCrease(ax, ay, bx, by, 'gable-carry'));
+      foldPlanByCrease.push({ x1: r4(ax), y1: r4(ay), x2: r4(bx), y2: r4(by), angleDeg });
+    };
+
+    // Vertical main tube creases
+    addCrease(x0, 0, x0, H, 90);
+    addCrease(x1, 0, x1, H, 90);
+    addCrease(x2, 0, x2, H, 90);
+    addCrease(x3, 0, x3, H, 90);
+
+    // Top gable roof & handle creases
+    addCrease(x0, H, x1, H, roofFoldDeg);
+    addCrease(x0 + roofTaper, yRoofTop, x1 - roofTaper, yRoofTop, -roofFoldDeg);
+    addCrease(x1, H, x2, H, 0); // Right side gable peak stays vertical
+    addCrease(x2, H, x3, H, roofFoldDeg);
+    addCrease(x2 + roofTaper, yRoofTop, x3 - roofTaper, yRoofTop, -roofFoldDeg);
+    addCrease(x3, H, x4, H, 0); // Left side gable peak stays vertical
+
+    // Bottom crash-lock horizontal creases (all fold 90 deg inward)
+    addCrease(x0 + gSplit, 0, x1 - rightCornerRel, 0, 90);
+    addCrease(x1 + gSplit, 0, x2 - gSplit, 0, 90);
+    addCrease(x2 + gSplit, 0, x3 - rightCornerRel, 0, 90);
+    addCrease(x3 + gSplit, 0, x4 - gSplit, 0, 90);
+
+    // 45-degree crash-lock auto-bottom diagonal glue creases (0 deg in erected pose)
+    addCrease(x1 - rightCornerRel, -rightCornerRel, x1 - rightCornerRel - diagRun, -rightCornerRel - diagRun, 0);
+    addCrease(x3 - rightCornerRel, -rightCornerRel, x3 - rightCornerRel - diagRun, -rightCornerRel - diagRun, 0);
+
+    // Glue marks inside left glue flap
+    makeGlueMarks(paths, -GL, 0, glBevel, H - glBevel, p.showGlueMarks !== false, 'gable-carry');
+
+    const panels = [
+      { index: 0, label: `GL (${GL.toFixed(1)})`, role: 'glue', x0: -GL, x1: x0, width: GL },
+      { index: 1, label: `Front (${A.toFixed(0)}×${H.toFixed(0)})`, role: 'front', x0, x1, width: A },
+      { index: 2, label: `Right Side (${B.toFixed(0)}×${H.toFixed(0)})`, role: 'side', x0: x1, x1: x2, width: B },
+      { index: 3, label: `Back (${A.toFixed(0)}×${H.toFixed(0)})`, role: 'back', x0: x2, x1: x3, width: A },
+      { index: 4, label: `Left Side (${B.toFixed(0)}×${H.toFixed(0)})`, role: 'side', x0: x3, x1: x4, width: B },
+    ];
+    const dims = [
+      dimH(x0, 0, x1, yHandleTop + 16, `(A) ${A.toFixed(1)}`, 'A'),
+      dimH(x1, 0, x2, H + peakH + 16, `(B) ${B.toFixed(1)}`, 'B'),
+      dimV(x0, 0, H, -GL - 18, `(H) ${H.toFixed(1)}`, 'H'),
+    ];
+
+    return {
+      paths,
+      panels,
+      dims,
+      extraResolved: {
+        gableCarry0217: {
+          standardCode: 'ECMA A60 / FEFCO 0217',
+          gableRise,
+          roofH,
+          roofFoldDeg,
+          handleH,
+          peakH,
+          majorH,
+        },
+        foldPlanByCrease,
+      },
+    };
+  }
+
+  // =========================================================================
+  // TEMPLATE 12: mailer-0427 (FEFCO 0427 Ear-Lock E-Commerce Mailer Box)
+  // Authentic international FEFCO 0427 hinged self-locking shipping mailer:
+  //   - Rectangular base floor [0..A] x [0..B] with 4 base lock slots
+  //   - Double-rollover left & right side walls with bottom locking tabs and
+  //     front/rear internal corner dust ears
+  //   - Front wall with twin ear-lock receiving slots
+  //   - Rear hinge spine + full hinged lid with tapered side dust wings and
+  //     front tuck flap featuring twin classic FEFCO 0427 locking ears
+  // =========================================================================
+  function buildMailer0427(params) {
+    const p = params || {};
+    const A = Math.max(100, Number(p.A) || 220);
+    const B = Math.max(80, Number(p.B) || 160);
+    const H = Math.max(28, Number(p.H) || 65);
+    const d = clamp(Number(p.d) || 1.5, 0.5, 4.5);
+
+    const dc = r4(Math.max(2.6, d * 2.2)); // Double-crease rollover bridge width
+    const rl = r4(clamp(Math.max(3.0, d * 2.2), 3.0, 6.0));
+    const sideIn = r4(Math.max(18, H - d));
+    const xSideOut = r4(H + dc + sideIn);
+    const frontH = r4(H);
+    const earW = r4(clamp(H * 0.72, 18, Math.min(48, A * 0.24)));
+    const rearEarH = r4(clamp(H - rl - 4.0, 16, Math.min(54, H - 5)));
+
+    // Rollover locking tabs & mating base slots
+    const sideTabW = r4(clamp(B * 0.24, 24, 58));
+    const tabD = r4(clamp(Math.max(5.5, d * 3.2), 5.5, 11));
+    const slotT = r4(clamp(Math.max(3.0, d * 2.0 + 1.0), 3.0, 6.0));
+
+    // Hinged lid, dust wings, and front ear-lock tuck flap
+    const yLid0 = r4(B + H);
+    const yLid1 = r4(yLid0 + B);
+    const wingW = r4(Math.max(18, H - d));
+    const wingTaper = r4(clamp(wingW * 0.34, 8, 22));
+    const tuckH = r4(Math.max(20, H - d));
+    const earOut = r4(clamp(H * 0.28, 12, 24));
+    const earTipH = r4(clamp(tuckH * 0.45, 10, 26));
+    const tuckTaper = r4(clamp(tuckH * 0.2, 5, 14));
+    const midX = r4(A * 0.5);
+    const midY = r4(B * 0.5);
+
+    const wantThumb = p.showThumbNotch !== false;
+    const thumbR = r4(clamp(Math.min(A * 0.075, tuckH * 0.34), 7, 13));
+    const topTuckNotch = wantThumb
+      ? [pt(midX + thumbR, yLid1 + tuckH), ...arcPts(midX, yLid1 + tuckH, thumbR, 0, -180, 10).slice(1)]
+      : [];
+
+    // Twin side-rollover ear-lock slots + base lock slots
+    const earSlotW = r4(clamp(earTipH + 4.0, 14, Math.min(34, B * 0.25)));
+    const earSlotT = r4(clamp(Math.max(2.6, d * 2.0 + 0.8), 2.6, 5.5));
+
+    const outline = [
+      // Front single wall (with subtle corner chamfer)
+      pt(rl, 0),
+      pt(rl + 2.5, -frontH),
+      pt(A - rl - 2.5, -frontH),
+      pt(A - rl, 0),
+      // Right Front Corner Ear
+      pt(A, 0),
+      pt(A, -earW),
+      pt(A + H - rl, -earW),
+      pt(A + H, 0),
+      // Right Double-Rollover Side Wall + Center Lock Tab
+      pt(A + H, rl),
+      pt(A + H + dc, rl),
+      pt(A + xSideOut, rl + 3.0),
+      pt(A + xSideOut, midY - sideTabW * 0.5),
+      pt(A + xSideOut + tabD, midY - sideTabW * 0.38),
+      pt(A + xSideOut + tabD, midY + sideTabW * 0.38),
+      pt(A + xSideOut, midY + sideTabW * 0.5),
+      pt(A + xSideOut, B - rl - 3.0),
+      pt(A + H + dc, B - rl),
+      pt(A + H, B - rl),
+      // Right Rear Corner Ear (stops strictly below yLid0 = B + H!)
+      pt(A + H, B),
+      pt(A + H - rl, B + rearEarH),
+      pt(A + rl, B + rearEarH),
+      pt(A, B),
+      // Rear Spine Right Edge up to Lid Hinge
+      pt(A, yLid0),
+      // Right Lid Tapered Dust Wing
+      pt(A, yLid0 + rl),
+      pt(A + wingW, yLid0 + rl + 4.0),
+      pt(A + wingW, yLid1 - wingTaper),
+      pt(A, yLid1),
+      // Front Tuck Flap Right Locking Ear (classic FEFCO 0427 ear-lock wing!)
+      pt(A + earOut, yLid1 + rl),
+      pt(A + earOut, yLid1 + rl + earTipH),
+      pt(A, yLid1 + rl + earTipH + 6.0),
+      pt(A - tuckTaper, yLid1 + tuckH),
+      ...topTuckNotch,
+      // Front Tuck Flap Left Locking Ear
+      pt(tuckTaper, yLid1 + tuckH),
+      pt(0, yLid1 + rl + earTipH + 6.0),
+      pt(-earOut, yLid1 + rl + earTipH),
+      pt(-earOut, yLid1 + rl),
+      pt(0, yLid1),
+      // Left Lid Tapered Dust Wing
+      pt(-wingW, yLid1 - wingTaper),
+      pt(-wingW, yLid0 + rl + 4.0),
+      pt(0, yLid0 + rl),
+      pt(0, yLid0),
+      // Rear Spine Left Edge back to Base Rear Corner
+      pt(0, B),
+      // Left Rear Corner Ear
+      pt(-rl, B + rearEarH),
+      pt(-H + rl, B + rearEarH),
+      pt(-H, B),
+      // Left Double-Rollover Side Wall + Center Lock Tab
+      pt(-H, B - rl),
+      pt(-(H + dc), B - rl),
+      pt(-xSideOut, B - rl - 3.0),
+      pt(-xSideOut, midY + sideTabW * 0.5),
+      pt(-(xSideOut + tabD), midY + sideTabW * 0.38),
+      pt(-(xSideOut + tabD), midY - sideTabW * 0.38),
+      pt(-xSideOut, midY - sideTabW * 0.5),
+      pt(-xSideOut, rl + 3.0),
+      pt(-(H + dc), rl),
+      pt(-H, rl),
+      // Left Front Corner Ear
+      pt(-H, 0),
+      pt(-H + rl, -earW),
+      pt(0, -earW),
+      pt(0, 0),
+      pt(rl, 0),
+    ];
+
+    const paths = [makePath('cut', outline, { piece: 'mailer' })];
+
+    // Base lock slots (receive the Left & Right double-rollover side wall tabs)
+    const sSlotW = r4(sideTabW + 2.0);
+    paths.push(
+      makePath('cut', makeRoundedRectPts(3.5, midY - sSlotW * 0.5, slotT, sSlotW, 1.3, 4), {
+        piece: 'mailer',
+        feature: 'lock-slot',
+      })
+    );
+    paths.push(
+      makePath('cut', makeRoundedRectPts(A - 3.5 - slotT, midY - sSlotW * 0.5, slotT, sSlotW, 1.3, 4), {
+        piece: 'mailer',
+        feature: 'lock-slot',
+      })
+    );
+    // Twin front side-wall ear-lock receiving slots (near front corners of outer side walls)
+    const earSlotY = r4(Math.max(rl + 4, Math.min(B * 0.22, B - earSlotW - rl - 4)));
+    paths.push(
+      makePath('cut', makeRoundedRectPts(-H * 0.5 - earSlotT * 0.5, earSlotY, earSlotT, earSlotW, 1.1, 3), {
+        piece: 'mailer',
+        feature: 'lock-slot',
+      })
+    );
+    paths.push(
+      makePath('cut', makeRoundedRectPts(A + H * 0.5 - earSlotT * 0.5, earSlotY, earSlotT, earSlotW, 1.1, 3), {
+        piece: 'mailer',
+        feature: 'lock-slot',
+      })
+    );
+
+    // Creases + exact 3D fold plan
+    const foldPlanByCrease = [];
+    const addCrease = (ax, ay, bx, by, angleDeg) => {
+      paths.push(makeCrease(ax, ay, bx, by, 'mailer'));
+      foldPlanByCrease.push({ x1: r4(ax), y1: r4(ay), x2: r4(bx), y2: r4(by), angleDeg });
+    };
+
+    // Base perimeter creases
+    addCrease(rl, 0, A - rl, 0, 90);
+    addCrease(A, 0, A, B, 90);
+    addCrease(A, B, 0, B, 90);
+    addCrease(0, B, 0, 0, 90);
+
+    // Side-wall front & rear corner ears
+    addCrease(-H, 0, 0, 0, 90);
+    addCrease(A, 0, A + H, 0, 90);
+    addCrease(-H, B, 0, B, 90);
+    addCrease(A, B, A + H, B, 90);
+
+    // Left & Right double-rollover side walls (90 + 90 = 180 deg)
+    addCrease(-H, rl, -H, B - rl, 90);
+    addCrease(-(H + dc), rl, -(H + dc), B - rl, 90);
+    addCrease(A + H, rl, A + H, B - rl, 90);
+    addCrease(A + H + dc, rl, A + H + dc, B - rl, 90);
+
+    // Spine-to-Lid hinge, Lid Dust Wings, and Lid Front Tuck Flap
+    addCrease(0, yLid0, A, yLid0, 90);
+    addCrease(0, yLid0 + rl, 0, yLid1, 90);
+    addCrease(A, yLid0 + rl, A, yLid1, 90);
+    addCrease(0, yLid1, A, yLid1, 90);
+
+    const panels = [
+      { index: 0, label: `Base (${A.toFixed(0)}×${B.toFixed(0)})`, role: 'base', x0: 0, x1: A, width: A },
+      { index: 1, label: `Rear Spine (${H.toFixed(0)})`, role: 'back', x0: 0, x1: A, width: A },
+      { index: 2, label: `Hinged Lid (${A.toFixed(0)}×${B.toFixed(0)})`, role: 'lid', x0: 0, x1: A, width: A },
+    ];
+    const dims = [
+      dimH(0, 0, A, -frontH - 16, `(A) ${A.toFixed(1)}`, 'A'),
+      dimV(0, 0, B, -(xSideOut + tabD) - 18, `(B) ${B.toFixed(1)}`, 'B'),
+      dimV(A, B, yLid0, xSideOut + tabD + 18, `(H) ${H.toFixed(1)}`, 'H'),
+    ];
+
+    return {
+      paths,
+      panels,
+      dims,
+      extraResolved: {
+        mailer0427: { standardCode: 'FEFCO 0427', dc, earOut, tuckH, sideTabW },
+        foldPlanByCrease,
+      },
+    };
+  }
+
+  // =========================================================================
+  // CATALOG METADATA & REGISTRY DISPATCH
   // =========================================================================
 
   const NEW_CATALOG_ENTRIES = [
-    // Removed from active catalog per user request (legacy saved-project fallbacks preserved in LEGACY_BUILDERS)
+    {
+      id: 'dispenser-tapered-top',
+      label: 'Dispenser with Tapered Top (EVF12080)',
+      shortLabel: 'Tapered Dispenser',
+      standardCode: 'EVF12080',
+      category: 'folding-cartons',
+      supportsCorrugated: true,
+      filePrefix: 'EVF12080_Dispenser',
+      description: 'Gravity-feed retail dispenser carton with sloped tuck-top lid, thumb notch, and tilt-out lower hopper bin with curved side cheeks.',
+      defaultParams: {
+        boxType: 'dispenser-tapered-top',
+        A: 150,
+        B: 130,
+        H: 280,
+        d: 0.5,
+        isCorrugated: false,
+        GL: 12,
+        GLA: 75,
+        TEH: 20,
+        TER: 10,
+        showGlueMarks: true,
+        dispenserFrontHAuto: true,
+        dispenserFrontH: 210,
+        dispenserHopperHAuto: true,
+        dispenserHopperH: 105,
+        dispenserTiltDeg: 50,
+      },
+    },
+    {
+      id: 'gable-carry-0217',
+      label: 'Auto-Bottom Gable Carry Box (ECMA A60 / FEFCO 0217)',
+      shortLabel: 'Gable Carry 0217',
+      standardCode: 'ECMA A60 / 0217',
+      category: 'folding-cartons',
+      supportsCorrugated: true,
+      filePrefix: 'ECMA_A60_GableCarry',
+      description: 'Triangular gable roof carry carton with interlocking twin pop-up handle tabs, side peak lock slots, and fast-erect 45° crash-lock auto-bottom.',
+      defaultParams: {
+        boxType: 'gable-carry-0217',
+        A: 180,
+        B: 110,
+        H: 95,
+        d: 0.5,
+        isCorrugated: false,
+        GL: 16,
+        showGlueMarks: true,
+      },
+    },
+    {
+      id: 'mailer-0427',
+      label: 'Ear-Lock E-Commerce Mailer (FEFCO 0427)',
+      shortLabel: 'Mailer 0427',
+      standardCode: 'FEFCO 0427',
+      category: 'trays-mailers',
+      supportsCorrugated: true,
+      filePrefix: 'FEFCO_0427_Mailer',
+      description: 'Self-locking corrugated e-commerce shipping mailer with double-rollover side walls, hinged dust-wing lid, and twin front ear-lock tabs.',
+      defaultParams: {
+        boxType: 'mailer-0427',
+        A: 220,
+        B: 160,
+        H: 65,
+        d: 1.5,
+        isCorrugated: true,
+        showThumbNotch: true,
+      },
+    },
+    {
+      id: 'counter-display-box',
+      label: 'Countertop PDQ Display with Header (FEFCO 0451)',
+      shortLabel: 'PDQ Display 0451',
+      standardCode: 'FEFCO 0451',
+      category: 'trays-mailers',
+      supportsCorrugated: true,
+      filePrefix: 'FEFCO_0451_Display',
+      description: 'Retail point-of-sale countertop display tray with stepped side walls, double-rollover front/side locks, and upright rounded POS header card.',
+      defaultParams: {
+        boxType: 'counter-display-box',
+        A: 240,
+        B: 180,
+        H: 120,
+        d: 1.5,
+        isCorrugated: true,
+        displayFrontH: 48,
+        headerH: 96,
+      },
+    },
+    {
+      id: 'pillow-box',
+      label: 'Curved Pillow Gift Box (ECMA F / EVF50101)',
+      shortLabel: 'Pillow Box',
+      standardCode: 'ECMA F / EVF50101',
+      category: 'folding-cartons',
+      supportsCorrugated: false,
+      filePrefix: 'ECMA_F_PillowBox',
+      description: 'Single-piece curved crescent gift pillow pack with matched concave/convex circular arcs, tapered side glue seam, and thumb pull notches.',
+      defaultParams: {
+        boxType: 'pillow-box',
+        A: 140,
+        B: 90,
+        H: 32,
+        d: 0.4,
+        isCorrugated: false,
+        GL: 14,
+        showGlueMarks: true,
+        showThumbNotch: true,
+      },
+    },
   ];
 
-  const BUILDERS = {};
+  const BUILDERS = {
+    'dispenser-tapered-top': buildDispenserTaperedTop,
+    'gable-carry-0217': buildGableCarry0217,
+    'mailer-0427': buildMailer0427,
+    'counter-display-box': buildCounterDisplayBox,
+    'pillow-box': buildPillowBox,
+  };
 
   const LEGACY_BUILDERS = {
     'ngon-body': buildNgonBody,
     'truncated-pyramid': buildTruncatedPyramid,
     'pyramid-box': buildPyramidBox,
-    'counter-display-box': buildCounterDisplayBox,
     'pizza-box-0426': buildPizzaBox0426,
-    'pillow-box': buildPillowBox,
   };
 
   const NEW_BOX_IDS = Object.freeze(Object.keys(BUILDERS));

@@ -3962,8 +3962,1098 @@
     };
   }
 
+  // =========================================================================
+  // ENGVIEW EVF11790 — Curved Top with Carrying Handle Closure
+  // ("Arch Carry-Handle" top closure usable on Four-Panel Tube (basic),
+  //  Tuck-End, Crash-Lock, and Snap-Lock boxes)
+  //
+  // Official EngView EVF11790 parameter relations (benchmark A=170, B=130, H=70, d=0.5):
+  //   - CHArcD = 40 (auto scales as B * 40/130)
+  //   - R_arch = ((B/2)^2 + CHArcD^2) / (2 * CHArcD) = 72.8125 mm
+  //   - CHBW   = CHArcL / 2 = R_arch * asin((B/2) / R_arch) = 80.34 mm
+  //   - CHH    = 40, HL = 70, HW = 25, HFR = 5, CHHW = 3
+  //   - CHHO   = CHArcD = 40, TL = 27, TFR = 15, TFH = CHHO + CHHH + 0.95*TFR = 86.47 mm
+  //   - Exact 3D rigid folding: roof panels fold +asin((B/2)/CHBW) inward,
+  //     handles fold -asin((B/2)/CHBW) outward (vertical back-to-back through gable slots),
+  //     B gable walls stay vertical (0 deg).
+  // =========================================================================
+
+  function isArchHandleTopActive(params) {
+    if (!params) return false;
+    const bt = String(params.boxType || '');
+    if (bt === 'basic') return params.basicTopClosure === 'arch-handle';
+    if (bt === 'tuck-end' || bt === 'crash-lock' || bt === 'snap-lock') {
+      return Boolean(params.archHandleTop) && !params.gableTopLock;
+    }
+    return false;
+  }
+
+  function resolveArchHandleParams(params) {
+    const p = params || {};
+    const r2 = (v) => Math.round(v * 100) / 100;
+    const r3 = (v) => Math.round(v * 1000) / 1000;
+    const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+
+    const A = Math.max(40, Number(p.A) || 170);
+    const B = Math.max(30, Number(p.B) || 130);
+    const d = Math.max(0.2, Number(p.d) || 0.5);
+
+    // Arch crown rise CHArcD (exact 40.00 mm at B = 130)
+    const minCrown = r2(Math.max(8, B * 0.14));
+    const maxCrown = r2(Math.max(minCrown + 4, B * 0.48));
+    const autoCrown = r2(clamp(B * (40 / 130), minCrown, maxCrown));
+    const CHArcD =
+      p.archCrownAuto === false && Number.isFinite(Number(p.archCrown))
+        ? r2(clamp(Number(p.archCrown), minCrown, maxCrown))
+        : autoCrown;
+
+    // Exact circular roof arch spanning chord B with sagitta CHArcD
+    const halfB = B * 0.5;
+    const R_arch = (halfB * halfB + CHArcD * CHArcD) / (2 * CHArcD);
+    const halfPhi = Math.asin(Math.min(0.9999, halfB / R_arch));
+    const CHArcL = 2 * R_arch * halfPhi;
+    const CHBW = r2(CHArcL * 0.5); // Half arch length = roof panel height
+
+    // Carrying handle height CHH (exact 40.00 mm at B = 130)
+    const autoCHH = r2(clamp(B * (40 / 130), 22, 65));
+    const CHH =
+      p.archHandleHAuto === false && Number.isFinite(Number(p.archHandleH))
+        ? r2(clamp(Number(p.archHandleH), 18, 85))
+        : autoCHH;
+
+    // Roof panel side taper (BAng1 = 85 deg) & handle locking barb hook (CHHW = 3 mm)
+    const BAng1 = 85;
+    const roofInset = r2(clamp(CHBW / Math.tan((BAng1 * Math.PI) / 180), 2.5, Math.min(14, A * 0.12)));
+    const CHHW = r2(clamp(3, 1.8, Math.min(4.5, A * 0.035)));
+    const shoulderOut = r2(clamp(2.0, 1.4, Math.min(3.0, roofInset * 0.45)));
+    const handleTopInset = r2(clamp(CHH * 0.18 + CHHW, 5, Math.min(18, A * 0.16)));
+
+    // Finger cutout HL (exact 70 at A=170), HW (exact 25 at CHH=40), HFR (5 mm)
+    const usableHandleW = Math.max(24, A - 2 * (roofInset + handleTopInset + 4));
+    const autoHL = r2(clamp(A * (70 / 170), Math.min(20, usableHandleW * 0.65), usableHandleW));
+    const HL =
+      p.archFingerLenAuto === false && Number.isFinite(Number(p.archFingerLen))
+        ? r2(clamp(Number(p.archFingerLen), 16, usableHandleW))
+        : autoHL;
+
+    const maxHW = Math.max(12, CHH - 8);
+    const autoHW = r2(clamp(CHH * (25 / 40), 10, maxHW));
+    const HW =
+      p.archFingerHAuto === false && Number.isFinite(Number(p.archFingerH))
+        ? r2(clamp(Number(p.archFingerH), 10, maxHW))
+        : autoHW;
+
+    const HFR = r2(clamp(5, 1.5, Math.min(HW * 0.42, HL * 0.25)));
+
+    // Gable wall (B panel) peak & vertical locking slot
+    const CHHO = CHArcD; // Slot bottom aligns with arch crown
+    const TL = r2(clamp(CHH * (27 / 40), 12, Math.max(14, CHH - 4)));
+    const TW = r2(clamp(Math.max(3.0, 2 * d + 2.5), 2.4, Math.min(8, B * 0.08)));
+    const TFR = r2(clamp(B * (15 / 130), 6, B * 0.22));
+    const slotTopClear = r2(clamp(TFR * (5.22 / 15), 3.0, 7.5));
+    const CHHH = r2(TL + slotTopClear);
+    const TFH = r2(CHHO + CHHH + 0.95 * TFR);
+
+    // 3D rigid fold angles so both roof panels meet cleanly at centerline & handles stand vertical
+    const sinTilt = Math.min(0.995, halfB / Math.max(halfB + 1, CHBW));
+    const roofTiltDeg = r3((Math.asin(sinTilt) * 180) / Math.PI);
+    const handleFoldDeg = r3(-roofTiltDeg);
+    const ridgeHeight = r3(Math.sqrt(Math.max(0, CHBW * CHBW - halfB * halfB)));
+
+    return {
+      standardCode: 'EVF11790',
+      A,
+      B,
+      d,
+      CHArcD,
+      minCrown,
+      maxCrown,
+      R_arch: r3(R_arch),
+      CHArcL: r2(CHArcL),
+      CHBW,
+      CHH,
+      HL,
+      HW,
+      HFR,
+      BAng1,
+      roofInset,
+      CHHW,
+      shoulderOut,
+      handleTopInset,
+      CHHO,
+      TL,
+      TW,
+      TFR,
+      CHHH,
+      TFH,
+      roofTiltDeg,
+      handleFoldDeg,
+      ridgeHeight,
+    };
+  }
+
+  function emitArchHandleTopClosure(opts) {
+    const { params, H, hn, mn, d, paths, dimensions } = opts;
+    const g = resolveArchHandleParams({
+      ...params,
+      A: mn[0],
+      B: mn[1],
+      d,
+    });
+
+    const Y = (x, y) => ({ x: Math.round(x * 10000) / 10000, y: Math.round(y * 10000) / 10000 });
+    const seg = (type, p1, p2) => ({ kind: 'line', type, p1, p2 });
+    const poly = (type, pts) => {
+      const out = [];
+      for (let i = 0; i < pts.length - 1; i++) {
+        if (Math.hypot(pts[i + 1].x - pts[i].x, pts[i + 1].y - pts[i].y) > 1e-4) {
+          out.push(seg(type, pts[i], pts[i + 1]));
+        }
+      }
+      return out;
+    };
+
+    const yHandle = H + g.CHBW;
+    const yTop = yHandle + g.CHH;
+    const foldPlanByCrease = [];
+
+    for (let l = 0; l < 4; l++) {
+      const u = hn[l];
+      const v = hn[l + 1];
+      const w = mn[l];
+      const midX = (u + v) * 0.5;
+
+      if (l === 0 || l === 2) {
+        // A-panel: Curved Roof Panel (height CHBW) + Locking Carry Handle (height CHH)
+        const inset = Math.min(g.roofInset, w * 0.12);
+        const shOut = Math.min(g.shoulderOut, inset * 0.65);
+        const xBaseL = u + inset;
+        const xBaseR = v - inset;
+        const xShL = xBaseL - shOut;
+        const xShR = xBaseR + shOut;
+
+        // Handle profile with locking barb notch (CHHW) on left & right sides
+        const yShoulderStep = yHandle - Math.min(1.6, g.CHBW * 0.04);
+        const yBarbTip = yHandle + g.CHH * 0.72;
+        const yBarbRoot = yBarbTip - Math.max(2.2, g.CHHW * 0.85);
+        const barbLean = Math.max(2.2, (yBarbTip - yHandle) / Math.tan((80 * Math.PI) / 180));
+        const xBarbOuterL = xShL + barbLean;
+        const xBarbOuterR = xShR - barbLean;
+        const xBarbInnerL = xBarbOuterL + g.CHHW;
+        const xBarbInnerR = xBarbOuterR - g.CHHW;
+        const topBevel = Math.max(3.0, (yTop - yBarbRoot) / Math.tan((60 * Math.PI) / 180));
+        const xTopL = Math.min(midX - g.HL * 0.5 - 4, xBarbInnerL + topBevel);
+        const xTopR = Math.max(midX + g.HL * 0.5 + 4, xBarbInnerR - topBevel);
+
+        // Outer cut perimeter from (u, H) around handle back to (v, H)
+        const outlinePts = [
+          Y(u, H),
+          Y(xBaseL, yShoulderStep),
+          Y(xShL, yHandle),
+          Y(xBarbOuterL, yBarbTip),
+          Y(xBarbInnerL, yBarbRoot),
+          Y(xTopL, yTop),
+          Y(xTopR, yTop),
+          Y(xBarbInnerR, yBarbRoot),
+          Y(xBarbOuterR, yBarbTip),
+          Y(xShR, yHandle),
+          Y(xBaseR, yShoulderStep),
+          Y(v, H),
+        ];
+        paths.push({ type: 'cut', segments: poly('cut', outlinePts) });
+
+        // Base shoulder crease at y = H
+        paths.push({ type: 'crease', segments: [seg('crease', Y(u, H), Y(v, H))] });
+        foldPlanByCrease.push({ x1: u, y1: H, x2: v, y2: H, angleDeg: g.roofTiltDeg });
+
+        // Finger cutout (inverted-U closed rounded-top opening sitting cleanly at y = yHandle)
+        const xFL = midX - g.HL * 0.5;
+        const xFR = midX + g.HL * 0.5;
+        const yFT = yHandle + g.HW;
+        const rF = g.HFR;
+
+        // Split handle fold crease cleanly to left & right of the finger opening (zero cut/crease overlap)
+        paths.push({ type: 'crease', segments: [seg('crease', Y(xShL, yHandle), Y(xFL, yHandle))] });
+        paths.push({ type: 'crease', segments: [seg('crease', Y(xFR, yHandle), Y(xShR, yHandle))] });
+        foldPlanByCrease.push({ x1: xShL, y1: yHandle, x2: xFL, y2: yHandle, angleDeg: g.handleFoldDeg });
+        foldPlanByCrease.push({ x1: xFR, y1: yHandle, x2: xShR, y2: yHandle, angleDeg: g.handleFoldDeg });
+
+        // Closed rounded-top finger opening cut loop
+        const holeSegs = [
+          seg('cut', Y(xFL, yHandle), Y(xFR, yHandle)),
+          seg('cut', Y(xFR, yHandle), Y(xFR, yFT - rF)),
+          {
+            kind: 'arc',
+            type: 'cut',
+            cx: Math.round((xFR - rF) * 10000) / 10000,
+            cy: Math.round((yFT - rF) * 10000) / 10000,
+            r: Math.round(rF * 10000) / 10000,
+            startAngleDeg: 0,
+            endAngleDeg: 90,
+            ccw: true,
+            p1: Y(xFR, yFT - rF),
+            p2: Y(xFR - rF, yFT),
+          },
+          seg('cut', Y(xFR - rF, yFT), Y(xFL + rF, yFT)),
+          {
+            kind: 'arc',
+            type: 'cut',
+            cx: Math.round((xFL + rF) * 10000) / 10000,
+            cy: Math.round((yFT - rF) * 10000) / 10000,
+            r: Math.round(rF * 10000) / 10000,
+            startAngleDeg: 90,
+            endAngleDeg: 180,
+            ccw: true,
+            p1: Y(xFL + rF, yFT),
+            p2: Y(xFL, yFT - rF),
+          },
+          seg('cut', Y(xFL, yFT - rF), Y(xFL, yHandle)),
+        ];
+        paths.push({ type: 'cut', closed: true, feature: 'handle-hole', segments: holeSegs });
+      } else {
+        // B-panel: Tall Rounded Gable Peak (height TFH, radius TFR) + Vertical Locking Slot (TL x TW)
+        paths.push({ type: 'crease', segments: [seg('crease', Y(u, H), Y(v, H))] });
+        // Gable wall stands straight up coplanar with the B side wall in 3D (0 deg fold)
+        foldPlanByCrease.push({ x1: u, y1: H, x2: v, y2: H, angleDeg: 0 });
+
+        const cy = H + g.TFH - g.TFR;
+        const dx = midX - u;
+        const dy = cy - H;
+        const dist = Math.hypot(dx, dy);
+        const R = Math.min(g.TFR, dist * 0.85);
+        // Exact analytical tangent points from (u, H) and (v, H) to peak circle (midX, cy, R)
+        const baseAngle = Math.atan2(H - cy, u - midX); // Q3 angle from center to (u, H)
+        const alphaTan = Math.acos(Math.min(0.999, R / dist));
+        let angL = baseAngle - alphaTan;
+        while (angL < 0) angL += Math.PI * 2;
+        while (angL >= Math.PI * 2) angL -= Math.PI * 2;
+        const angR = Math.PI - angL;       // symmetric upper-right tangent angle in (0, PI/2)
+
+        const pTL = Y(midX + R * Math.cos(angL), cy + R * Math.sin(angL));
+        const pTR = Y(midX + R * Math.cos(angR), cy + R * Math.sin(angR));
+        const degL = Math.round(((angL * 180) / Math.PI) * 1000) / 1000;
+        const degR = Math.round(((angR * 180) / Math.PI) * 1000) / 1000;
+
+        paths.push({
+          type: 'cut',
+          segments: [
+            seg('cut', Y(u, H), pTL),
+            {
+              kind: 'arc',
+              type: 'cut',
+              cx: Math.round(midX * 10000) / 10000,
+              cy: Math.round(cy * 10000) / 10000,
+              r: Math.round(R * 10000) / 10000,
+              startAngleDeg: degL,
+              endAngleDeg: degR,
+              ccw: false,
+              p1: pTL,
+              p2: pTR,
+            },
+            seg('cut', pTR, Y(v, H)),
+          ],
+        });
+
+        // Closed vertical locking slot centered at midX from H + CHHO to H + CHHO + TL
+        const yS0 = H + g.CHHO;
+        const yS1 = yS0 + g.TL;
+        const halfTW = g.TW * 0.5;
+        paths.push({
+          type: 'cut',
+          closed: true,
+          feature: 'slot',
+          segments: poly('cut', [
+            Y(midX - halfTW, yS0),
+            Y(midX + halfTW, yS0),
+            Y(midX + halfTW, yS1),
+            Y(midX - halfTW, yS1),
+            Y(midX - halfTW, yS0),
+          ]),
+        });
+      }
+    }
+
+    if (Array.isArray(dimensions)) {
+      dimensions.push(
+        {
+          p1: Y(hn[0] + mn[0] * 0.22, H),
+          p2: Y(hn[0] + mn[0] * 0.22, yHandle),
+          offset: 0,
+          orientation: 'vertical',
+          textOrientation: g.CHBW >= 26 ? 'vertical' : 'horizontal',
+          label: `(CHBW) ${Number(g.CHBW.toFixed(2))} mm`,
+        },
+        {
+          p1: Y(hn[0] + mn[0] * 0.22, yHandle),
+          p2: Y(hn[0] + mn[0] * 0.22, yTop),
+          offset: 0,
+          orientation: 'vertical',
+          textOrientation: g.CHH >= 24 ? 'vertical' : 'horizontal',
+          label: `(CHH) ${Number(g.CHH.toFixed(2))} mm`,
+        },
+        {
+          p1: Y(hn[3] + mn[3] * 0.78, H),
+          p2: Y(hn[3] + mn[3] * 0.78, H + g.TFH),
+          offset: 0,
+          orientation: 'vertical',
+          textOrientation: g.TFH >= 26 ? 'vertical' : 'horizontal',
+          label: `(TFH) ${Number(g.TFH.toFixed(2))} mm`,
+        }
+      );
+    }
+
+    return {
+      resolvedArchHandle: g,
+      foldPlanByCrease,
+    };
+  }
+
+  // =========================================================================
+  // UNIFIED TOP & BOTTOM CLOSURE RESOLVERS + NEW ECMA CLOSURES:
+  //   - ECMA A20.70 Interlocking Petal / Pinwheel Top (`petal-pinwheel`)
+  //   - ECMA A20.50 Tear-Strip Easy-Open Perforated Top (`tear-strip`)
+  //   - ECMA A20.22 Tuck-In Dust-Lock Tongue Closure (`dust-lock`)
+  //   - ECMA A10    Seal-End Glued Flaps (`seal-end`, both Top & Bottom)
+  // =========================================================================
+
+  function resolveUnifiedTopClosure(params) {
+    if (!params) return 'tuck';
+    const bt = String(params.boxType || '');
+    if (bt === 'basic') {
+      return String(params.basicTopClosure || 'open');
+    }
+    if (bt === 'tuck-end' || bt === 'crash-lock' || bt === 'snap-lock') {
+      const ov = String(params.topClosureOverride || '');
+      if (ov && ov !== 'standard' && ov !== 'default') return ov;
+      if (params.gableTopLock) return 'gable-lock';
+      if (params.archHandleTop) return 'arch-handle';
+      return 'tuck';
+    }
+    return '';
+  }
+
+  function resolveUnifiedBottomClosure(params) {
+    if (!params) return '';
+    const bt = String(params.boxType || '');
+    if (bt === 'basic') {
+      return String(params.basicBottomClosure || 'open');
+    }
+    if (bt === 'tuck-end' || bt === 'crash-lock' || bt === 'snap-lock') {
+      const ov = String(params.bottomClosureOverride || '');
+      if (ov && ov !== 'default' && ov !== 'native') return ov;
+      if (bt === 'crash-lock') return 'crash-lock';
+      if (bt === 'snap-lock') return 'snap-lock';
+      return 'tuck';
+    }
+    return '';
+  }
+
+  function isGableLockTopActiveUnified(params) {
+    return resolveUnifiedTopClosure(params) === 'gable-lock';
+  }
+
+  function isArchHandleTopActiveUnified(params) {
+    return resolveUnifiedTopClosure(params) === 'arch-handle';
+  }
+
+  function isCustomTopClosureActive(params) {
+    const tc = resolveUnifiedTopClosure(params);
+    return (
+      tc === 'gable-lock' ||
+      tc === 'arch-handle' ||
+      tc === 'petal-pinwheel' ||
+      tc === 'tear-strip' ||
+      tc === 'dust-lock' ||
+      tc === 'seal-end' ||
+      tc === 'carry-handle' ||
+      tc === 'snap-lock' ||
+      tc === 'open'
+    );
+  }
+
+  // --- ECMA A20.70 Interlocking Petal / Pinwheel Top Closure ---
+  function resolvePetalPinwheelParams(params) {
+    const p = params || {};
+    const r2 = (v) => Math.round(v * 100) / 100;
+    const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+    const A = Math.max(30, Number(p.A) || 90);
+    const B = Math.max(30, Number(p.B) || 90);
+    const d = Math.max(0.2, Number(p.d) || 0.5);
+    const minSide = Math.min(A, B);
+    const autoH = r2(clamp(minSide * 0.58, 16, minSide * 0.72));
+    const petalH =
+      p.petalHAuto === false && Number.isFinite(Number(p.petalH))
+        ? r2(clamp(Number(p.petalH), 14, minSide * 0.78))
+        : autoH;
+    const petalLock = r2(clamp(petalH * 0.28, 5, Math.min(16, petalH * 0.42)));
+    const petalR = r2(clamp(petalH * 0.36, 5, Math.min(minSide * 0.28, petalH * 0.52)));
+    const minH = 14;
+    const maxH = r2(Math.max(20, minSide * 0.78));
+    return {
+      standardCode: 'ECMA A20.70',
+      A,
+      B,
+      d,
+      petalH,
+      petalLock,
+      petalR,
+      minH,
+      maxH,
+      crownR: petalR,
+      notchDepth: petalLock,
+    };
+  }
+
+  function emitPetalPinwheelTopClosure(opts) {
+    const { params, H, hn, mn, d, paths, dimensions } = opts;
+    const g = resolvePetalPinwheelParams({ ...params, A: mn[0], B: mn[1], d });
+    const Y = (x, y) => ({ x: Math.round(x * 10000) / 10000, y: Math.round(y * 10000) / 10000 });
+    const seg = (type, p1, p2) => ({ kind: 'line', type, p1, p2 });
+    const foldPlanByCrease = [];
+
+    for (let l = 0; l < 4; l++) {
+      const u = hn[l];
+      const v = hn[l + 1];
+      const w = mn[l];
+      const pH = Math.min(g.petalH, w * 0.78);
+      const lockD = Math.min(g.petalLock, pH * 0.42);
+      const rArc = Math.min(g.petalR, w * 0.26, pH * 0.48);
+
+      // Asymmetric interlocking pinwheel petal on panel [u, v]:
+      // Left side: angled shoulder rising into interlocking step notch;
+      // Right side: sweeping rounded locking ear curving smoothly down to (v, H).
+      const xStepL = u + w * 0.26;
+      const yStepL = H + pH - lockD;
+      const xNotchIn = u + w * 0.36;
+      const yCrest = H + pH;
+      const xEarStart = Math.max(xNotchIn + 4, v - rArc - w * 0.08);
+      const yEarMid = H + pH - rArc;
+
+      const cx = Math.round(xEarStart * 10000) / 10000;
+      const cy = Math.round(yEarMid * 10000) / 10000;
+      const rClean = Math.round(rArc * 10000) / 10000;
+      const pArc1 = Y(xEarStart, yCrest);
+      const pArc2 = Y(xEarStart + rArc, yEarMid);
+
+      paths.push({ type: 'crease', segments: [seg('crease', Y(u, H), Y(v, H))] });
+      foldPlanByCrease.push({ x1: u, y1: H, x2: v, y2: H, angleDeg: 90 });
+
+      paths.push({
+        type: 'cut',
+        segments: [
+          seg('cut', Y(u, H), Y(xStepL, yStepL)),
+          seg('cut', Y(xStepL, yStepL), Y(xNotchIn, yStepL)),
+          seg('cut', Y(xNotchIn, yStepL), Y(xNotchIn, yCrest)),
+          seg('cut', Y(xNotchIn, yCrest), pArc1),
+          {
+            kind: 'arc',
+            type: 'cut',
+            cx,
+            cy,
+            r: rClean,
+            startAngleDeg: 90,
+            endAngleDeg: 0,
+            ccw: false,
+            p1: pArc1,
+            p2: pArc2,
+          },
+          seg('cut', pArc2, Y(v, H)),
+        ],
+      });
+    }
+
+    if (Array.isArray(dimensions)) {
+      dimensions.push({
+        p1: Y(hn[0] + mn[0] * 0.5, H),
+        p2: Y(hn[0] + mn[0] * 0.5, H + g.petalH),
+        offset: 0,
+        orientation: 'vertical',
+        textOrientation: g.petalH >= 24 ? 'vertical' : 'horizontal',
+        label: `(PH) ${Number(g.petalH.toFixed(1))} mm`,
+      });
+    }
+
+    return { resolvedPetal: g, foldPlanByCrease };
+  }
+
+  // --- ECMA A20.50 Tear-Strip Easy-Open Perforated Top Closure ---
+  function resolveTearStripParams(params) {
+    const p = params || {};
+    const r2 = (v) => Math.round(v * 100) / 100;
+    const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+    const A = Math.max(35, Number(p.A) || 100);
+    const B = Math.max(25, Number(p.B) || 70);
+    const d = Math.max(0.2, Number(p.d) || 0.5);
+    const outerH = r2(Math.max(18, B - 2 * d));
+    const innerH = r2(Math.max(12, B * 0.65));
+    const dustH = r2(Math.max(10, B * 0.5 - d));
+    const autoStrip = r2(clamp(12, 8, Math.min(20, outerH * 0.36)));
+    const tearStripH =
+      p.tearStripHAuto === false && Number.isFinite(Number(p.tearStripH))
+        ? r2(clamp(Number(p.tearStripH), 7, Math.min(24, outerH * 0.45)))
+        : autoStrip;
+    const tabR = r2(clamp(tearStripH * 0.5, 3.5, 10));
+    const minStripH = 7;
+    const maxStripH = r2(Math.max(10, Math.min(24, outerH * 0.45)));
+    return {
+      standardCode: 'ECMA A20.50',
+      A,
+      B,
+      d,
+      outerH,
+      outerFlapH: outerH,
+      innerH,
+      dustH,
+      tearStripH,
+      stripH: tearStripH,
+      minStripH,
+      maxStripH,
+      tabR,
+    };
+  }
+
+  function emitTearStripTopClosure(opts) {
+    const { params, H, hn, mn, d, paths, dimensions } = opts;
+    const g = resolveTearStripParams({ ...params, A: mn[0], B: mn[1], d });
+    const Y = (x, y) => ({ x: Math.round(x * 10000) / 10000, y: Math.round(y * 10000) / 10000 });
+    const seg = (type, p1, p2) => ({ kind: 'line', type, p1, p2 });
+    const poly = (type, pts) => {
+      const out = [];
+      for (let i = 0; i < pts.length - 1; i++) {
+        if (Math.hypot(pts[i + 1].x - pts[i].x, pts[i + 1].y - pts[i].y) > 1e-4) {
+          out.push(seg(type, pts[i], pts[i + 1]));
+        }
+      }
+      return out;
+    };
+
+    const foldPlanByCrease = [];
+    const notchL = Math.min(g.outerH * 0.2, Math.max(3, 2 * d + 2));
+    const dustBevel = Math.min(6, g.B * 0.14, g.dustH * 0.28);
+
+    for (let l = 0; l < 4; l++) {
+      const u = hn[l];
+      const v = hn[l + 1];
+      const w = mn[l];
+      paths.push({ type: 'crease', segments: [seg('crease', Y(u, H), Y(v, H))] });
+      foldPlanByCrease.push({ x1: u, y1: H, x2: v, y2: H, angleDeg: 90 });
+
+      if (l === 0) {
+        // Front outer seal flap WITH zipper tear-strip perforations & curved starter pull tab on right edge
+        const yTop = H + g.outerH;
+        const yBandMid = H + g.outerH * 0.48;
+        const yB0 = yBandMid - g.tearStripH * 0.5;
+        const yB1 = yBandMid + g.tearStripH * 0.5;
+        const pullOut = Math.min(g.tabR, 7.5);
+        const cx = Math.round(v * 10000) / 10000;
+        const cy = Math.round(yBandMid * 10000) / 10000;
+        const rPull = Math.round(pullOut * 10000) / 10000;
+
+        // Outer cut perimeter incorporates the semicircular starter pull tab cleanly on right edge x = v
+        paths.push({
+          type: 'cut',
+          segments: [
+            seg('cut', Y(u, H), Y(u, yTop - notchL)),
+            seg('cut', Y(u, yTop - notchL), Y(u + notchL, yTop)),
+            seg('cut', Y(u + notchL, yTop), Y(v - notchL, yTop)),
+            seg('cut', Y(v - notchL, yTop), Y(v, yTop - notchL)),
+            seg('cut', Y(v, yTop - notchL), Y(v, yBandMid + pullOut)),
+            {
+              kind: 'arc',
+              type: 'cut',
+              cx,
+              cy,
+              r: rPull,
+              startAngleDeg: 90,
+              endAngleDeg: -90,
+              ccw: false,
+              p1: Y(v, yBandMid + pullOut),
+              p2: Y(v, yBandMid - pullOut),
+            },
+            seg('cut', Y(v, yBandMid - pullOut), Y(v, H)),
+          ],
+        });
+
+        // Twin parallel tear-strip zipper perforation lines across the entire front flap width
+        paths.push({
+          type: 'perforation',
+          feature: 'tear-strip',
+          segments: [seg('perforation', Y(u + 1.5, yB0), Y(v - 1.5, yB0))],
+        });
+        paths.push({
+          type: 'perforation',
+          feature: 'tear-strip',
+          segments: [seg('perforation', Y(u + 1.5, yB1), Y(v - 1.5, yB1))],
+        });
+      } else if (l === 2) {
+        // Back inner glued seal flap
+        const yTop = H + g.innerH;
+        paths.push({
+          type: 'cut',
+          segments: poly('cut', [
+            Y(u, H),
+            Y(u, yTop - notchL),
+            Y(u + notchL, yTop),
+            Y(v - notchL, yTop),
+            Y(v, yTop - notchL),
+            Y(v, H),
+          ]),
+        });
+      } else {
+        // Side dust flaps (with small relief inset from right-edge tear tab on panel 1)
+        const yTop = H + g.dustH;
+        const leftClear = l === 1 ? Math.min(8.5, w * 0.16) : dustBevel;
+        paths.push({
+          type: 'cut',
+          segments: poly('cut', [
+            Y(u, H),
+            Y(u + leftClear, yTop),
+            Y(v - dustBevel, yTop),
+            Y(v, H),
+          ]),
+        });
+      }
+    }
+
+    if (Array.isArray(dimensions)) {
+      dimensions.push({
+        p1: Y(hn[0] + mn[0] * 0.5, H),
+        p2: Y(hn[0] + mn[0] * 0.5, H + g.outerH),
+        offset: 0,
+        orientation: 'vertical',
+        textOrientation: g.outerH >= 24 ? 'vertical' : 'horizontal',
+        label: `(SF) ${Number(g.outerH.toFixed(1))} mm`,
+      });
+    }
+
+    return { resolvedTearStrip: g, foldPlanByCrease };
+  }
+
+  // --- ECMA A20.22 Tuck-In Dust-Lock Tongue Closure ---
+  function resolveDustLockParams(params) {
+    const p = params || {};
+    const r2 = (v) => Math.round(v * 100) / 100;
+    const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+    const A = Math.max(35, Number(p.A) || 100);
+    const B = Math.max(25, Number(p.B) || 70);
+    const d = Math.max(0.2, Number(p.d) || 0.5);
+    const TEH = r2(clamp(Number(p.TEH) || 16, 12, Math.min(34, B * 0.65)));
+    const TER = r2(clamp(Number(p.TER) || 8, 4, Math.min(TEH * 0.72, A * 0.14)));
+    const dustH = r2(clamp(B * 0.62, 16, B - 4));
+    const autoEar = r2(clamp(4.0, 2.5, Math.min(6.0, A * 0.06)));
+    const lockEarW =
+      p.dustLockEarAuto === false && Number.isFinite(Number(p.dustLockEarW))
+        ? r2(clamp(Number(p.dustLockEarW), 2.5, 7.5))
+        : autoEar;
+    const thumbR = r2(clamp(Math.min(10, A * 0.11), 6, 12));
+    const catchD = r2(Math.min(6, dustH * 0.25));
+    return {
+      standardCode: 'ECMA A20.22',
+      A,
+      B,
+      d,
+      TEH,
+      TER,
+      dustH,
+      lockEarW,
+      earW: lockEarW,
+      minEarW: 2.5,
+      maxEarW: 7.5,
+      catchD,
+      thumbR,
+    };
+  }
+
+  function emitDustLockTopClosure(opts) {
+    const { params, H, hn, mn, d, lidPanelIndex, paths, dimensions } = opts;
+    const g = resolveDustLockParams({ ...params, A: mn[0], B: mn[1], d });
+    const Y = (x, y) => ({ x: Math.round(x * 10000) / 10000, y: Math.round(y * 10000) / 10000 });
+    const seg = (type, p1, p2) => ({ kind: 'line', type, p1, p2 });
+    const poly = (type, pts) => {
+      const out = [];
+      for (let i = 0; i < pts.length - 1; i++) {
+        if (Math.hypot(pts[i + 1].x - pts[i].x, pts[i + 1].y - pts[i].y) > 1e-4) {
+          out.push(seg(type, pts[i], pts[i + 1]));
+        }
+      }
+      return out;
+    };
+
+    const lidIdx = lidPanelIndex === 0 ? 0 : 2;
+    const oppIdx = (lidIdx + 2) % 4;
+    const foldPlanByCrease = [];
+
+    for (let l = 0; l < 4; l++) {
+      const u = hn[l];
+      const v = hn[l + 1];
+      const w = mn[l];
+      const midX = (u + v) * 0.5;
+
+      if (l === lidIdx) {
+        // Main Tuck Lid + Friction Dust-Lock Ears on Tuck Tongue
+        const yLid = H + g.B;
+        const yTop = yLid + g.TEH;
+        const inset = Math.min(g.lockEarW + 1.5, w * 0.1);
+        const earOut = Math.min(g.lockEarW, inset - 0.5);
+        const yEar0 = yLid + 2.5;
+        const yEar1 = Math.min(yTop - g.TER - 1.5, yLid + Math.max(6, g.TEH * 0.45));
+        const rTop = Math.min(g.TER, Math.max(3, yTop - yEar1 - 1));
+        const xTL = u + inset;
+        const xTR = v - inset;
+
+        const xEarL = u + Math.max(2.0, inset - earOut);
+        const xEarR = v - Math.max(2.0, inset - earOut);
+
+        paths.push({ type: 'crease', segments: [seg('crease', Y(u, H), Y(v, H))] });
+        paths.push({ type: 'crease', segments: [seg('crease', Y(xEarL, yLid), Y(xEarR, yLid))] });
+        foldPlanByCrease.push({ x1: u, y1: H, x2: v, y2: H, angleDeg: 90 });
+        foldPlanByCrease.push({ x1: xEarL, y1: yLid, x2: xEarR, y2: yLid, angleDeg: 90 });
+
+        paths.push({
+          type: 'cut',
+          segments: [
+            seg('cut', Y(u, H), Y(u, yLid)),
+            seg('cut', Y(u, yLid), Y(xEarL, yLid)),
+            seg('cut', Y(xEarL, yLid), Y(xEarL, yEar0)),
+            seg('cut', Y(xEarL, yEar0), Y(xTL, yEar1)),
+            seg('cut', Y(xTL, yEar1), Y(xTL, yTop - rTop)),
+            {
+              kind: 'arc',
+              type: 'cut',
+              cx: Math.round((xTL + rTop) * 10000) / 10000,
+              cy: Math.round((yTop - rTop) * 10000) / 10000,
+              r: Math.round(rTop * 10000) / 10000,
+              startAngleDeg: 180,
+              endAngleDeg: 90,
+              ccw: false,
+              p1: Y(xTL, yTop - rTop),
+              p2: Y(xTL + rTop, yTop),
+            },
+            seg('cut', Y(xTL + rTop, yTop), Y(xTR - rTop, yTop)),
+            {
+              kind: 'arc',
+              type: 'cut',
+              cx: Math.round((xTR - rTop) * 10000) / 10000,
+              cy: Math.round((yTop - rTop) * 10000) / 10000,
+              r: Math.round(rTop * 10000) / 10000,
+              startAngleDeg: 90,
+              endAngleDeg: 0,
+              ccw: false,
+              p1: Y(xTR - rTop, yTop),
+              p2: Y(xTR, yTop - rTop),
+            },
+            seg('cut', Y(xTR, yTop - rTop), Y(xTR, yEar1)),
+            seg('cut', Y(xTR, yEar1), Y(xEarR, yEar0)),
+            seg('cut', Y(xEarR, yEar0), Y(xEarR, yLid)),
+            seg('cut', Y(xEarR, yLid), Y(v, yLid)),
+            seg('cut', Y(v, yLid), Y(v, H)),
+          ],
+        });
+      } else if (l === oppIdx) {
+        // Opposite A panel with centered semicircular thumb-opening notch
+        const rT = Math.min(g.thumbR, w * 0.2);
+        paths.push({
+          type: 'cut',
+          segments: [
+            seg('cut', Y(u, H), Y(midX - rT, H)),
+            {
+              kind: 'arc',
+              type: 'cut',
+              cx: Math.round(midX * 10000) / 10000,
+              cy: Math.round(H * 10000) / 10000,
+              r: Math.round(rT * 10000) / 10000,
+              startAngleDeg: 180,
+              endAngleDeg: 360,
+              ccw: true,
+              p1: Y(midX - rT, H),
+              p2: Y(midX + rT, H),
+            },
+            seg('cut', Y(midX + rT, H), Y(v, H)),
+          ],
+        });
+      } else {
+        // B side dust flaps with angled dust-lock shoulder catches facing the lid panel
+        const yTop = H + g.dustH;
+        const rel = Math.max(1.5, Math.min(3.0, g.d * 2.5));
+        const bevelOut = Math.min(10, w * 0.22);
+        const catchStep = Math.min(6, g.dustH * 0.25);
+        const lidOnLeft = (l === 1 && lidIdx === 0) || (l === 3 && lidIdx === 2);
+
+        paths.push({ type: 'crease', segments: [seg('crease', Y(u, H), Y(v, H))] });
+        foldPlanByCrease.push({ x1: u, y1: H, x2: v, y2: H, angleDeg: 90 });
+
+        if (lidOnLeft) {
+          paths.push({
+            type: 'cut',
+            segments: poly('cut', [
+              Y(u, H),
+              Y(u + rel, H + catchStep),
+              Y(u + rel + 4.5, H + catchStep),
+              Y(u + rel + 3.0, yTop),
+              Y(v - bevelOut, yTop),
+              Y(v, H + 4),
+              Y(v, H),
+            ]),
+          });
+        } else {
+          paths.push({
+            type: 'cut',
+            segments: poly('cut', [
+              Y(u, H),
+              Y(u, H + 4),
+              Y(u + bevelOut, yTop),
+              Y(v - rel - 3.0, yTop),
+              Y(v - rel - 4.5, H + catchStep),
+              Y(v - rel, H + catchStep),
+              Y(v, H),
+            ]),
+          });
+        }
+      }
+    }
+
+    if (Array.isArray(dimensions)) {
+      dimensions.push({
+        p1: Y(hn[lidIdx] + mn[lidIdx] * 0.5, H),
+        p2: Y(hn[lidIdx] + mn[lidIdx] * 0.5, H + g.B + g.TEH),
+        offset: 0,
+        orientation: 'vertical',
+        textOrientation: 'vertical',
+        label: `(B+TEH) ${Number((g.B + g.TEH).toFixed(1))} mm`,
+      });
+    }
+
+    return { resolvedDustLock: g, foldPlanByCrease };
+  }
+
+  // =========================================================================
+  // PRODUCTION PDF OVERLAY BUILDERS (1-Up Title Footer, 1:1 Scale Bar,
+  // 3 mm Bleed & Safe-Margin Guides, and Montage Sheet Production Footer)
+  // =========================================================================
+
+  function escapePdfStr(str) {
+    return String(str == null ? '' : str)
+      .replace(/\\/g, '\\\\')
+      .replace(/\(/g, '\\(')
+      .replace(/\)/g, '\\)')
+      .replace(/[^\x20-\x7E]/g, ' ');
+  }
+
+  function computePathRuleLengthsMM(paths) {
+    let cutMM = 0;
+    let creaseMM = 0;
+    let perfMM = 0;
+    for (const p of paths || []) {
+      if (!p || !Array.isArray(p.segments)) continue;
+      let len = 0;
+      for (const s of p.segments) {
+        if (!s) continue;
+        if (s.kind === 'arc' && Number.isFinite(s.r)) {
+          let sweep = s.ccw
+            ? s.endAngleDeg - s.startAngleDeg
+            : s.startAngleDeg - s.endAngleDeg;
+          while (sweep <= 0) sweep += 360;
+          if (sweep > 360) sweep = 360;
+          len += (s.r * sweep * Math.PI) / 180;
+        } else if (s.p1 && s.p2) {
+          len += Math.hypot(s.p2.x - s.p1.x, s.p2.y - s.p1.y);
+        }
+      }
+      if (p.type === 'cut') cutMM += len;
+      else if (p.type === 'crease') creaseMM += len;
+      else if (p.type === 'perforation' || p.type === 'perf') perfMM += len;
+    }
+    return {
+      cutM: Math.round((cutMM / 1000) * 100) / 100,
+      creaseM: Math.round((creaseMM / 1000) * 100) / 100,
+      perfM: Math.round((perfMM / 1000) * 100) / 100,
+      totalM: Math.round(((cutMM + creaseMM + perfMM) / 1000) * 100) / 100,
+    };
+  }
+
+  function build1UpPdfProductionCommands(opts) {
+    const { computed, params, bounds, marginMM, toX, toY, fmt } = opts || {};
+    const ptPerMM = (opts && Number(opts.ptPerMM)) || 72 / 25.4;
+    const cmds = [];
+    const safeFmt = fmt || ((v) => Number(v).toFixed(3));
+    const showBleed = Boolean(
+      (opts && opts.showBleedGuides) || (params && params.pdfShowBleedGuides)
+    );
+
+    // 1) Optional 3 mm Bleed (cyan dashed) & 3 mm Safe-Margin (magenta dashed) guides
+    if (showBleed && bounds) {
+      const bMM = 3;
+      const bx0 = toX(bounds.minX - bMM);
+      const by0 = toY(bounds.minY - bMM);
+      const bx1 = toX(bounds.maxX + bMM);
+      const by1 = toY(bounds.maxY + bMM);
+      cmds.push('q 0.00 0.62 0.85 RG 0.65 w [4 2.5] 0 d');
+      cmds.push(
+        `${safeFmt(bx0)} ${safeFmt(by0)} ${safeFmt(bx1 - bx0)} ${safeFmt(by1 - by0)} re S`
+      );
+      if (bounds.width > 12 && bounds.height > 12) {
+        const sx0 = toX(bounds.minX + bMM);
+        const sy0 = toY(bounds.minY + bMM);
+        const sx1 = toX(bounds.maxX - bMM);
+        const sy1 = toY(bounds.maxY - bMM);
+        cmds.push('0.82 0.14 0.56 RG 0.55 w [2 2] 0 d');
+        cmds.push(
+          `${safeFmt(sx0)} ${safeFmt(sy0)} ${safeFmt(sx1 - sx0)} ${safeFmt(sy1 - sy0)} re S`
+        );
+      }
+      cmds.push('[] 0 d Q');
+    }
+
+    // 2) Clean Compact Production Title Footer + True 1:1 Calibration Scale Bar
+    if (marginMM >= 16 && bounds) {
+      const barY = Math.max(5 * ptPerMM, marginMM * 0.34 * ptPerMM);
+      const leftX = toX(bounds.minX);
+      const rightX = toX(bounds.maxX);
+      const ruleStats = computePathRuleLengthsMM(computed && computed.paths);
+
+      const boxLabel =
+        (params && (params.customTitle || params.boxType)) || 'DieLine';
+      const rsv = (computed && computed.resolved) || {};
+      const stdCode =
+        (rsv.gableLock && rsv.gableLock.standardCode) ||
+        (rsv.archHandle && rsv.archHandle.standardCode) ||
+        (rsv.dispenser && rsv.dispenser.standardCode) ||
+        (rsv.gableCarry0217 && rsv.gableCarry0217.standardCode) ||
+        (rsv.mailer0427 && rsv.mailer0427.standardCode) ||
+        (rsv.counterDisplay && rsv.counterDisplay.standardCode) ||
+        (rsv.petalPinwheel && rsv.petalPinwheel.standardCode) ||
+        (rsv.tearStrip && rsv.tearStrip.standardCode) ||
+        (rsv.dustLock && rsv.dustLock.standardCode) ||
+        '';
+      const aVal = Number((params && params.A) || 0).toFixed(1);
+      const bVal = Number((params && params.B) || 0).toFixed(1);
+      const hVal = Number((params && params.H) || 0).toFixed(1);
+      const dVal = Number((params && params.d) || 0.5).toFixed(2);
+      const blankW = Number(bounds.width || 0).toFixed(2);
+      const blankH = Number(bounds.height || 0).toFixed(2);
+      const bleedTag = showBleed ? ' | Bleed/Safe 3mm' : '';
+      const footerTxt = escapePdfStr(
+        `${boxLabel}${stdCode ? ' [' + stdCode + ']' : ''} | Inside ${aVal}x${bVal}x${hVal} mm | d=${dVal} mm | Blank ${blankW}x${blankH} mm | Rule ${ruleStats.cutM}m Cut / ${ruleStats.creaseM}m Crease${bleedTag}`
+      );
+
+      cmds.push('q 0.16 0.22 0.30 rg 0.16 0.22 0.30 RG 0.45 w');
+      cmds.push(
+        `BT /F1 8 Tf 1 0 0 1 ${safeFmt(leftX)} ${safeFmt(barY)} Tm (${footerTxt}) Tj ET`
+      );
+
+      // True 1:1 Scale Calibration Bar (50 mm if blank < 240 mm, else 100 mm) on bottom-right
+      const scaleMM = bounds.width >= 240 ? 100 : 50;
+      const scalePt = scaleMM * ptPerMM;
+      if (rightX - leftX > scalePt + 60) {
+        const sx0 = rightX - scalePt;
+        const sy = barY + 2;
+        cmds.push(`${safeFmt(sx0)} ${safeFmt(sy)} m ${safeFmt(rightX)} ${safeFmt(sy)} l S`);
+        const tickStep = 10;
+        for (let mm = 0; mm <= scaleMM; mm += tickStep) {
+          const tx = sx0 + mm * ptPerMM;
+          const th = mm === 0 || mm === scaleMM || mm === scaleMM / 2 ? 5.5 : 3;
+          cmds.push(`${safeFmt(tx)} ${safeFmt(sy)} m ${safeFmt(tx)} ${safeFmt(sy + th)} l S`);
+        }
+        const scaleLabel = escapePdfStr(`1:1 SCALE (${scaleMM} mm)`);
+        cmds.push(
+          `BT /F1 7 Tf 1 0 0 1 ${safeFmt(sx0)} ${safeFmt(sy + 7)} Tm (${scaleLabel}) Tj ET`
+        );
+      }
+      cmds.push('Q');
+    }
+
+    return cmds;
+  }
+
+  function buildMontagePdfSummaryCommands(opts) {
+    const o = opts || {};
+    const computed = o.computed;
+    const imposition = o.imposition || o.analysis;
+    const params = o.params;
+    const config = o.config || o.opts;
+    const ptPerMM = Number(o.ptPerMM) || 72 / 25.4;
+    const pageW = Number(o.pageW || o.pageWpt || 800);
+    const marginLeftPt = Number(o.marginLeftPt) || 15 * ptPerMM;
+    const marginBotPt = Number(o.marginBotPt) || 24 * ptPerMM;
+    const safeFmt = o.fmt || ((v) => Number(v).toFixed(3));
+    const cmds = [];
+    const layout = imposition && imposition.activeLayout;
+    if (!layout) return cmds;
+
+    const sheetW = Number(
+      (layout.sheet && layout.sheet.widthMM) ||
+        (config && (config.sheetWidthMM || config.sheetW)) ||
+        o.blockWmm ||
+        1000
+    );
+    const sheetH = Number(
+      (layout.sheet && layout.sheet.heightMM) ||
+        (config && (config.sheetHeightMM || config.sheetH)) ||
+        o.blockHmm ||
+        700
+    );
+    const totalUp = Number(
+      layout.totalUp || (layout.placements ? layout.placements.length : 0)
+    );
+    const utilPct = Number(
+      layout.utilizationPct || layout.efficiencyPct || 0
+    ).toFixed(1);
+    const singleRule = computePathRuleLengthsMM(computed && computed.paths);
+    const totalCutM = (singleRule.cutM * totalUp).toFixed(2);
+    const totalCreaseM = (singleRule.creaseM * totalUp).toFixed(2);
+    const grainDir =
+      String(
+        (params && params.FD) || (config && config.grainDirection) || 'fdX'
+      ) === 'fdY'
+        ? 'Y'
+        : 'X';
+
+    const yBase = Math.max(4 * ptPerMM, marginBotPt * 0.28);
+    const xLeft = Math.max(6 * ptPerMM, marginLeftPt);
+    const summaryStr = escapePdfStr(
+      `MONTAGE: ${totalUp}-Up | Sheet ${sheetW.toFixed(0)}x${sheetH.toFixed(0)} mm | Util ${utilPct}% | Grain FD-${grainDir} | Total Rule ${totalCutM}m Cut / ${totalCreaseM}m Crease`
+    );
+
+    cmds.push('q 0.12 0.20 0.34 rg 0.12 0.20 0.34 RG 0.6 w');
+    cmds.push(
+      `BT /F1 8.5 Tf 1 0 0 1 ${safeFmt(xLeft)} ${safeFmt(yBase)} Tm (${summaryStr}) Tj ET`
+    );
+
+    // Crisp vector Grain Direction Arrow on bottom-right
+    const arrowLen = 22 * ptPerMM;
+    const ax1 = pageW - Math.max(8 * ptPerMM, marginLeftPt * 0.5);
+    const ax0 = ax1 - arrowLen;
+    if (ax0 > xLeft + 180) {
+      const ay = yBase + 3;
+      if (grainDir === 'X') {
+        cmds.push(
+          `${safeFmt(ax0)} ${safeFmt(ay)} m ${safeFmt(ax1)} ${safeFmt(ay)} l S`
+        );
+        cmds.push(
+          `${safeFmt(ax1 - 5)} ${safeFmt(ay + 2.5)} m ${safeFmt(ax1)} ${safeFmt(ay)} l ${safeFmt(ax1 - 5)} ${safeFmt(ay - 2.5)} l S`
+        );
+        cmds.push(
+          `${safeFmt(ax0 + 5)} ${safeFmt(ay + 2.5)} m ${safeFmt(ax0)} ${safeFmt(ay)} l ${safeFmt(ax0 + 5)} ${safeFmt(ay - 2.5)} l S`
+        );
+      } else {
+        const axm = (ax0 + ax1) * 0.5;
+        cmds.push(
+          `${safeFmt(axm)} ${safeFmt(ay - 5)} m ${safeFmt(axm)} ${safeFmt(ay + 7)} l S`
+        );
+        cmds.push(
+          `${safeFmt(axm - 2.5)} ${safeFmt(ay + 3)} m ${safeFmt(axm)} ${safeFmt(ay + 7)} l ${safeFmt(axm + 2.5)} ${safeFmt(ay + 3)} l S`
+        );
+      }
+      cmds.push(
+        `BT /F1 7 Tf 1 0 0 1 ${safeFmt(ax0)} ${safeFmt(ay + 6)} Tm (GRAIN FD-${grainDir}) Tj ET`
+      );
+    }
+    cmds.push('Q');
+    return cmds;
+  }
+
   const api = {
-    version: '2026.12.30-engine-spec-v6',
+    version: '2026.12.30-engine-spec-v8',
     classifyOpeningType,
     classifyHoleKind,
     extractEvdContourRecord,
@@ -4004,9 +5094,24 @@
     applyMontageOffsetsAndSingleNudge,
     isCrashLockZeroExtInterlock,
     computeMontageOverlapRegions,
-    isGableLockTopActive,
+    isGableLockTopActive: isGableLockTopActiveUnified,
     resolveGableLockParams,
     emitGableLockTopClosure,
+    isArchHandleTopActive: isArchHandleTopActiveUnified,
+    resolveArchHandleParams,
+    emitArchHandleTopClosure,
+    resolveUnifiedTopClosure,
+    resolveUnifiedBottomClosure,
+    isCustomTopClosureActive,
+    resolvePetalPinwheelParams,
+    emitPetalPinwheelTopClosure,
+    resolveTearStripParams,
+    emitTearStripTopClosure,
+    resolveDustLockParams,
+    emitDustLockTopClosure,
+    computePathRuleLengthsMM,
+    build1UpPdfProductionCommands,
+    buildMontagePdfSummaryCommands,
   };
 
   if (typeof root !== 'undefined') {

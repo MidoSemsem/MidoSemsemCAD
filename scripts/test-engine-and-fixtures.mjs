@@ -1424,8 +1424,181 @@ test('§14 ECMA A.20.75.03.01 Gable-Top Lock: exact EngView formulas, parametric
   assert.ok(appCode.includes('Gable-Top Lock (A.20.75.03.01)'), 'Section 23.4 UI option wired into unpacked/app.js');
 });
 
+test('§15 EngView EVF11790 Arch Carry-Handle Closure & EVF12080 Tapered-Top Dispenser: exact formulas, 571.50x627.148 blank, 3D fold plans', () => {
+  // --- A. EVF11790 Arch Carry-Handle Top Closure ---
+  assert.equal(typeof fixes.isArchHandleTopActive, 'function');
+  assert.equal(typeof fixes.resolveArchHandleParams, 'function');
+  assert.equal(typeof fixes.emitArchHandleTopClosure, 'function');
+
+  assert.equal(fixes.isArchHandleTopActive({ boxType: 'basic', basicTopClosure: 'arch-handle' }), true);
+  assert.equal(fixes.isArchHandleTopActive({ boxType: 'basic', basicTopClosure: 'tuck' }), false);
+  assert.equal(fixes.isArchHandleTopActive({ boxType: 'tuck-end', archHandleTop: true }), true);
+  assert.equal(fixes.isArchHandleTopActive({ boxType: 'crash-lock', archHandleTop: true }), true);
+  assert.equal(fixes.isArchHandleTopActive({ boxType: 'snap-lock', archHandleTop: true }), true);
+  assert.equal(fixes.isArchHandleTopActive({ boxType: 'crash-lock', archHandleTop: true, gableTopLock: true }), false);
+
+  const ah = fixes.resolveArchHandleParams({ A: 170, B: 130, d: 0.5 });
+  assert.equal(ah.CHArcD, 40, 'Auto CHArcD = 40.00 mm at B=130');
+  assert.ok(Math.abs(ah.R_arch - 72.8125) < 0.01, `R_arch = 72.8125 mm (got ${ah.R_arch})`);
+  assert.ok(Math.abs(ah.CHBW - 80.34) < 0.05, `CHBW = CHArcL/2 = 80.34 mm (got ${ah.CHBW})`);
+  assert.equal(ah.CHH, 40, 'Auto CHH = 40.00 mm');
+  assert.equal(ah.HL, 70, 'Auto HL = 70.00 mm at A=170');
+  assert.equal(ah.HW, 25, 'Auto HW = 25.00 mm at CHH=40');
+  assert.equal(ah.HFR, 5, 'Finger corner radius HFR = 5.00 mm');
+  assert.equal(ah.CHHO, 40, 'Slot vertical offset CHHO = CHArcD = 40.00 mm');
+  assert.equal(ah.TL, 27, 'Vertical slot length TL = 27.00 mm');
+  assert.equal(ah.TFR, 15, 'Gable peak radius TFR = 15.00 mm');
+  assert.ok(Math.abs(ah.TFH - 86.47) < 0.05, `Gable peak height TFH = 86.47 mm (got ${ah.TFH})`);
+  assert.ok(Math.abs(ah.roofTiltDeg + ah.handleFoldDeg) < 0.001, 'Handle fold cancels roof tilt so handles stand vertical');
+
+  const ahPaths = [];
+  const ahOut = fixes.emitArchHandleTopClosure({
+    params: { A: 170, B: 130, H: 70, d: 0.5 },
+    H: 70,
+    hn: [0, 170, 300, 470, 599.5],
+    mn: [170, 130, 170, 129.5],
+    d: 0.5,
+    paths: ahPaths,
+    dimensions: [],
+  });
+  assert.equal(ahPaths.filter((p) => p.feature === 'slot' && p.closed).length, 2, '2 closed vertical locking slots on B gable walls');
+  assert.equal(ahPaths.filter((p) => p.feature === 'handle-hole' && p.closed).length, 2, '2 closed rounded-top finger cutouts on A handles');
+  assert.equal(ahOut.foldPlanByCrease.length, 8, '8 crease fold-plan entries (2 roof + 4 split handle + 2 gable)');
+
+  // --- B. EVF12080 Dispenser with Tapered Top ---
+  assert.ok(extLib.NEW_CATALOG_ENTRIES.some((c) => c.id === 'dispenser-tapered-top'), 'EVF12080 registered in active catalog');
+  assert.equal(typeof extLib.builders['dispenser-tapered-top'], 'function', 'EVF12080 builder exported');
+  const disp = extLib.builders['dispenser-tapered-top']({ A: 150, B: 130, H: 280, d: 0.5, GL: 12, TEH: 20, TER: 10 });
+  let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+  for (const p of disp.paths) {
+    for (const s of p.segments || []) {
+      for (const q of [s.p1, s.p2]) {
+        if (!q) continue;
+        if (q.x < minX) minX = q.x;
+        if (q.x > maxX) maxX = q.x;
+        if (q.y < minY) minY = q.y;
+        if (q.y > maxY) maxY = q.y;
+      }
+    }
+  }
+  assert.ok(Math.abs((maxX - minX) - 571.5) < 0.05, `EVF12080 blank width = 571.50 mm (got ${(maxX - minX).toFixed(3)})`);
+  assert.ok(Math.abs((maxY - minY) - 627.148) < 0.05, `EVF12080 blank height = 627.148 mm (got ${(maxY - minY).toFixed(3)})`);
+  assert.equal(disp.extraResolved.dispenser.H1, 210, 'H1 = 0.75 * H = 210 mm');
+  assert.equal(disp.extraResolved.dispenser.DrH, 105, 'DrH = H1 / 2 = 105 mm');
+  assert.ok(Math.abs(disp.extraResolved.dispenser.LH - 147.148) < 0.01, 'Sloped lid length LH = x - d = 147.15 mm');
+  assert.ok(Math.abs(disp.extraResolved.dispenser.alphaDeg - 61.7) < 0.05, 'Roof slope angle alpha = 61.7 deg');
+  assert.equal(disp.extraResolved.foldPlanByCrease.length, 16, '16 3D rigid-origami fold creases for EVF12080');
+
+  const appCode = fs.readFileSync(path.join(ROOT, 'unpacked', 'app.js'), 'utf8');
+  assert.ok(appCode.includes('emitArchHandleTopClosure'), 'Section 24.3b EVF11790 dispatcher wired into unpacked/app.js');
+  assert.ok(appCode.includes('Arch Carry-Handle (EVF11790)'), 'Section 24.4 EVF11790 UI option wired into unpacked/app.js');
+  assert.ok(appCode.includes('Tapered Dispenser (EVF12080)'), 'Section 24.4c EVF12080 UI card wired into unpacked/app.js');
+});
+
+test('§16 Unified Top/Bottom Closures, 4 ECMA/FEFCO Library Styles, and Production 1-Up & Montage PDF Deliverables', () => {
+  // --- A. Unified Top & Bottom Closure Resolvers ---
+  assert.equal(fixes.resolveUnifiedTopClosure({ boxType: 'tuck-end', topClosureOverride: 'petal-pinwheel' }), 'petal-pinwheel');
+  assert.equal(fixes.resolveUnifiedTopClosure({ boxType: 'crash-lock', topClosureOverride: 'tear-strip' }), 'tear-strip');
+  assert.equal(fixes.resolveUnifiedTopClosure({ boxType: 'snap-lock', topClosureOverride: 'dust-lock' }), 'dust-lock');
+  assert.equal(fixes.resolveUnifiedTopClosure({ boxType: 'basic', basicTopClosure: 'seal-end' }), 'seal-end');
+  assert.equal(fixes.resolveUnifiedBottomClosure({ boxType: 'tuck-end', bottomClosureOverride: 'seal-end' }), 'seal-end');
+  assert.equal(fixes.resolveUnifiedBottomClosure({ boxType: 'tuck-end', bottomClosureOverride: 'default' }), 'tuck');
+  assert.equal(fixes.resolveUnifiedBottomClosure({ boxType: 'crash-lock', bottomClosureOverride: 'default' }), 'crash-lock');
+  assert.equal(fixes.resolveUnifiedBottomClosure({ boxType: 'snap-lock', bottomClosureOverride: 'default' }), 'snap-lock');
+  assert.equal(fixes.isCustomTopClosureActive({ boxType: 'tuck-end', topClosureOverride: 'petal-pinwheel' }), true);
+  assert.equal(fixes.isCustomTopClosureActive({ boxType: 'tuck-end', topClosureOverride: 'standard' }), false);
+
+  // --- B. New Closures: Petal Pinwheel (A20.70), Tear-Strip (A20.50), Dust-Lock (A20.22) ---
+  const hn = [0, 100, 170, 270, 339.5];
+  const mn = [100, 70, 100, 69.5];
+
+  const pPaths = [];
+  const pOut = fixes.emitPetalPinwheelTopClosure({ params: { A: 100, B: 70, d: 0.5 }, H: 150, hn, mn, d: 0.5, paths: pPaths, dimensions: [] });
+  assert.equal(pOut.resolvedPetal.standardCode, 'ECMA A20.70');
+  assert.equal(pOut.foldPlanByCrease.length, 4, 'Petal pinwheel emits 4 top 90-deg fold creases');
+  assert.equal(pPaths.filter((p) => p.type === 'cut').length, 4, 'Petal pinwheel emits 4 interlocking curved petals');
+
+  const tPaths = [];
+  const tOut = fixes.emitTearStripTopClosure({ params: { A: 100, B: 70, d: 0.5 }, H: 150, hn, mn, d: 0.5, paths: tPaths, dimensions: [] });
+  assert.equal(tOut.resolvedTearStrip.standardCode, 'ECMA A20.50');
+  assert.equal(tPaths.filter((p) => p.type === 'perforation').length, 2, 'Tear-strip emits twin parallel zipper perforation lines');
+  assert.ok(tPaths.flatMap((p) => p.segments || []).some((s) => s.kind === 'arc'), 'Tear-strip emits semicircular starter pull tab arc');
+
+  const dPaths = [];
+  const dOut = fixes.emitDustLockTopClosure({ params: { A: 100, B: 70, d: 0.5 }, H: 150, hn, mn, d: 0.5, lidPanelIndex: 0, paths: dPaths, dimensions: [] });
+  assert.equal(dOut.resolvedDustLock.standardCode, 'ECMA A20.22');
+  assert.equal(dOut.foldPlanByCrease.length, 4, 'Dust-lock emits 4 fold creases (lid + tuck + 2 dust)');
+  const lidTuckCrease = dOut.foldPlanByCrease[1];
+  assert.ok(lidTuckCrease.x1 > hn[0] + 1 && lidTuckCrease.x2 < hn[1] - 1, 'Dust-lock lid crease inset cleanly between ear relief cuts');
+
+  // --- C. 4 New Active Library Styles ---
+  const activeIds = extLib.NEW_CATALOG_ENTRIES.map((e) => e.id);
+  for (const id of ['gable-carry-0217', 'mailer-0427', 'counter-display-box', 'pillow-box']) {
+    assert.ok(activeIds.includes(id), `${id} registered in active NEW_CATALOG_ENTRIES`);
+    assert.equal(typeof extLib.builders[id], 'function', `${id} builder exported`);
+    const built = extLib.builders[id](extLib.NEW_CATALOG_ENTRIES.find((e) => e.id === id).defaultParams);
+    assert.ok(Array.isArray(built.paths) && built.paths.length >= 4, `${id} produces valid 2D paths`);
+  }
+  const gable0217 = extLib.builders['gable-carry-0217']({ A: 180, B: 110, H: 95, d: 0.5 });
+  assert.equal(gable0217.extraResolved.gableCarry0217.standardCode, 'ECMA A60 / FEFCO 0217');
+  assert.ok(gable0217.extraResolved.foldPlanByCrease.length >= 16, 'Gable Carry 0217 emits complete 3D fold plan');
+  const mailer0427 = extLib.builders['mailer-0427']({ A: 220, B: 160, H: 65, d: 1.5 });
+  assert.equal(mailer0427.extraResolved.mailer0427.standardCode, 'FEFCO 0427');
+  assert.equal(mailer0427.extraResolved.foldPlanByCrease.length, 16, 'Mailer 0427 emits complete 16-crease 3D fold plan');
+  const pdq0451 = extLib.builders['counter-display-box']({ A: 240, B: 180, H: 120, d: 1.5 });
+  assert.equal(pdq0451.extraResolved.counterDisplay.standardCode, 'FEFCO 0451');
+  assert.equal(pdq0451.extraResolved.foldPlanByCrease.length, 15, 'Counter Display 0451 emits 15-crease 3D fold plan');
+
+  // --- D. 1-Up & Montage PDF Production Deliverable Builders ---
+  const ptPerMM = 72 / 25.4;
+  const mockBounds = { minX: 0, minY: 0, maxX: 350, maxY: 240, width: 350, height: 240 };
+  const toX = (x) => (x + 25) * ptPerMM;
+  const toY = (y) => (y + 25) * ptPerMM;
+
+  const pdfOff = fixes.build1UpPdfProductionCommands({
+    computed: { paths: gable0217.paths, resolved: gable0217.extraResolved },
+    params: { boxType: 'gable-carry-0217', A: 180, B: 110, H: 95, d: 0.5, pdfShowBleedGuides: false },
+    bounds: mockBounds,
+    marginMM: 25,
+    toX,
+    toY,
+  }).join('\n');
+  assert.ok(pdfOff.includes('1:1 SCALE \\(100 mm\\)'), '1-Up PDF emits true 1:1 100 mm scale bar');
+  assert.ok(pdfOff.includes('Rule ') && pdfOff.includes('Cut') && pdfOff.includes('Crease'), '1-Up PDF footer includes Cut & Crease rule meters');
+  assert.ok(!pdfOff.includes('Bleed/Safe 3mm'), '1-Up PDF omits bleed guides when toggle is off');
+
+  const pdfOn = fixes.build1UpPdfProductionCommands({
+    computed: { paths: gable0217.paths, resolved: gable0217.extraResolved },
+    params: { boxType: 'gable-carry-0217', A: 180, B: 110, H: 95, d: 0.5, pdfShowBleedGuides: true },
+    bounds: mockBounds,
+    marginMM: 25,
+    toX,
+    toY,
+  }).join('\n');
+  assert.ok(pdfOn.includes('Bleed/Safe 3mm') && pdfOn.includes(' re S'), '1-Up PDF emits 3 mm bleed & safe vector guide rectangles when toggle is on');
+
+  const montageStr = fixes.buildMontagePdfSummaryCommands({
+    computed: { paths: gable0217.paths },
+    analysis: { activeLayout: { totalUp: 6, utilizationPct: 78.4, sheet: { widthMM: 1000, heightMM: 700 } } },
+    params: { FD: 'fdY' },
+    pageWpt: 2800,
+    pageHpt: 2000,
+  }).join('\n');
+  assert.ok(montageStr.includes('MONTAGE: 6-Up'), 'Montage PDF summary reports Up count');
+  assert.ok(montageStr.includes('Sheet 1000x700 mm'), 'Montage PDF summary reports Sheet WxH');
+  assert.ok(montageStr.includes('GRAIN FD-Y'), 'Montage PDF summary draws FD-Y grain direction arrow');
+  assert.ok(montageStr.includes('Total Rule '), 'Montage PDF summary reports total rule length in meters');
+
+  // --- E. Verify Section 25 Hooks in unpacked/app.js ---
+  const appCode = fs.readFileSync(path.join(ROOT, 'unpacked', 'app.js'), 'utf8');
+  assert.ok(appCode.includes('resolveUnifiedTopClosure') && appCode.includes('resolveUnifiedBottomClosure'), 'Section 25.3b unified Top/Bottom dispatch wired in app.js');
+  assert.ok(appCode.includes('build1UpPdfProductionCommands') && appCode.includes('buildMontagePdfSummaryCommands'), 'Section 25.5 PDF production builders wired in app.js');
+  assert.ok(appCode.includes('Production_Summary'), 'Section 25.5b3 Montage Production_Summary OCG wired in app.js');
+});
+
 console.log(`\nSummary: ${passed} tests passed.`);
 if (process.exitCode) process.exit(process.exitCode);
+
 
 
 
