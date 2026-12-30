@@ -3253,9 +3253,21 @@
     };
 
     let checked = 0;
+    let tilted = 0;
     let trimmed = 0;
     let removed = 0;
     let observedMin = Infinity;
+
+    const segClear = (a, b) => {
+      if (minDistToCuts(a, b) < minClearanceMM - 0.02) return false;
+      const l = Math.hypot(b.x - a.x, b.y - a.y);
+      const n = Math.max(4, Math.ceil(l / 0.25));
+      for (let k = 0; k <= n; k++) {
+        const t = k / n;
+        if (!pointClear(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t)) return false;
+      }
+      return true;
+    };
 
     for (let pi = paths.length - 1; pi >= 0; pi--) {
       const p = paths[pi];
@@ -3276,7 +3288,7 @@
         checked++;
         // Check angle: apply true cut-boundary 3mm clearance especially to 45° / angled glue marks
         const ang = Math.abs((Math.atan2(dy, dx) * 180) / Math.PI) % 180;
-        const isAngled45 = Math.abs(ang - 45) <= 20 || Math.abs(ang - 135) <= 20;
+        const isAngled45 = Math.abs(ang - 45) <= 25 || Math.abs(ang - 135) <= 25;
         const dist = minDistToCuts(s.p1, s.p2);
         if (dist >= minClearanceMM - 0.02) {
           if (dist < observedMin) observedMin = dist;
@@ -3287,6 +3299,38 @@
           if (dist < observedMin) observedMin = dist;
           kept.push(s);
           continue;
+        }
+        // Best-of-both (4 Dec tilt rule + true arc-aware cut clearance):
+        // On a narrow flap where a <= 12 mm angled mark does not fit at its initial angle,
+        // try rotating symmetrically steeper (up to 85°) around its midpoint keeping FULL
+        // mark length and >= minClearanceMM clearance on both sides BEFORE trimming or dropping.
+        if (len <= 12) {
+          const cx = (s.p1.x + s.p2.x) * 0.5;
+          const cy = (s.p1.y + s.p2.y) * 0.5;
+          const baseRad = Math.atan2(dy, dx);
+          let tiltHit = null;
+          for (const deg of [60, 65, 70, 75, 80, 85]) {
+            const deltaRad = ((deg - 45) * Math.PI) / 180;
+            for (const sg of [1, -1]) {
+              const th = baseRad + sg * deltaRad;
+              const hx = Math.cos(th) * len * 0.5;
+              const hy = Math.sin(th) * len * 0.5;
+              const candA = { x: Number((cx - hx).toFixed(3)), y: Number((cy - hy).toFixed(3)) };
+              const candB = { x: Number((cx + hx).toFixed(3)), y: Number((cy + hy).toFixed(3)) };
+              if (segClear(candA, candB)) {
+                tiltHit = { p1: candA, p2: candB, deg };
+                break;
+              }
+            }
+            if (tiltHit) break;
+          }
+          if (tiltHit) {
+            const nd = minDistToCuts(tiltHit.p1, tiltHit.p2);
+            if (nd < observedMin) observedMin = nd;
+            kept.push({ ...s, p1: tiltHit.p1, p2: tiltHit.p2, glueTiltDeg: tiltHit.deg });
+            tilted++;
+            continue;
+          }
         }
         // Sample along the segment to find the maximal contiguous sub-chord with >= minClearanceMM true cut clearance
         const samples = Math.max(24, Math.min(80, Math.ceil(len / 0.25)));
@@ -3328,7 +3372,7 @@
         p.segments = kept;
       }
     }
-    return { checked, trimmed, removed, minClearanceMM: Number.isFinite(observedMin) ? Number(observedMin.toFixed(3)) : null };
+    return { checked, tilted, trimmed, removed, minClearanceMM: Number.isFinite(observedMin) ? Number(observedMin.toFixed(3)) : null };
   }
 
   // ---------------------------------------------------------------------------

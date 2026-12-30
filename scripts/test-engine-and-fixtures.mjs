@@ -10,7 +10,11 @@
  *      4. Displaced wall -> FAIL naming displaced wall face ID
  */
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import * as fflate from 'fflate';
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 globalThis.fflate = fflate;
 import '../unpacked/evdEngine.js';
 import '../unpacked/tray25050835.js';
@@ -1296,6 +1300,56 @@ test('§11 Crash-Lock EXT=0 Zero-Gap Interlocking & Montage Overlap Region Calcu
     skipInterlocked: true,
   });
   assert.equal(suppressed.length, 0, 'EXT=0 interlocked Crash-Lock un-nudged pair must produce 0 false overlap warnings');
+});
+
+test('§12 Glue Mark 4 Dec Tilt-First Rule: tilts <=12mm angled mark on narrow flap to steeper angle keeping full length & >=3mm clearance', () => {
+  // Narrow 11 mm wide flap between x=0 and x=11 cut edges (height y=0..80):
+  // Available clearance corridor is x in [3, 8] (5 mm wide).
+  // A 10 mm glue mark at 45 deg centered at (5.5, 40) spans x in [1.96, 9.04] -> violates 3mm clearance!
+  // Tilting to 65 deg (dx = 10*cos(65)/2 = 2.11 mm -> x in [3.39, 7.61]) keeps the FULL 10 mm length AND >= 3.39 mm clearance!
+  const halfDiag = (10 * Math.SQRT1_2) / 2;
+  const paths = [
+    {
+      type: 'cut',
+      segments: [
+        { kind: 'line', p1: { x: 0, y: 0 }, p2: { x: 11, y: 0 } },
+        { kind: 'line', p1: { x: 11, y: 0 }, p2: { x: 11, y: 80 } },
+        { kind: 'line', p1: { x: 11, y: 80 }, p2: { x: 0, y: 80 } },
+        { kind: 'line', p1: { x: 0, y: 80 }, p2: { x: 0, y: 0 } },
+      ],
+    },
+    {
+      type: 'glueMark',
+      segments: [
+        {
+          kind: 'line',
+          p1: { x: 5.5 - halfDiag, y: 40 - halfDiag },
+          p2: { x: 5.5 + halfDiag, y: 40 + halfDiag },
+        },
+      ],
+    },
+  ];
+  const res = fixes.enforceTrueCutBoundaryGlueClearance(paths, 3.0);
+  const gm = paths[1].segments[0];
+  assert.ok(gm, 'Tilted glue mark must be retained');
+  assert.equal(res.tilted, 1, 'Expected glue mark to be tilted rather than trimmed/dropped');
+  assert.equal(res.trimmed, 0, 'Expected 0 trimmed marks when tilt-first resolves clearance');
+  assert.equal(res.removed, 0, 'Expected 0 removed marks');
+  const finalLen = Math.hypot(gm.p2.x - gm.p1.x, gm.p2.y - gm.p1.y);
+  assert.ok(Math.abs(finalLen - 10) < 0.05, `Tilted mark must preserve full 10 mm length (got ${finalLen.toFixed(3)})`);
+  assert.ok(Math.min(gm.p1.x, gm.p2.x) >= 3.0 - 0.05, 'Left clearance >= 3.0 mm');
+  assert.ok(11 - Math.max(gm.p1.x, gm.p2.x) >= 3.0 - 0.05, 'Right clearance >= 3.0 mm');
+});
+
+test('§13 Best-of-Both Formula & Patch Integrity: Section 22 hooks active in unpacked/app.js without blanket blank-size refusal', () => {
+  const appCode = fs.readFileSync(path.join(ROOT, 'unpacked', 'app.js'), 'utf8');
+  assert.ok(appCode.includes('splitParametricCutJunctions(n.paths,.05)'), 'Section 22.1 cut T-junction splitter active');
+  assert.ok(appCode.includes('e.GLC===.5&&Qe>.5?Qe:e.GLC'), 'Section 22.2 GLC=d corrugated fix active');
+  assert.ok(appCode.includes('GRID_STRIP_BOARD_MISMATCH'), 'Section 22.4 grid-insert N-1 + warnings active');
+  assert.ok(appCode.includes('msC4=3+2*'), 'Section 22.9 caliper-scaled 4C/6C relief pockets active');
+  assert.ok(appCode.includes('n.wallFold={family:String(e.boxType),delta:Number(e.d)}'), 'Section 22.10 wall-fold bend allowance active');
+  assert.ok(appCode.includes('DFC:.75'), 'Section 22.8b default DFC = 0.75 mm active');
+  assert.ok(!appCode.includes('burgerLidHeight:42'), 'Section 22.8a hardcoded burgerLidHeight=42 removed');
 });
 
 console.log(`\nSummary: ${passed} tests passed.`);

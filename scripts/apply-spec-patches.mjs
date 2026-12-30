@@ -1276,8 +1276,126 @@ patchExact(
   `}),msLiveOverlaps.length>0&&(0,Z.jsx)(\`g\`,{className:\`pointer-events-none\`,"data-testid":\`montage-overlap-layer\`,children:msLiveOverlaps.map((ov,oi)=>(0,Z.jsxs)(\`g\`,{"data-testid":\`montage-overlap-region\`,children:[(0,Z.jsx)(\`rect\`,{x:ov.x,y:u-(ov.y+ov.height),width:Math.max(2,ov.width),height:Math.max(2,ov.height),fill:\`rgba(220,38,38,0.24)\`,stroke:\`#dc2626\`,strokeWidth:1.8*zV}),(0,Z.jsx)(\`rect\`,{x:ov.x,y:u-(ov.y+ov.height),width:Math.max(2,ov.width),height:Math.max(2,ov.height),fill:\`url(#ms-overlap-hatch)\`}),(0,Z.jsx)(\`text\`,{x:ov.x+ov.width*.5,y:u-(ov.y+ov.height*.5)+3*zV,textAnchor:\`middle\`,fill:\`#991b1b\`,fontSize:8.5*zV,fontFamily:\`JetBrains Mono, monospace\`,fontWeight:\`800\`,children:\`OVERLAP \${ov.width.toFixed(1)}×\${ov.height.toFixed(1)}mm\`})]},\`ov-\${oi}\`))}),E&&(0,Z.jsxs)(\`g\`,{className:\`pointer-events-none\`,children:[(()=>{let e=Math.min(j-16*v,-14*v),`
 );
 
+// ============================================================================
+// SECTION 22: Best-of-Both Engineering Audit & Formula Unification
+//   22.1 (Lo): Call splitParametricCutJunctions(n.paths, 0.05) right after dispatch so all
+//              parametric cut T-junctions split at shared vertices (0 cut-outline-branch fails).
+//   22.2 (Or): Fix GLC = d at every board thickness (stop decaying GLC to 0 on corrugated).
+//   22.3 (Ur): Fix tray-2pc-rollover lid placement from actual measured baseMaxX/lidMinX + gapMM.
+//   22.4 (Pi): Fix grid-insert divider count (N-1 dividers, interior slots 1..count, keep closed
+//              U-slot polygons, add strip/rule/cell warnings).
+//   22.5 (Mi): Fix raised-back-tray corner bevel by integrating chamfer cleanly into R polygon
+//              and removing stray overlapping U cuts.
+//   22.6 (Xn): Fix seal-end outer flap crease (t = e, a = t + n*(i + c)) and caliper-aware notch.
+//   22.7 (Hr): Tag corrugated diamond lock slots with feature:'slot' so outline-connectivity passes.
+//   22.8 (dn/gr): Remove hardcoded burgerLidHeight:42 so clamshell scales with H; align DFC=0.75.
+//   22.9 (4C/6C): Scale glued corner relief pocket by 3 + 2*d (exact 3/4/3 at d=0.5, grows on corr).
+//   22.10 (Lo): Apply flat-size wall-fold bend allowance (H + d) on tuck-end/snap-lock/crash-lock
+//               while keeping resolved.H equal to nominal inside height H.
+// ============================================================================
+
+// 22.1 (Lo): Split parametric cut T-junctions right after dispatch + corner notches
+patchExact(
+  'Section 22.1 (Lo): call splitParametricCutJunctions(n.paths, 0.05) after dispatch to eliminate cut-outline-branch T-junctions',
+  `if(n=ma.dispatch(e.boxType,t,e),globalThis.__MSCAD_EXTENDED__&&typeof globalThis.__MSCAD_EXTENDED__.applyParametricCornerNotches===\`function\`&&e.cornerNotchStyle&&e.cornerNotchStyle!==\`auto\`&&globalThis.__MSCAD_EXTENDED__.applyParametricCornerNotches(n.paths,e),n.bounds=wr(n.paths),`,
+  `if(n=ma.dispatch(e.boxType,t,e),globalThis.__MSCAD_EXTENDED__&&typeof globalThis.__MSCAD_EXTENDED__.applyParametricCornerNotches===\`function\`&&e.cornerNotchStyle&&e.cornerNotchStyle!==\`auto\`&&globalThis.__MSCAD_EXTENDED__.applyParametricCornerNotches(n.paths,e),globalThis.__MSCAD_FIXES__&&typeof globalThis.__MSCAD_FIXES__.splitParametricCutJunctions===\`function\`&&globalThis.__MSCAD_FIXES__.splitParametricCutJunctions(n.paths,.05),n.bounds=wr(n.paths),`
+);
+
+// 22.2 (Or): Keep GLC = d at every board thickness (EngView GlueCorr = d, never decay to 0 on corrugated)
+patchExact(
+  'Section 22.2 (Or): keep GLC = d across all board thicknesses (do not decay to 0 on corrugated)',
+  `let Nt=Math.max(0,e.GLC===.5&&Qe>.5?kt(Qe):e.GLC),Pt=Math.max(0,e.LSC===.5&&Qe>.5?Qe:e.LSC),`,
+  `let Nt=Math.max(0,e.GLC===.5&&Qe>.5?Qe:e.GLC),Pt=Math.max(0,e.LSC===.5&&Qe>.5?Qe:e.LSC),`
+);
+
+// 22.3 (Ur): Measure actual baseMaxX and lidMinX for tray-2pc-rollover so lid never overlaps base
+patchExact(
+  'Section 22.3 (Ur): place tray-2pc-rollover lid from measured baseMaxX/lidMinX + stripping gap (zero overlap)',
+  `S=r!==\`lid-only\`,C=r!==\`base-only\`,w=Math.max(8,Math.round(3*n+6)),T=S?g+_+w+v:0,E=S?(h-b)*.5:0;if(S&&x(0,0,g,h,_,s,t.showThumbNotch),C){let e=f.length;x(T,E,y,b,v,s,!1);for(let t=e;t<f.length;t++)f[t].part=\`lid\`}`,
+  `S=r!==\`lid-only\`,C=r!==\`base-only\`,w=Math.max(3,Number.isFinite(Number(t.twoPieceGap))?Number(t.twoPieceGap):Math.max(8,Math.round(3*n+6))),T=0,E=S?(h-b)*.5:0;if(S&&x(0,0,g,h,_,s,t.showThumbNotch),C){let msBaseMaxX=-1/0;if(S){for(let p of f)for(let sg of p.segments||[]){if(sg.p1&&sg.p1.x>msBaseMaxX)msBaseMaxX=sg.p1.x;if(sg.p2&&sg.p2.x>msBaseMaxX)msBaseMaxX=sg.p2.x}}let e=f.length;x(0,E,y,b,v,s,!1);let msLidMinX=1/0;for(let k=e;k<f.length;k++)for(let sg of f[k].segments||[]){if(sg.p1&&sg.p1.x<msLidMinX)msLidMinX=sg.p1.x;if(sg.p2&&sg.p2.x<msLidMinX)msLidMinX=sg.p2.x}T=S&&Number.isFinite(msBaseMaxX)&&Number.isFinite(msLidMinX)?Number((msBaseMaxX-msLidMinX+w).toFixed(3)):0;if(T!==0){for(let k=e;k<f.length;k++)for(let sg of f[k].segments||[]){if(sg.p1)sg.p1={x:Number((sg.p1.x+T).toFixed(3)),y:sg.p1.y};if(sg.p2)sg.p2={x:Number((sg.p2.x+T).toFixed(3)),y:sg.p2.y};if(Number.isFinite(sg.cx))sg.cx=Number((sg.cx+T).toFixed(3))}}for(let k=e;k<f.length;k++)f[k].part=\`lid\`}`
+);
+
+// 22.4 (Pi): Fix grid-insert N-1 dividers, interior slots 1..count, keep closed U-slot polygons & add practical warnings
+patchExact(
+  'Section 22.4 (Pi): use N-1 dividers and interior slots 1..count for grid-insert while preserving closed U-slot polygons',
+  `_=Math.max(1,Math.min(12,Math.round((o=t.gridCellsA)==null?3:o))),v=Math.max(1,Math.min(12,Math.round((s=t.gridCellsB)==null?2:s))),y=Math.max(6,(c=t.gridPartGap)==null?10:c),b=p/_,x=m/v,S=Number((g+.2).toFixed(2)),C=Number((h/2).toFixed(2)),w=_+1,T=v+1,E=(e,t,n)=>{let r=[];for(let n=0;n<e;n++)r.push(n*t);return r.filter(e=>e<=n+1e-6)},D=E(T,x,m),O=E(w,b,p),k=(e,t)=>e<=S/2+3?\`notch-start\`:t-e<=S/2+3?\`notch-end\`:\`slot\`,A=(e,t)=>{let n=[],r=!1,i=!1;for(let a of e){let e=k(a,t);e===\`notch-start\`?r=!0:e===\`notch-end\`?i=!0:n.push(a)}return{slots:n,notchStart:r,notchEnd:i}},j=A(D,m),M=A(O,p),N=D.filter(e=>k(e,m)===\`slot\`&&(e-S/2<3||m-e-S/2<3));N.length&&d.push({code:\`GRID_SLOT_TOO_CLOSE_TO_END\`,messageEn:\`\${N.length} slot(s) sat within 3 mm of a strip end and were not cut.\`});`,
+  `_=Math.max(2,Math.min(12,Math.round((o=t.gridCellsA)==null?3:o))),v=Math.max(2,Math.min(12,Math.round((s=t.gridCellsB)==null?2:s))),y=Math.max(6,(c=t.gridPartGap)==null?10:c),b=p/_,x=m/v,S=Number((g+.2).toFixed(2)),C=Number((h/2).toFixed(2)),w=_-1,T=v-1,E=(e,t,n)=>{let r=[];for(let i=1;i<=e;i++)r.push(i*t);return r.filter(e=>e<=n+1e-6)},D=E(T,x,m),O=E(w,b,p),k=(e,t)=>e<=S/2+3?\`notch-start\`:t-e<=S/2+3?\`notch-end\`:\`slot\`,A=(e,t)=>{let n=[],r=!1,i=!1;for(let a of e){let e=k(a,t);e===\`notch-start\`?r=!0:e===\`notch-end\`?i=!0:n.push(a)}return{slots:n,notchStart:r,notchEnd:i}},j=A(D,m),M=A(O,p),N=D.filter(e=>k(e,m)===\`slot\`&&(e-S/2<3||m-e-S/2<3));Math.abs(g-l)>1e-9&&d.push({code:\`GRID_STRIP_BOARD_MISMATCH\`,messageEn:\`Slots are cut for a \${g.toFixed(2)} mm strip (gridBoardT) while board thickness d is \${l.toFixed(2)} mm (slot = \${S.toFixed(2)} mm).\`});S<1.8&&d.push({code:\`GRID_SLOT_BELOW_RULE_WIDTH\`,messageEn:\`Slot width \${S.toFixed(2)} mm is narrower than 1.80 mm rule width (laser/rotary cut or thicker board recommended).\`});(Math.round(Number(t.gridCellsA==null?3:t.gridCellsA))<2||Math.round(Number(t.gridCellsB==null?2:t.gridCellsB))<2)&&d.push({code:\`GRID_CELLS_BELOW_TWO\`,messageEn:\`A cross-partition grid insert needs at least 2 cells per axis (N-1 dividers); clamped to 2.\`});N.length&&d.push({code:\`GRID_SLOT_TOO_CLOSE_TO_END\`,messageEn:\`\${N.length} slot(s) sat within 3 mm of a strip end and were not cut.\`});`
+);
+
+// 22.5 (Mi): Fold corner chamfer cleanly into raised-back-tray R polygon, close top side-lip bevel symmetrically, and remove stray overlapping U cuts
+patchExact(
+  'Section 22.5a (Mi): close top bevel symmetrically on raised-back-tray side lip panels so outer loop is watertight',
+  `[[-v-b-y,N],[-v-j-y,N],[-v-y,0],[-v-y,_-N],[-v-j-y,_-N],[-v-b-y,_-N]],[[g+v+b+y,N],[g+v+j+y,N],[g+v+y,0],[g+v+y,_-N],[g+v+j+y,_-N],[g+v+b+y,_-N]]`,
+  `[[-v-b-y,N],[-v-j-y,N],[-v-y,0],[-v-y,_],[-v-j-y,_-N],[-v-b-y,_-N]],[[g+v+b+y,N],[g+v+j+y,N],[g+v+y,0],[g+v+y,_],[g+v+j+y,_-N],[g+v+b+y,_-N]]`
+);
+patchExact(
+  'Section 22.5b (Mi): fold corner chamfer cleanly into raised-back-tray corner polygons (eliminates overlapping stray cuts)',
+  `R=(e,t,n=!1)=>{let r=t=>e(t),i=e=>t(e);return[n?[[r(y-D),i(-(w+T))],[r(y),i(-(w+T))],[r(y),i(-w)],[r(y-O),i(-(w+k))],[r(y-D),i(-(w+k))]]:[[r(y),i(-(w+T))],[r(y-5),i(-(w+T))],[r(y-D),i(-(w+T))],[r(y-D),i(-(w+k))],[r(y-O),i(-(w+k))],[r(y),i(-w)]],[[r(-D+5),i(0)],[r(0),i(0)],[r(0),i(-w)],[r(y),i(-w)],...n?[[r(-O),i(-w)],[r(-D+M),i(-w)]]:[[r(-O),i(-(w-k))],[r(-D+M),i(-(w-k))]],[r(-D+M),i(-(w-k))],[r(-D+M),i(-(w-k))],[r(-D+M),i(-(w-k))],[r(-D+M),i(-A)],[r(-D+M),i(0)],[r(-v-y),i(0)]]]},z=e=>e,B=e=>g-e,V=e=>e,H=e=>_-e,U=(e,t)=>{let n=t=>e(t),r=e=>t(e);return[[[n(-v-y),r(0)],[n(-v-y-A),r(-A)]],[[n(-v-y-A),r(-A)],[n(-D+M),r(-A)]],[[n(-v-y-j),r(N)],[n(-v-y),r(0)]]]},`,
+  `R=(e,t,n=!1)=>{let r=t=>e(t),i=e=>t(e),msCh=Math.min(A,Math.max(0,D-M-(v+y)));return[n?[[r(y-D),i(-(w+T))],[r(y),i(-(w+T))],[r(y),i(-w)],[r(y-O),i(-(w+k))],[r(y-D),i(-(w+k))]]:[[r(y),i(-(w+T))],[r(y-5),i(-(w+T))],[r(y-D),i(-(w+T))],[r(y-D),i(-(w+k))],[r(y-O),i(-(w+k))],[r(y),i(-w)]],[[r(-v-y),i(0)],[r(0),i(0)],[r(0),i(-w)],[r(y),i(-w)],[r(-O),i(-(w-k))],[r(-D+M),i(-(w-k))],[r(-D+M),i(-A)],...(msCh>1e-6?[[r(-D+M),i(-msCh)],[r(-v-y-msCh),i(-msCh)]]:[[r(-D+M),i(0)]]),[r(-v-y),i(0)]]]},z=e=>e,B=e=>g-e,V=e=>e,H=e=>_-e,U=()=>[],`
+);
+
+// 22.6 (Xn): Fix seal-end outer flap crease (t = e, a = t + n*(i + c)) and caliper-aware corner notch
+patchExact(
+  'Section 22.6 (Xn): align seal-end outer flap crease to panel boundary and use caliper-aware corner notch rule',
+  `Xn=(e,n,r)=>{let i=Math.max(10,J(An-2*a)),o=Math.max(8,J(An*.65)),s=Math.max(6,J(An*.5-a)),c=Math.max(.5,a),l=Math.min(2.5,i*.12),u=Math.min(6,An*.14,s*.28);for(let d=0;d<4;d++){let f=hn[d],p=hn[d+1],m=mn[d];if(d===0){let t=e+n*c,a=t+n*i;vn.push({type:\`crease\`,segments:[X(\`crease\`,Y(f,t),Y(p,t))]}),vn.push({type:\`cut\`,segments:_r(\`cut\`,[Y(f,e),Y(f,a-n*l),Y(f+l,a),Y(p-l,a),Y(p,a-n*l),Y(p,e)])}),r&&yn.push({p1:Y(f+m*.5,t),p2:Y(f+m*.5,a),offset:0,orientation:\`vertical\`,textOrientation:i>=24?\`vertical\`:\`horizontal\`,label:\`(SF) \${i.toFixed(1)} mm\`})}`,
+  `Xn=(e,n,r)=>{let i=Math.max(10,J(An-2*a)),o=Math.max(8,J(An*.65)),s=Math.max(6,J(An*.5-a)),c=Math.max(.5,a),msRawL=J(j||a>=1.5?Math.min(10,Math.max(3,2*a)):Math.min(6,Math.max(2,3*a+1))),l=msRawL,u=Math.min(6,An*.14,s*.28);l>i*.5&&(l=J(i*.5),pn.push({code:\`SEAL_NOTCH_WIDER_THAN_THE_FLAP\`,messageEn:\`Seal flap corner notch (\${msRawL} mm at d=\${a} mm) clamped to \${l} mm to fit \${J(i)} mm flap depth.\`}));for(let d=0;d<4;d++){let f=hn[d],p=hn[d+1],m=mn[d];if(d===0){let t=e,a=t+n*(i+c);vn.push({type:\`crease\`,segments:[X(\`crease\`,Y(f,t),Y(p,t))]}),vn.push({type:\`cut\`,segments:_r(\`cut\`,[Y(f,e),Y(f,a-n*l),Y(f+l,a),Y(p-l,a),Y(p,a-n*l),Y(p,e)])}),r&&yn.push({p1:Y(f+m*.5,t),p2:Y(f+m*.5,a),offset:0,orientation:\`vertical\`,textOrientation:i>=24?\`vertical\`:\`horizontal\`,label:\`(SF) \${i.toFixed(1)} mm\`})}`
+);
+
+// 22.7 (Hr): Tag closed corrugated diamond lock slots with feature:'slot' so outline-connectivity passes on d >= 1.5
+patchExact(
+  'Section 22.7 (Hr): tag corrugated diamond lock slots on tray-hinged-slit with feature:"slot"',
+  `let l=[Y(a,e-s/2),Y(o,e-s/2),Y(o+W,e),Y(o,e+s/2),Y(a,e+s/2),Y(a-W,e),Y(a,e-s/2)];g.push({type:\`cut\`,closed:!0,segments:_r(\`cut\`,l)})`,
+  `let l=[Y(a,e-s/2),Y(o,e-s/2),Y(o+W,e),Y(o,e+s/2),Y(a,e+s/2),Y(a-W,e),Y(a,e-s/2)];g.push({type:\`cut\`,closed:!0,feature:\`slot\`,segments:_r(\`cut\`,l)})`
+);
+
+// 22.8a (dn): Remove hardcoded burgerLidHeight:42 from burger-clamshell-lock so lid/base scale proportionally with H
+patchExact(
+  'Section 22.8a (dn): remove hardcoded burgerLidHeight:42 on burger-clamshell-lock so base/lid scale proportionally with H',
+  `burgerStyle:\`front-hook-lock\`,A:120,B:120,H:80,burgerLidHeight:42,d:.5,`,
+  `burgerStyle:\`front-hook-lock\`,A:120,B:120,H:80,d:.5,`
+);
+
+// 22.8b (gr): Align stored default DFC with computed 1.5 * d = 0.75 mm at d = 0.5 mm
+patchExact(
+  'Section 22.8b (gr): align default DFC to 0.75 mm (1.5 * d at d = 0.5 mm)',
+  `ZX:Dt.DUST_TOP_INSET_ZX_MM,DFC:1,singleKnifeDustSeamAuto:!0,`,
+  `ZX:Dt.DUST_TOP_INSET_ZX_MM,DFC:.75,singleKnifeDustSeamAuto:!0,`
+);
+
+// 22.9a (emitFourCornerTray 4C): Scale corner relief pocket as 3 + 2*d (exact 3/4/3 at d=0.5, grows smoothly on corrugated)
+patchExact(
+  'Section 22.9a (emitFourCornerTray): scale 4C glued corner relief pocket by 3 + 2*d (exact 3/4/3 at d=0.5)',
+  `msS2=Math.SQRT1_2,msSc=Math.min(1,i/10,r/20),msD4=4*msS2*msSc,msD3=3*msS2*msSc,msD7=7*msS2*msSc,msD1=msS2*msSc,`,
+  `msS2=Math.SQRT1_2,msC4=3+2*Qe,msC3=2+2*Qe,msSc=Math.min(1,i/(msC4+msC3+3),r/20),msD4=msC4*msS2*msSc,msD3=msC3*msS2*msSc,msD7=(msC4+msC3)*msS2*msSc,msD1=(msC4-msC3)*msS2*msSc,`
+);
+
+// 22.9b (Br 6C): Capture unshadowed board thickness msBoardD before ie() and scale 6C glued corner relief pocket by 3 + 2*d
+patchExact(
+  'Section 22.9b0 (Br): capture outer board thickness msBoardD before ie() shadows n',
+  `F.push({type:\`cut\`,segments:[X(\`cut\`,Y(U[5],0),Y(U[5],B))]});let ie=(e,t)=>{`,
+  `F.push({type:\`cut\`,segments:[X(\`cut\`,Y(U[5],0),Y(U[5],B))]});let msBoardD=n,ie=(e,t)=>{`
+);
+patchExact(
+  'Section 22.9b (Br): scale 6C glued corner relief pocket by 3 + 2*d (exact 3/4/3 at d=0.5)',
+  `msS2=Math.SQRT1_2,scL=Math.min(1,a/10,v/10,y/10),d4L=4*msS2*scL,d3L=3*msS2*scL,d7L=7*msS2*scL,d1L=msS2*scL,scB=Math.min(1,i/10,o/10,V/20),d4B=4*msS2*scB,d3B=3*msS2*scB,d7B=7*msS2*scB,d1B=msS2*scB,`,
+  `msS2=Math.SQRT1_2,msC4=3+2*msBoardD,msC3=2+2*msBoardD,scL=Math.min(1,a/(msC4+msC3+3),v/10,y/10),d4L=msC4*msS2*scL,d3L=msC3*msS2*scL,d7L=(msC4+msC3)*msS2*scL,d1L=(msC4-msC3)*msS2*scL,scB=Math.min(1,i/(msC4+msC3+3),o/10,V/20),d4B=msC4*msS2*scB,d3B=msC3*msS2*scB,d7B=(msC4+msC3)*msS2*scB,d1B=(msC4-msC3)*msS2*scB,`
+);
+
+// 22.10 (Lo): Apply flat-size wall-fold bend allowance (H + d) for tuck-end, snap-lock, crash-lock while preserving nominal resolved.H
+patchExact(
+  'Section 22.10a (Lo): apply flat-size wall-fold bend allowance (H + d) for tuck-end, snap-lock, crash-lock',
+  `function Lo(e){let t=Io[String(e.boxType)];if(t)throw Error(t);let n;`,
+  `function Lo(e){let t=Io[String(e.boxType)];if(t)throw Error(t);let msOrigH=Number(e.H),msWF=(e.boxType===\`tuck-end\`||e.boxType===\`snap-lock\`||e.boxType===\`crash-lock\`)&&Number.isFinite(msOrigH)&&Number.isFinite(Number(e.d))&&Number(e.d)>0;if(msWF)e={...e,H:msOrigH+Number(e.d)};let n;`
+);
+patchExact(
+  'Section 22.10b (Lo): record wallFold metadata and restore nominal inside height resolved.H',
+  `n.bounds=wr(n.paths);if(t.lockPairs.length>0)n.lockPairs=t.lockPairs;else{let t=So(e);t&&(n.lockStatement=t)}n.resolved={...n.resolved,`,
+  `n.bounds=wr(n.paths);if(msWF){n.wallFold={family:String(e.boxType),delta:Number(e.d)};if(n.resolved&&Number.isFinite(Number(n.resolved.H)))n.resolved.H=msOrigH}if(t.lockPairs.length>0)n.lockPairs=t.lockPairs;else{let t=So(e);t&&(n.lockStatement=t)}n.resolved={...n.resolved,`
+);
+
 fs.writeFileSync(TARGET_JS, code, 'utf8');
 console.log(`\nSuccessfully applied ${applied} patches to unpacked/app.js (${code.length} bytes).`);
+
 
 
 
