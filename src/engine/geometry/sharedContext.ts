@@ -1671,14 +1671,22 @@ export function createDieLineContext(raw: DieLineParams) {
   const trayEffA = trayAutoSwapped ? B : A;
   const trayEffB = trayAutoSwapped ? A : B;
 
-  // 4-Corner Flap Standards: Mandatory knife separation relief (3.0 mm Duplex / 5.0 mm Corrugated) + 15° Taper vs 0° Square
-  // CSW IS THE CORNER SEGMENT WIDTH AND IT IS HIS FIELD (EVF41041: expression 3, no min/max). When it is present the
-  // drawing uses it; when it is absent the value is 3, which is the same 3 we had hardcoded here. The 5 mm we used to
-  // apply to corrugated carton was our own number with no source, so it is gone: one number, his, for every board.
+  // 4C vs 6C explicit corner flap relief: 3 mm on 6-Corner (tray-6-glued), 4 mm on 4-Corner (tray-4-glued, tray-4-with-lid, sleeve-tray).
+  const is4CExplicitRelief =
+    raw.boxType === 'tray-4-glued' ||
+    raw.boxType === 'tray-4-with-lid' ||
+    raw.boxType === 'sleeve-tray';
+  const defaultCornerReliefMM = is6CType
+    ? INDUSTRY_CONSTANTS.TRAY_4C_CORNER_SEGMENT_MM
+    : is4CExplicitRelief
+      ? 4
+      : INDUSTRY_CONSTANTS.TRAY_4C_CORNER_SEGMENT_MM;
   const cornerFlapReliefMM =
     raw.CSW !== undefined && Number.isFinite(Number(raw.CSW))
       ? Math.max(0, Number(raw.CSW))
-      : INDUSTRY_CONSTANTS.TRAY_4C_CORNER_SEGMENT_MM;
+      : raw.cornerFlapReliefMM !== undefined && Number.isFinite(Number(raw.cornerFlapReliefMM))
+        ? Math.max(0, Number(raw.cornerFlapReliefMM))
+        : defaultCornerReliefMM;
   // Default is straight (square-0) for all boards; the 15-degree taper only when the user picks it explicitly.
   const cornerFlapAngleMode: CornerFlapAngleMode =
     raw.cornerFlapAngleAuto !== false
@@ -1687,9 +1695,14 @@ export function createDieLineContext(raw: DieLineParams) {
         ? 'taper-15'
         : 'square-0';
 
-  // In 6C ONLY, width/length lid increase subtracts from cover heights (TPH = H - Δ, top/bot flaps -= Δ/2)
-  const trayTPH = is6CType ? Math.max(6, H - trayLidDelta) : Math.max(8, H);
-  const trayLW = trayEffB + trayLidDelta;
+  // In 6C ONLY: scoped manual TPH override changes lid side walls/glue flap without altering base height H.
+  // EngView 21.00 (D20.40.00.55 / EVF41163 / EVF41164): 6C lid width LW = B + d() (= trayEffB + trayLidDelta * 0.5).
+  const trayTPH = is6CType
+    ? raw.TPHAuto === false && Number.isFinite(Number(raw.TPH))
+      ? Math.max(6, Number(raw.TPH))
+      : Math.max(6, H - trayLidDelta)
+    : Math.max(8, H);
+  const trayLW = raw.boxType === 'tray-6-glued' ? trayEffB + trayLidDelta * 0.5 : trayEffB + trayLidDelta;
   const trayFH = H + (UL ? LSC : 0);
   const trayFH1 = Math.max(4, trayTPH + (UL ? LSC : 0));
   const lockWallGap = Math.min(1.5, Math.max(1.0, 2 * d));

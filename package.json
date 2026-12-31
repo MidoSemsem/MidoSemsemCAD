@@ -7,7 +7,7 @@
     "dev": "node server.js",
     "build": "node scripts/build-gate.mjs",
     "start": "node server.js",
-    "lint": "node --check server.js && node --check unpacked/evdEngine.js && node --check unpacked/tray25050835.js && node --check unpacked/extendedBoxLibrary.js && node --check unpacked/engineFixes.js && node --check unpacked/studioUI.js && node --check scripts/apply-spec-patches.mjs && node --check scripts/build-gate.mjs && node --check unpacked/app.js"
+    "lint": "node --check server.js && node --check unpacked/evdEngine.js && node --check unpacked/tray25050835.js && node --check unpacked/extendedBoxLibrary.js && node --check unpacked/buildAFamilies.js && node --check unpacked/engineFixes.js && node --check unpacked/studioUI.js && node --check scripts/apply-spec-patches.mjs && node --check scripts/build-gate.mjs && node --check unpacked/app.js"
   },
   "dependencies": {
     "express": "^4.21.2",

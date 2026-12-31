@@ -28,6 +28,7 @@
   let floatingInspector = null; // { zoneId, title, codes, x, y, snapshot, errorMsg }
   let inspectorEl = null;
   let bagToggleWrapEl = null;
+  let scoreLineRowEl = null;
   let shortcutsEl = null;
 
   // Material-switch safety & structural advisory state
@@ -127,6 +128,15 @@
       headerH: 'headerH',
       pyrSides: 'pyrSides',
       pyrTopRatio: 'pyrTopRatio',
+      CHArcD: 'archCrown',
+      HsAngL: 'HsAngL',
+      HsAngR: 'HsAngR',
+      HsCurL: 'HsCurL',
+      HsCurR: 'HsCurR',
+      gableH: 'gableH',
+      trayCornerChL: 'trayCornerChL',
+      trayCornerDxCh: 'trayCornerDxCh',
+      PERF: 'PERF',
     };
     const mapped = directMap[code];
     if (mapped && Object.prototype.hasOwnProperty.call(params, mapped)) {
@@ -234,6 +244,21 @@
     } else if (code === 'trayRollRimWidth' || code === 'trayRollFlangeWidth' || code === 'trayRollEarDepth') {
       min = 4;
       max = 80;
+    } else if (code === 'trayCornerChL' || code === 'trayCornerDxCh') {
+      min = 0.5;
+      max = 15;
+    } else if (code === 'HsAngL' || code === 'HsAngR') {
+      min = 10;
+      max = 85;
+    } else if (code === 'HsCurL' || code === 'HsCurR') {
+      min = 2;
+      max = 60;
+    } else if (code === 'CHArcD') {
+      min = 10;
+      max = 200;
+    } else if (code === 'gableH') {
+      min = 12;
+      max = 400;
     }
     return { min, max };
   }
@@ -265,7 +290,8 @@
         const next = { ...prev, d: value, isCorrugated: nextCorr };
         if (forceMaterialApply !== 'keep') {
           next.DFC = Number((1.5 * value).toFixed(2));
-          next.GLC = value;
+          next.GLC = nextCorr ? 0 : value;
+          next.GLCAuto = true;
           next.LSC = value;
           next.TEC = value;
           if (forceMaterialApply === 'update') manualEdits.clear();
@@ -284,6 +310,7 @@
     st.updateParams((prev) => {
       const next = { ...prev, [key]: value };
       if (key === 'GL') next.glAuto = false;
+      if (key === 'GLC') next.GLCAuto = false;
       if (key === 'DFH') next.DFHAuto = false;
       if (key === 'DFC') next.DFCAuto = false;
       if (key === 'TER') next.TERAuto = false;
@@ -484,10 +511,12 @@
     }
 
     // 4C / 6C & Tray-specific parameters (explicitly exposed per §§5, 6, 7)
-    if (['tray-4-glued', 'tray-4-with-lid', 'tray-6-glued', 'tray-6-double-lid'].includes(boxType)) {
+    if (['tray-4-glued', 'tray-4-with-lid', 'tray-6-glued', 'tray-6-double-lid', 'sleeve-tray'].includes(boxType)) {
       pushRow('DxT', 'Corners', 'DxT', Number(p.DxT ?? 2), 0, 20, '4C/6C Horizontal Corner Taper Relief (EngView DxT).');
       pushRow('DyT', 'Corners', 'DyT = DxT', Number(p.DyT ?? 2), 0, 20, '4C/6C Vertical Corner Taper Relief (EngView DyT).');
-      pushRow('CSW', 'Corners', 'DxT1', Number(p.CSW ?? 3), 1, 25, '4C/6C Corner Flap Bevel Width (EngView DxT1).');
+      pushRow('CSW', 'Corners', 'DxT1', Number(p.CSW ?? (boxType === 'tray-6-glued' ? 3 : 4)), 1, 25, 'Cutting segment width (4C/6C corner flap relief: 3 mm on 6C, 4 mm on 4C).');
+      pushRow('trayCornerChL', 'Corners', 'ChL', Number(p.trayCornerChL) > 0 ? Number(p.trayCornerChL) : 4, 0.5, 15, 'Approved "7" corner chamfer leg length along the edge (default 4 mm).');
+      pushRow('trayCornerDxCh', 'Corners', 'DxCh', Number(p.trayCornerDxCh) > 0 ? Number(p.trayCornerDxCh) : 4, 0.5, 15, 'Approved "7" corner chamfer leg across the edge (default 4 mm).');
       pushRow('LH', 'Lid', p.trayLidHeightAuto ? 'Auto(H)' : 'LH', Number(res.trayLidH ?? p.LH ?? p.H), 6, 200, '4C/6C Lid Wall Height (LH).');
       pushRow('ALid', 'Lid', p.trayLidAllowanceAuto ? 'Auto(2*d / 4*d)' : 'ALid', Number(p.trayLidAllowance ?? 2 * (p.d || 0.5)), -10, 25, '4C/6C Lid-Over-Base Caliper Allowance.');
       pushRow('FPH', 'Flaps', p.trayFPHAuto ? 'Auto(H, B)' : 'FPH', Number(p.trayFPH ?? 20), 6, 200, '6C Lid Front Flap Height (FPH).');
@@ -1601,6 +1630,62 @@
   }
 
   // ==========================================================================
+  // 7b. ORANGE LINE FIX: Score line selector (Crease vs Perforation) on 02212312 & 25050835
+  // ==========================================================================
+  function syncScoreLineRow() {
+    const st = window.__MSCAD_STATE__;
+    const strip = document.querySelector('[data-testid="display-strip"]');
+    if (!strip || !st || !st.params) return;
+    const isScoreFamily = st.params.boxType === '02212312' || st.params.boxType === '25050835';
+
+    if (!isScoreFamily) {
+      if (scoreLineRowEl && scoreLineRowEl.parentNode) {
+        scoreLineRowEl.parentNode.removeChild(scoreLineRowEl);
+      }
+      return;
+    }
+
+    if (!scoreLineRowEl || !strip.contains(scoreLineRowEl)) {
+      scoreLineRowEl = document.createElement('label');
+      scoreLineRowEl.id = 'mscadScoreLineRow';
+      scoreLineRowEl.className = 'mscad-bag-holes-toggle';
+      scoreLineRowEl.setAttribute('data-testid', 'score-line-row');
+      scoreLineRowEl.title = 'Edge score line style: Crease (green, default) or Perforation teeth';
+
+      const lbl = document.createElement('span');
+      lbl.textContent = 'Score line:';
+
+      const sel = document.createElement('select');
+      sel.id = 'mscad-score-line-select';
+      sel.setAttribute('data-testid', 'score-line-select');
+      sel.style.cssText = 'font-size:11px;border:1px solid #cbd5e1;border-radius:4px;padding:1px 4px;background:#fff;color:#0f172a;';
+
+      const optCrease = document.createElement('option');
+      optCrease.value = 'crease';
+      optCrease.textContent = 'Crease (green)';
+      const optPerf = document.createElement('option');
+      optPerf.value = 'perf';
+      optPerf.textContent = 'Perforation';
+      sel.appendChild(optCrease);
+      sel.appendChild(optPerf);
+
+      sel.addEventListener('change', () => {
+        const curSt = window.__MSCAD_STATE__;
+        if (curSt && curSt.updateParams) {
+          curSt.updateParams((prev) => ({ ...prev, scoreLineType: sel.value }));
+        }
+      });
+
+      scoreLineRowEl.appendChild(lbl);
+      scoreLineRowEl.appendChild(sel);
+      strip.appendChild(scoreLineRowEl);
+    }
+
+    const sel = scoreLineRowEl.querySelector('#mscad-score-line-select');
+    if (sel) sel.value = st.params.scoreLineType === 'perf' ? 'perf' : 'crease';
+  }
+
+  // ==========================================================================
   // 8. §6 2D SINGLE-CLICK PINNED READOUT & DOUBLE-CLICK FLOATING PART INSPECTOR
   // ==========================================================================
   const PART_ZONES = {
@@ -2181,6 +2266,7 @@
     syncSafetyBar();
     syncDimensionsShortcuts();
     syncBagHolesToggle();
+    syncScoreLineRow();
     enforceSingleTabFlow();
     if (evOpen) syncEvDrawer();
     if (onCanvasInspect) {

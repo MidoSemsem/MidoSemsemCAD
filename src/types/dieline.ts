@@ -34,7 +34,25 @@ export type BoxType =
   | 'gusset-tray'
   | 'burger-hook-window'
   | 'paper-bag'
+  | 'sleeve-band'
+  | 'lock-tray-5'
+  | 'walls-lock-tray'
+  | 'ngon-body'
+  | 'drawer-box'
+  | '02212312'
+  | '25050835'
+  | '25071205'
+  | 'meal-box-2'
+  | 'tart-tray'
+  | 'burger-double-face'
+  | 'carrying-box'
+  | 'ice-cream-box'
+  | 'aquafit'
+  | 'seal-glued'
+  | 'detergent'
   | 'custom-imported';
+export type ScoreLineType = 'crease' | 'perf' | 'glueMark';
+export type TopLockStyle = 'none' | 'slit-lock' | 'tuck-tongue';
 export type TuckStyle = 'reverse' | 'straight';
 export type TuckLockStyle =
   | 'pocket-thumb-lock'
@@ -187,9 +205,29 @@ export interface DieLineParams {
   TCR2?: number;
 
   // Main corrections
-  GLC: number; // Glue panel correction (default d)
+  GLC: number; // Glue panel correction (default d on duplex, 0 on corrugated per EngView GlueCorr(d()))
+  GLCAuto?: boolean;
   UL: boolean; // Lid overlap / under-layer correction
   LSC: number; // Lid step correction (default d)
+  // Build A merged options (Orange Line Fix, "7" corner, crash-lock top lock, pour spout, ngon, gable, 25050835 seat)
+  scoreLineType?: ScoreLineType;
+  trayCornerChL?: number;
+  trayCornerDxCh?: number;
+  cornerFlapReliefMM?: number;
+  topLockStyle?: TopLockStyle;
+  showPourSpout?: boolean;
+  PERF?: number;
+  ngonClosure?: 'open' | 'tuck-end';
+  ngonSides?: number;
+  ngonDxPT?: number;
+  ngonEndFlap?: number;
+  ngonOtherEndFlap?: number;
+  sides?: number;
+  gableH?: number;
+  seatD?: number;
+  W?: number;
+  s1?: number;
+  s2?: number;
 
   // Panel & Tuck-End Lid
   PHAuto: boolean;

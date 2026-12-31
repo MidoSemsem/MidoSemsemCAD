@@ -36,6 +36,7 @@ function runSyntaxGate() {
     'unpacked/evdEngine.js',
     'unpacked/tray25050835.js',
     'unpacked/extendedBoxLibrary.js',
+    'unpacked/buildAFamilies.js',
     'unpacked/engineFixes.js',
     'unpacked/studioUI.js',
     'scripts/apply-spec-patches.mjs',

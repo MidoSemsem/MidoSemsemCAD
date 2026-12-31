@@ -13,8 +13,19 @@ const UNPACKED_DIR = path.join(__dirname, 'unpacked');
 const INDEX_HTML = path.join(PUBLIC_DIR, 'index.html');
 const PKG_JSON = path.join(__dirname, 'package.json');
 
-// Spec Item #31: Generate build version stamp dynamically from package.json + build/startup clock
+// Spec Item #31 & Merge 3.1: Single matching version-timestamp-commitHash from unpacked/build-meta.json
 function computeBuildVersion() {
+  try {
+    const metaPath = path.join(UNPACKED_DIR, 'build-meta.json');
+    if (fs.existsSync(metaPath)) {
+      const meta = JSON.parse(fs.readFileSync(metaPath, 'utf8'));
+      if (meta && typeof meta.buildVersion === 'string' && meta.buildVersion.trim()) {
+        return meta.buildVersion.trim();
+      }
+    }
+  } catch (_e) {
+    // Fallback below if build-meta.json is unavailable
+  }
   let pkgVersion = '1.1.98';
   try {
     const pkg = JSON.parse(fs.readFileSync(PKG_JSON, 'utf8'));
@@ -30,8 +41,8 @@ function computeBuildVersion() {
     // Fallback to current clock
   }
   const pad = (n) => String(n).padStart(2, '0');
-  const stamp = `${mtime.getFullYear()}-${pad(mtime.getMonth() + 1)}-${pad(mtime.getDate())} ${pad(mtime.getHours())}:${pad(mtime.getMinutes())}`;
-  return `${pkgVersion} · ${stamp}`;
+  const stamp = `${String(mtime.getFullYear()).slice(-2)}${pad(mtime.getMonth() + 1)}${pad(mtime.getDate())}-${pad(mtime.getHours())}${pad(mtime.getMinutes())}`;
+  return `${pkgVersion}-${stamp}-dev`;
 }
 
 app.disable('x-powered-by');

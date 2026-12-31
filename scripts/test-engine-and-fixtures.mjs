@@ -20,11 +20,13 @@ import '../unpacked/evdEngine.js';
 import '../unpacked/tray25050835.js';
 import '../unpacked/engineFixes.js';
 import '../unpacked/extendedBoxLibrary.js';
+import '../unpacked/buildAFamilies.js';
 
 const fixes = globalThis.__MSCAD_FIXES__;
 const evdBridge = globalThis.__MSCAD_EVD__;
 const tray25 = globalThis.__MSCAD_25050835__;
 const extLib = globalThis.__MSCAD_EXTENDED__;
+const buildALib = globalThis.__MSCAD_BUILD_A__;
 
 const INCH = 25.4;
 let passed = 0;
@@ -1073,10 +1075,19 @@ test('Items 7, 8, 9, 11, 12, 13, 20: Two-piece tray 25050835 exact 693.00 x 447.
   assert.equal(tray25.TRAY_25050835_UNUSED_COVER_WINDOW_AND_NOTCH.notchArcs.length, 3);
   assert.equal(res.paths.filter((p) => p.segments.some((s) => s.kind === 'arc')).length, 0, 'No cover notch arcs emitted');
 
-  // Item 12: 16 parametric glue lines (8 per piece) on glueMark layer
-  assert.equal(glueLines.length, 16, 'Exactly 16 parametric glue lines (8 base + 8 cover)');
-  assert.equal(res.paths.filter((p) => p.type === 'glueMark' && p.piece === 'base').length, 8);
-  assert.equal(res.paths.filter((p) => p.type === 'glueMark' && p.piece === 'cover').length, 8);
+  // Orange Line Fix (Build A): default scoreLineType === 'crease' emits 16 green crease edgeScore lines and 0 orange glueMark
+  const edgeScoreCreases = res.paths.filter((p) => p.type === 'crease' && p.feature === 'edgeScore');
+  assert.equal(glueLines.length, 0, 'Default 25050835 emits 0 orange glueMark lines (Orange Line Fix)');
+  assert.equal(edgeScoreCreases.length, 16, 'Exactly 16 parametric edgeScore crease lines (8 base + 8 cover)');
+  assert.equal(edgeScoreCreases.filter((p) => p.piece === 'base').length, 8);
+  assert.equal(edgeScoreCreases.filter((p) => p.piece === 'cover').length, 8);
+
+  // Perf mode emits alternating cut/crease teeth; legacy glueMark mode still emits 16 glueMark paths
+  const resPerf = tray25.build25050835({ A: 170, B: 270, H: 40, d: 0.5, seatD: 0.5, showGlueMarks: true, scoreLineType: 'perf' });
+  assert.ok(resPerf.paths.filter((p) => p.feature === 'edgeScore').length > 16, 'Perf mode emits multi-tooth perf segments');
+  assert.ok(resPerf.paths.some((p) => p.feature === 'edgeScore' && p.type === 'cut') && resPerf.paths.some((p) => p.feature === 'edgeScore' && p.type === 'crease'), 'Perf mode alternates cut and crease teeth');
+  const resLegacy = tray25.build25050835({ A: 170, B: 270, H: 40, d: 0.5, seatD: 0.5, showGlueMarks: true, scoreLineType: 'glueMark' });
+  assert.equal(resLegacy.paths.filter((p) => p.type === 'glueMark').length, 16, 'Legacy glueMark option still emits 16 glueMark paths');
 });
 
 test('Item 10: Cut-branch finding names BOTH pieces explicitly ("the base piece\'s rule ends on the interior of the cover piece\'s rule")', () => {
@@ -1344,9 +1355,9 @@ test('§12 Glue Mark 4 Dec Tilt-First Rule: tilts <=12mm angled mark on narrow f
 test('§13 Best-of-Both Formula & Patch Integrity: Section 22 hooks active in unpacked/app.js without blanket blank-size refusal', () => {
   const appCode = fs.readFileSync(path.join(ROOT, 'unpacked', 'app.js'), 'utf8');
   assert.ok(appCode.includes('splitParametricCutJunctions(n.paths,.05)'), 'Section 22.1 cut T-junction splitter active');
-  assert.ok(appCode.includes('e.GLC===.5&&Qe>.5?Qe:e.GLC'), 'Section 22.2 GLC=d corrugated fix active');
+  assert.ok(appCode.includes('e.GLCAuto!==!1&&e.GLC===.5&&Qe>.5?kt(Qe):e.GLC'), 'Section 22.2 EngView GlueCorr(d()) GLCAuto formula active');
   assert.ok(appCode.includes('GRID_STRIP_BOARD_MISMATCH'), 'Section 22.4 grid-insert N-1 + warnings active');
-  assert.ok(appCode.includes('msC4=3+2*'), 'Section 22.9 caliper-scaled 4C/6C relief pockets active');
+  assert.ok(appCode.includes('msUserChL=Number(e.trayCornerChL)>0?Number(e.trayCornerChL):4'), 'Section 22.9 parameterized 4C/6C "7" corner pockets active');
   assert.ok(appCode.includes('n.wallFold={family:String(e.boxType),delta:Number(e.d)}'), 'Section 22.10 wall-fold bend allowance active');
   assert.ok(appCode.includes('DFC:.75'), 'Section 22.8b default DFC = 0.75 mm active');
   assert.ok(!appCode.includes('burgerLidHeight:42'), 'Section 22.8a hardcoded burgerLidHeight=42 removed');
@@ -1594,6 +1605,100 @@ test('§16 Unified Top/Bottom Closures, 4 ECMA/FEFCO Library Styles, and Product
   assert.ok(appCode.includes('resolveUnifiedTopClosure') && appCode.includes('resolveUnifiedBottomClosure'), 'Section 25.3b unified Top/Bottom dispatch wired in app.js');
   assert.ok(appCode.includes('build1UpPdfProductionCommands') && appCode.includes('buildMontagePdfSummaryCommands'), 'Section 25.5 PDF production builders wired in app.js');
   assert.ok(appCode.includes('Production_Summary'), 'Section 25.5b3 Montage Production_Summary OCG wired in app.js');
+});
+
+test('§17 Unified Merge (Build A + Build B + EngView 21.00): 16 Build A families, Orange Line Fix, in-engine dedup, 0/3/5 gaps, rel6 parity, clean badge & single version', () => {
+  assert.ok(buildALib, 'unpacked/buildAFamilies.js loaded');
+  const expected15 = [
+    'sleeve-band', 'lock-tray-5', 'walls-lock-tray', 'ngon-body', 'drawer-box',
+    '02212312', '25071205', 'meal-box-2', 'tart-tray', 'burger-double-face',
+    'carrying-box', 'ice-cream-box', 'aquafit', 'seal-glued', 'detergent',
+  ];
+  assert.equal(buildALib.CATALOG_ENTRIES.length, 15, '15 Build A catalog families registered (+ 25050835 = 16)');
+  const makeMockCtx = (p) => {
+    const paths = [];
+    const dimensions = [];
+    const gmCfg = { show: p.showGlueMarks !== false, gmClear: 3, gmSpacing: 10 };
+    const pt = (x, y) => ({ x, y });
+    const ln = (type, p1, p2) => ({ kind: 'line', type, p1, p2 });
+    const poly = (type, pts) => {
+      const segs = [];
+      for (let i = 0; i < pts.length - 1; i++) {
+        if (Math.hypot(pts[i + 1].x - pts[i].x, pts[i + 1].y - pts[i].y) > 1e-6) segs.push(ln(type, pts[i], pts[i + 1]));
+      }
+      return segs;
+    };
+    const resObj = { A: p.A, B: p.B, H: p.H, d: p.d, GL: p.GL || 12, GLC: p.GLC ?? 0.5, GLA1: p.GLA1 ?? 75, DFC: p.DFC ?? 0.75, TEH: p.TEH ?? 15, TER: p.TER ?? 10, TEW: p.TEW ?? 0, LSC: 0.5, TEC: 0.5 };
+    return {
+      params: p,
+      resolved: resObj,
+      paths,
+      dimensions,
+      panels: [],
+      warnings: [],
+      runtimeMeta: {},
+      A: p.A, B: p.B, H: p.H, d: p.d,
+      GL: resObj.GL, GLC: resObj.GLC, GLA1: resObj.GLA1, DFC: resObj.DFC,
+      TEH: resObj.TEH, TER: resObj.TER, TEW: resObj.TEW, LSC: resObj.LSC, TEC: resObj.TEC,
+      showGlueMarks: gmCfg.show, gmCfg,
+      m: (pathObj) => { paths.push(pathObj); },
+      addPath: (pathObj) => { paths.push(pathObj); },
+      p: pt, g: ln, h: poly,
+      finalizeResult: (panels, dims) => ({ paths, panels: panels || [], dimensions: dims || dimensions, resolved: resObj }),
+    };
+  };
+  for (const id of expected15) {
+    assert.equal(typeof buildALib.handlers[id], 'function', `Handler present for ${id}`);
+    const entry = buildALib.CATALOG_ENTRIES.find((c) => c.id === id);
+    assert.ok(entry, `Catalog entry present for ${id}`);
+    const p = { A: 120, B: 80, H: 60, d: 0.5, GL: 12, GLC: 0.5, GLA1: 75, DFC: 0.75, TEH: 15, TER: 10, TEW: 0, showGlueMarks: true, scoreLineType: 'crease', ...(entry.defaultParams || {}), boxType: id };
+    const ctx = makeMockCtx(p);
+    const built = buildALib.handlers[id](ctx, p);
+    assert.ok(built && Array.isArray(built.paths) && built.paths.length >= 2, `${id} emits valid geometry paths`);
+  }
+
+  // Orange Line Fix on 02212312: default 'crease' has 0 orange glueMark; 'perf' emits perf teeth
+  const p022 = { boxType: '02212312', A: 170, B: 120, H: 40, d: 0.5, showGlueMarks: true, scoreLineType: 'crease' };
+  const r022Crease = buildALib.handlers['02212312'](makeMockCtx(p022), p022);
+  assert.equal(r022Crease.paths.filter((p) => p.type === 'glueMark').length, 0, '02212312 default crease emits 0 orange glueMark');
+  assert.ok(r022Crease.paths.filter((p) => p.type === 'crease').length >= 10, '02212312 default crease emits green score creases');
+
+  // In-engine collinear cut/crease dedup (keptAsCut / keptAsCrease)
+  const dupPaths = [
+    { type: 'cut', segments: [{ kind: 'line', type: 'cut', p1: { x: 0, y: 0 }, p2: { x: 100, y: 0 } }] },
+    { type: 'crease', segments: [{ kind: 'line', type: 'crease', p1: { x: 0, y: 0 }, p2: { x: 100, y: 0 } }] },
+    { type: 'cut', segments: [{ kind: 'line', type: 'cut', p1: { x: 0, y: 0 }, p2: { x: 0, y: 80 } }] },
+    { type: 'cut', segments: [{ kind: 'line', type: 'cut', p1: { x: 100, y: 0 }, p2: { x: 100, y: 80 } }] },
+    { type: 'cut', segments: [{ kind: 'line', type: 'cut', p1: { x: 0, y: 80 }, p2: { x: 100, y: 80 } }] },
+    { type: 'cut', segments: [{ kind: 'line', type: 'cut', p1: { x: 20, y: 40 }, p2: { x: 80, y: 40 } }] },
+    { type: 'crease', segments: [{ kind: 'line', type: 'crease', p1: { x: 20, y: 40 }, p2: { x: 80, y: 40 } }] },
+  ];
+  const dedup = buildALib.dedupOverlappingCutCrease({ paths: dupPaths });
+  assert.ok(dedup && dedup.report && dedup.report.keptAsCut.length === 1 && dedup.report.keptAsCrease.length === 1, 'In-engine collinear dedup tracks keptAsCut (perimeter) & keptAsCrease (interior)');
+
+  // 13 extra registry codes from Build A
+  const regCodes = buildALib.EXTRA_REGISTRY_ENTRIES.map((x) => x.code);
+  assert.equal(regCodes.length, 13, '13 extra Build A registry entries present');
+  for (const k of ['CHArcD', 'HsAngL', 'HsAngLA', 'HsAngR', 'HsAngRA', 'HsCurL', 'HsCurLA', 'HsCurR', 'HsCurRA', 'gableH', 'ngonClosure', 'trayCornerChL', 'trayCornerDxCh']) {
+    assert.ok(regCodes.includes(k), `Extra registry code ${k} present`);
+  }
+
+  // Unified source & bundle checks
+  const appCode = fs.readFileSync(path.join(ROOT, 'unpacked', 'app.js'), 'utf8');
+  const traySrc = fs.readFileSync(path.join(ROOT, 'src', 'engine', 'geometry', 'handlers', 'trayHandlers.ts'), 'utf8');
+  const regSrc = fs.readFileSync(path.join(ROOT, 'src', 'config', 'paramRegistry.generated.ts'), 'utf8');
+  const meta = JSON.parse(fs.readFileSync(path.join(ROOT, 'unpacked', 'build-meta.json'), 'utf8'));
+
+  assert.ok(appCode.includes('Double Wall Tray with Foot-Lock'), 'raised-back-tray renamed to Double Wall Tray with Foot-Lock');
+  assert.ok(appCode.includes('Geometry OK'), 'Clean pass badge uses Geometry OK');
+  assert.ok(appCode.includes('showDieStamp:!1'), 'showDieStamp defaults to false');
+  assert.ok(!appCode.includes('Glue marks >= 5 mm') && !appCode.includes('Glue marks ≥ 5 mm'), 'No stray >= 5 mm glue-mark wording');
+  assert.ok(!appCode.includes('EVD · EVR · EVB · EVC · EDX'), 'No false EVD/EVR/EVB/EVC/EDX export claim');
+  assert.ok(appCode.includes('dedupOverlappingCutCrease'), 'In-engine dedup wired directly inside Lo()');
+  assert.ok(appCode.includes('(i>=10&&o>=10)?Math.min(g,Math.max(3,Math.min(i*.3,o*.3))):Math.min(g,i*.24,o*.24)'), 'Unified 3.0 mm rel6 floor present in unpacked/app.js');
+  assert.ok(traySrc.includes('Math.min(cornerFlapReliefMM, Math.max(3, Math.min(wallH * 0.3, H * 0.3)))'), 'Unified 3.0 mm rel6 floor present in src/engine/geometry/handlers/trayHandlers.ts');
+  assert.ok(regSrc.includes('Cutting segment width') && regSrc.includes('Clearance, side flap, 0 / 3 / 5') && regSrc.includes('"code": "ZZ"') && regSrc.includes('"code": "carryHandleTopH"'), 'Registry preserves CSW, GMC (0/3/5), ZZ, carryHandleTopH');
+  assert.ok(meta.buildVersion && appCode.includes(meta.buildVersion), `Single matching buildVersion (${meta.buildVersion}) stamped in unpacked/app.js & build-meta.json`);
 });
 
 console.log(`\nSummary: ${passed} tests passed.`);

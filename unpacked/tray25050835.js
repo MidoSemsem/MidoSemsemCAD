@@ -100,6 +100,9 @@
       ? Number(rawParams.seatD)
       : TRAY_25050835_SEAT_META.defaultMM;
     const showGlueMarks = rawParams && rawParams.showGlueMarks !== undefined ? !!rawParams.showGlueMarks : true;
+    const rawScoreMode = String((rawParams && rawParams.scoreLineType) || 'crease').toLowerCase();
+    const scoreMode = rawScoreMode.indexOf('perf') === 0 ? 'perf' : rawScoreMode === 'gluemark' ? 'glueMark' : 'crease';
+    const perfPitch = Number(rawParams && rawParams.PERF) > 0 ? Number(rawParams.PERF) : 3;
 
     // Parametric dimensions derived from his 25050835 ratios (exact at 170 x 270 x 40):
     const baseWall = H;           // 40
@@ -150,14 +153,45 @@
     const cy5 = cy4 + coverFlap;        // 445
 
     const paths = [];
+    let scorePerfSeq = 0;
     const addCut = function (piece, x1, y1, x2, y2, shared) {
       paths.push(makeLinePath('cut', piece, x1, y1, x2, y2, shared));
     };
     const addCrease = function (piece, x1, y1, x2, y2) {
       paths.push(makeLinePath('crease', piece, x1, y1, x2, y2));
     };
+    // Orange Line Fix (Build A): edge score lines are executed as green crease (default)
+    // or alternating perf teeth — NOT orange glueMark (which would shorten them 3 mm clear).
     const addGlue = function (piece, x1, y1, x2, y2) {
-      paths.push(makeLinePath('glueMark', piece, x1, y1, x2, y2));
+      if (scoreMode === 'glueMark') {
+        const p = makeLinePath('glueMark', piece, x1, y1, x2, y2);
+        p.feature = 'edgeScore';
+        paths.push(p);
+        return;
+      }
+      if (scoreMode === 'perf') {
+        const L = Math.hypot(x2 - x1, y2 - y1);
+        if (L >= 2 * perfPitch) {
+          const ux = (x2 - x1) / L;
+          const uy = (y2 - y1) / L;
+          const tag = ++scorePerfSeq;
+          let n = 0;
+          for (let t = 0; t < L - 1e-9; t += perfPitch) {
+            const q = Math.min(perfPitch, L - t);
+            if (q <= 0.5) continue;
+            const ty = n % 2 === 0 ? 'cut' : 'crease';
+            const p = makeLinePath(ty, piece, x1 + ux * t, y1 + uy * t, x1 + ux * (t + q), y1 + uy * (t + q));
+            p.feature = 'edgeScore';
+            p.segments[0].perf = tag;
+            paths.push(p);
+            n++;
+          }
+          return;
+        }
+      }
+      const p = makeLinePath('crease', piece, x1, y1, x2, y2);
+      p.feature = 'edgeScore';
+      paths.push(p);
     };
 
     // Helper: emit one tray piece's closed cut loop (CCW) + 16 creases, returning its right/left edge coords
@@ -319,6 +353,7 @@
     const blankHeightMM = round4(Math.max(by5, cy5));
     const loops = verifyPieceLoops(paths);
     const glueCount = paths.filter(function (p) { return p.type === 'glueMark'; }).length;
+    const scoreCount = paths.filter(function (p) { return p.feature === 'edgeScore'; }).length;
 
     return {
       paths,
@@ -331,11 +366,14 @@
       blankHeightMM,
       loops,
       glueCount,
+      scoreCount,
+      scoreLineType: scoreMode,
       sharedKnifeX: round4(cx0),
       seatMeta: { ...TRAY_25050835_SEAT_META, valueMM: seatD },
       usedParams: {
         A, B, H, d,
         seatD,
+        scoreLineType: scoreMode,
         baseWall, baseFlap,
         coverA, coverB, coverWall, coverFlap,
         exposedBaseBelowMM: round4((baseWall + seatD) - coverWall),
@@ -358,7 +396,7 @@
       let minLen = Infinity;
       for (let i = 0; i < paths.length; i++) {
         const p = paths[i];
-        if (p.type !== 'cut') continue;
+        if (p.type !== 'cut' || p.feature === 'edgeScore') continue;
         for (let j = 0; j < p.segments.length; j++) {
           const s = p.segments[j];
           const belongs =

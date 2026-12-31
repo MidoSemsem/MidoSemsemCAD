@@ -783,8 +783,14 @@ export function buildTray6StandardDieLine(ctx: DieLineContext, raw: DieLineParam
       const yWall = baseAnchorY + dir * wallH;
       const yCorner = baseAnchorY + dir * cornerH;
 
-      const rel6 = Math.min(cornerFlapReliefMM, wallH * 0.24, H * 0.24);
-      const rel6Lid = Math.min(cornerFlapReliefMM, lidFlapH * 0.24, trayTPH * 0.24);
+      const rel6 =
+        wallH >= 10 && H >= 10
+          ? Math.min(cornerFlapReliefMM, Math.max(3, Math.min(wallH * 0.3, H * 0.3)))
+          : Math.min(cornerFlapReliefMM, wallH * 0.24, H * 0.24);
+      const rel6Lid =
+        lidFlapH >= 10 && trayTPH >= 10
+          ? Math.min(cornerFlapReliefMM, Math.max(3, Math.min(lidFlapH * 0.3, trayTPH * 0.3)))
+          : Math.min(cornerFlapReliefMM, lidFlapH * 0.24, trayTPH * 0.24);
       const taper6 =
         cornerFlapAngleMode === 'taper-15'
           ? Math.min((H - 2 * rel6) * 0.28, Math.max(0, wallH - rel6) * Math.tan(INDUSTRY_CONSTANTS.TRAY_4C_FLAP_TAPER_DEG * DEG2RAD))

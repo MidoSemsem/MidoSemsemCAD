@@ -2962,7 +2962,7 @@
         A: 140,
         B: 90,
         H: 32,
-        d: 0.4,
+        d: 0.5,
         isCorrugated: false,
         GL: 14,
         showGlueMarks: true,
