@@ -298,7 +298,7 @@ patchExact(
 patchExact(
   'UI Bridge: expose MidoSemsemCAD engine, rig, EVD/EVR multi-stream reader, library & component assembler on window.__MSCAD_ENGINE__',
   `dC=(typeof window<\`u\`&&window.__MSCAD_BUILD_VERSION__&&window.__MSCAD_BUILD_VERSION__!==\`__BUILD_VERSION__\`)?window.__MSCAD_BUILD_VERSION__:\`__MSCAD_EMBEDDED_VERSION__\`;`,
-  `dC=(typeof window<\`u\`&&window.__MSCAD_BUILD_VERSION__&&window.__MSCAD_BUILD_VERSION__!==\`__BUILD_VERSION__\`)?window.__MSCAD_BUILD_VERSION__:\`__MSCAD_EMBEDDED_VERSION__\`;typeof window<\`u\`&&(window.__MSCAD_ENGINE__={getCatalog:()=>dn,getAllCatalog:()=>dn,categories:ln,categoryOrder:un,defaults:gr,compute:Lo,verify:oo,paramMeta:ct,paramSpecs:ot,impose:G7,imposeSingleSheet:S7,imposeMetrics:C7,standardSheets:K5,defaultImpositionConfig:q5,defaultCostConfig:J7,effectiveGutter:f7,extractFaces:b5,buildRig3D:E5,importEvd:id,importCadFile:Xd,parseEvdBinary:Jc,readEvdLibrary:yl,readEvdGeometry:Kl,readAllEvdGeometry:ql,readOleStreams:Rc,assembleEvdComponents:b=>globalThis.__MSCAD_EVD__&&Pc(b)?globalThis.__MSCAD_EVD__.assembleEvdComponents(Rc(b),Kl,yl(b),Ts):null,listEvdDrawings:b=>Pc(b)?Rc(b).filter(s=>s.name===\`ZContents\`).map(s=>Jc(b,{streamPath:s.path})).filter(Boolean):[],verifyClosure3D:(rig,opts)=>globalThis.__MSCAD_FIXES__?globalThis.__MSCAD_FIXES__.verifyClosure3D(rig,opts):{passed:!0,errors:[],warnings:[]},fixes:globalThis.__MSCAD_FIXES__,evd:globalThis.__MSCAD_EVD__});`
+  `dC=(typeof window<\`u\`&&window.__MSCAD_BUILD_VERSION__&&window.__MSCAD_BUILD_VERSION__!==\`__BUILD_VERSION__\`)?window.__MSCAD_BUILD_VERSION__:\`__MSCAD_EMBEDDED_VERSION__\`;typeof window<\`u\`&&(window.__MSCAD_ENGINE__={getCatalog:()=>fn,getAllCatalog:()=>dn,categories:ln,categoryOrder:un,defaults:gr,compute:Lo,verify:oo,paramMeta:ct,paramSpecs:ot,impose:G7,imposeSingleSheet:S7,imposeMetrics:C7,standardSheets:K5,defaultImpositionConfig:q5,defaultCostConfig:J7,effectiveGutter:f7,extractFaces:b5,buildRig3D:E5,importEvd:id,importCadFile:Xd,parseEvdBinary:Jc,readEvdLibrary:yl,readEvdGeometry:Kl,readAllEvdGeometry:ql,readOleStreams:Rc,assembleEvdComponents:b=>globalThis.__MSCAD_EVD__&&Pc(b)?globalThis.__MSCAD_EVD__.assembleEvdComponents(Rc(b),Kl,yl(b),Ts):null,listEvdDrawings:b=>Pc(b)?Rc(b).filter(s=>s.name===\`ZContents\`).map(s=>Jc(b,{streamPath:s.path})).filter(Boolean):[],verifyClosure3D:(rig,opts)=>globalThis.__MSCAD_FIXES__?globalThis.__MSCAD_FIXES__.verifyClosure3D(rig,opts):{passed:!0,errors:[],warnings:[]},paramOwnership:globalThis.__MSCAD_FIXES__?globalThis.__MSCAD_FIXES__.PARAM_PRIMARY_OWNER:null,engView211016:globalThis.__MSCAD_FIXES__?globalThis.__MSCAD_FIXES__.ENGVIEW_21_10_16_REFERENCE:null,fixes:globalThis.__MSCAD_FIXES__,evd:globalThis.__MSCAD_EVD__});`
 );
 
 // Also hook active React state (`f`, `at`, `mt`, `I`, `L`, `z`, `B`, `Ge`, `Ke`) onto window.__MSCAD_STATE__
@@ -342,7 +342,7 @@ patchExact(
 patchExact(
   'UI (§2): Upgrade Library catalog (mh) with expanded visual cards, live search, active highlight, and ArrowUp/ArrowDown keyboard stepping with immediate live preview',
   `function mh({onOpen:e}){let[t,n]=(0,R.useState)(()=>Object.fromEntries(un.map(e=>[e,!1])));return(0,Z.jsxs)(\`div\`,{className:\`rounded-lg border border-slate-200 bg-white p-2 text-[12px] text-slate-700\`,"data-testid":\`system-tree\`,children:[(0,Z.jsxs)(\`div\`,{className:\`mb-1.5 flex items-center justify-between\`,children:[(0,Z.jsx)(\`span\`,{className:\`text-[11px] font-semibold uppercase tracking-wider text-slate-600\`,children:\`System packages\`}),(0,Z.jsxs)(\`span\`,{className:\`text-[10px] font-mono text-slate-400\`,children:[\`(\`,dn.length,\`)\`]})]}),un.map(r=>{let i=dn.filter(e=>e.category===r);if(i.length===0)return null;let a=t[r]!==!1;return(0,Z.jsxs)(\`div\`,{className:\`mb-1\`,children:[(0,Z.jsxs)(\`button\`,{type:\`button\`,"data-testid":\`system-tree-branch-\${r}\`,onClick:()=>n(e=>({...e,[r]:!a})),className:\`flex w-full items-center gap-1 rounded px-1 py-0.5 text-left font-semibold text-slate-800 hover:bg-slate-100\`,children:[a?(0,Z.jsx)(G,{className:\`h-3 w-3\`}):(0,Z.jsx)(te,{className:\`h-3 w-3\`}),(0,Z.jsx)(\`span\`,{className:\`truncate\`,children:ln[r]}),(0,Z.jsx)(\`span\`,{className:\`ml-auto text-[10px] font-mono text-slate-400\`,children:i.length})]}),a&&(0,Z.jsx)(\`div\`,{className:\`ml-3 border-l border-slate-200 pl-1\`,children:i.map(t=>(0,Z.jsxs)(\`button\`,{type:\`button\`,"data-testid":\`system-tree-row-\${t.id}\`,onClick:()=>e(String(t.id)),className:\`flex w-full items-center gap-1 rounded px-1 py-0.5 text-left text-slate-700 hover:bg-sky-50\`,children:[(0,Z.jsx)(Se,{className:\`h-3 w-3 text-slate-400\`}),(0,Z.jsx)(\`span\`,{className:\`truncate\`,children:t.label})]},t.id))})]},r)})]})}`,
-  `function mh({onOpen:e,activeId:msAct}){let[t,n]=(0,R.useState)(()=>Object.fromEntries(un.map(e=>[e,!0]))),[msQ,setMsQ]=(0,R.useState)(\`\`),msBoxRef=(0,R.useRef)(null),msCur=msAct||(typeof window<\`u\`&&window.__MSCAD_STATE__&&window.__MSCAD_STATE__.params?window.__MSCAD_STATE__.params.boxType:\`\`),msFiltered=un.flatMap(r=>dn.filter(item=>item.category===r&&(!msQ.trim()||(\`\${item.label} \${item.shortLabel||''} \${item.standardCode||''} \${item.id} \${ln[r]||''}\`).toLowerCase().includes(msQ.trim().toLowerCase())))),msOnKey=ev=>{if(ev.key!==\`ArrowDown\`&&ev.key!==\`ArrowUp\`)return;if(msFiltered.length===0)return;ev.preventDefault();let idx=msFiltered.findIndex(x=>String(x.id)===String(msCur)),nxt=ev.key===\`ArrowDown\`?(idx<0?0:(idx+1)%msFiltered.length):(idx<=0?msFiltered.length-1:idx-1),pick=msFiltered[nxt];if(pick){e(String(pick.id));setTimeout(()=>{let el=msBoxRef.current&&msBoxRef.current.querySelector(\`[data-testid="system-tree-row-\${pick.id}"]\`);el&&el.scrollIntoView&&el.scrollIntoView({block:\`nearest\`})},0)}};return(0,Z.jsxs)(\`div\`,{ref:msBoxRef,tabIndex:0,onKeyDown:msOnKey,className:\`rounded-lg border border-slate-200 bg-white p-2 text-[12px] text-slate-700 outline-none\`,"data-testid":\`system-tree\`,children:[(0,Z.jsxs)(\`div\`,{className:\`mb-1.5 flex items-center justify-between gap-1\`,children:[(0,Z.jsx)(\`span\`,{className:\`text-[11px] font-semibold uppercase tracking-wider text-slate-600\`,children:\`Templates\`}),(0,Z.jsxs)(\`span\`,{className:\`text-[10px] font-mono text-slate-400\`,children:[\`↑/↓ browse · \`,msFiltered.length,\`/\`,dn.length]})]}),(0,Z.jsx)(\`input\`,{type:\`search\`,value:msQ,onChange:ev=>setMsQ(ev.target.value),onKeyDown:msOnKey,placeholder:\`Search box or standard code…\`,"data-testid":\`library-search-input\`,className:\`mb-2 w-full rounded border border-slate-300 bg-slate-50 px-2 py-1 text-[11px] text-slate-800 focus:bg-white focus:border-sky-500 outline-none\`}),un.map(r=>{let i=msFiltered.filter(item=>item.category===r);if(i.length===0)return null;let a=msQ.trim().length>0||t[r]!==!1;return(0,Z.jsxs)(\`div\`,{className:\`mb-1.5\`,children:[(0,Z.jsxs)(\`button\`,{type:\`button\`,tabIndex:-1,"data-testid":\`system-tree-branch-\${r}\`,onClick:()=>n(prev=>({...prev,[r]:!a})),className:\`flex w-full items-center gap-1 rounded px-1 py-0.5 text-left text-[11px] font-semibold text-slate-800 bg-slate-50 hover:bg-slate-100\`,children:[a?(0,Z.jsx)(G,{className:\`h-3 w-3\`}):(0,Z.jsx)(te,{className:\`h-3 w-3\`}),(0,Z.jsx)(\`span\`,{className:\`truncate\`,children:ln[r]}),(0,Z.jsx)(\`span\`,{className:\`ml-auto text-[10px] font-mono text-slate-400\`,children:i.length})]}),a&&(0,Z.jsx)(\`div\`,{className:\`mt-0.5 ml-1.5 border-l border-slate-200 pl-1.5 space-y-0.5\`,children:i.map(item=>{let isAct=String(item.id)===String(msCur);return(0,Z.jsxs)(\`button\`,{type:\`button\`,"data-testid":\`system-tree-row-\${item.id}\`,"data-active":isAct?\`true\`:\`false\`,onClick:()=>e(String(item.id)),className:\`flex w-full items-center justify-between gap-1.5 rounded px-1.5 py-1 text-left transition-colors \${isAct?\`bg-sky-600 text-white font-semibold shadow-xs\`:\`text-slate-700 hover:bg-sky-50\`}\`,children:[(0,Z.jsxs)(\`span\`,{className:\`flex items-center gap-1.5 min-w-0\`,children:[(0,Z.jsx)(Se,{className:\`h-3 w-3 shrink-0 \${isAct?\`text-sky-100\`:\`text-slate-400\`}\`}),(0,Z.jsx)(\`span\`,{className:\`truncate text-[11.5px]\`,children:item.label})]}),item.standardCode&&(0,Z.jsx)(\`span\`,{className:\`shrink-0 rounded px-1 py-0.5 text-[9px] font-mono \${isAct?\`bg-sky-700 text-sky-100\`:\`bg-slate-100 text-slate-500\`}\`,children:item.standardCode})]},item.id)})})]},r)})]})}`
+  `function mh({onOpen:e,activeId:msAct}){let[t,n]=(0,R.useState)(()=>Object.fromEntries(un.map(e=>[e,!0]))),[msQ,setMsQ]=(0,R.useState)(\`\`),msBoxRef=(0,R.useRef)(null),msCur=msAct||(typeof window<\`u\`&&window.__MSCAD_STATE__&&window.__MSCAD_STATE__.params?window.__MSCAD_STATE__.params.boxType:\`\`),msFiltered=un.flatMap(r=>fn.filter(item=>item.category===r&&(!msQ.trim()||(\`\${item.label} \${item.shortLabel||''} \${item.standardCode||''} \${item.id} \${ln[r]||''}\`).toLowerCase().includes(msQ.trim().toLowerCase())))),msOnKey=ev=>{if(ev.key!==\`ArrowDown\`&&ev.key!==\`ArrowUp\`)return;if(msFiltered.length===0)return;ev.preventDefault();let idx=msFiltered.findIndex(x=>String(x.id)===String(msCur)),nxt=ev.key===\`ArrowDown\`?(idx<0?0:(idx+1)%msFiltered.length):(idx<=0?msFiltered.length-1:idx-1),pick=msFiltered[nxt];if(pick){e(String(pick.id));setTimeout(()=>{let el=msBoxRef.current&&msBoxRef.current.querySelector(\`[data-testid="system-tree-row-\${pick.id}"]\`);el&&el.scrollIntoView&&el.scrollIntoView({block:\`nearest\`})},0)}};return(0,Z.jsxs)(\`div\`,{ref:msBoxRef,tabIndex:0,onKeyDown:msOnKey,className:\`rounded-lg border border-slate-200 bg-white p-2 text-[12px] text-slate-700 outline-none\`,"data-testid":\`system-tree\`,children:[(0,Z.jsxs)(\`div\`,{className:\`mb-1.5 flex items-center justify-between gap-1\`,children:[(0,Z.jsx)(\`span\`,{className:\`text-[11px] font-semibold uppercase tracking-wider text-slate-600\`,children:\`Templates\`}),(0,Z.jsxs)(\`span\`,{className:\`text-[10px] font-mono text-slate-400\`,children:[\`↑/↓ browse · \`,msFiltered.length,\`/\`,fn.length]})]}),(0,Z.jsx)(\`input\`,{type:\`search\`,value:msQ,onChange:ev=>setMsQ(ev.target.value),onKeyDown:msOnKey,placeholder:\`Search box or standard code…\`,"data-testid":\`library-search-input\`,className:\`mb-2 w-full rounded border border-slate-300 bg-slate-50 px-2 py-1 text-[11px] text-slate-800 focus:bg-white focus:border-sky-500 outline-none\`}),un.map(r=>{let i=msFiltered.filter(item=>item.category===r);if(i.length===0)return null;let a=msQ.trim().length>0||t[r]!==!1;return(0,Z.jsxs)(\`div\`,{className:\`mb-1.5\`,children:[(0,Z.jsxs)(\`button\`,{type:\`button\`,tabIndex:-1,"data-testid":\`system-tree-branch-\${r}\`,onClick:()=>n(prev=>({...prev,[r]:!a})),className:\`flex w-full items-center gap-1 rounded px-1 py-0.5 text-left text-[11px] font-semibold text-slate-800 bg-slate-50 hover:bg-slate-100\`,children:[a?(0,Z.jsx)(G,{className:\`h-3 w-3\`}):(0,Z.jsx)(te,{className:\`h-3 w-3\`}),(0,Z.jsx)(\`span\`,{className:\`truncate\`,children:ln[r]}),(0,Z.jsx)(\`span\`,{className:\`ml-auto text-[10px] font-mono text-slate-400\`,children:i.length})]}),a&&(0,Z.jsx)(\`div\`,{className:\`mt-0.5 ml-1.5 border-l border-slate-200 pl-1.5 space-y-0.5\`,children:i.map(item=>{let isAct=String(item.id)===String(msCur);return(0,Z.jsxs)(\`button\`,{type:\`button\`,"data-testid":\`system-tree-row-\${item.id}\`,"data-active":isAct?\`true\`:\`false\`,onClick:()=>e(String(item.id)),className:\`flex w-full items-center justify-between gap-1.5 rounded px-1.5 py-1 text-left transition-colors \${isAct?\`bg-sky-600 text-white font-semibold shadow-xs\`:\`text-slate-700 hover:bg-sky-50\`}\`,children:[(0,Z.jsxs)(\`span\`,{className:\`flex items-center gap-1.5 min-w-0\`,children:[(0,Z.jsx)(Se,{className:\`h-3 w-3 shrink-0 \${isAct?\`text-sky-100\`:\`text-slate-400\`}\`}),(0,Z.jsx)(\`span\`,{className:\`truncate text-[11.5px]\`,children:item.label})]}),item.standardCode&&(0,Z.jsx)(\`span\`,{className:\`shrink-0 rounded px-1 py-0.5 text-[9px] font-mono \${isAct?\`bg-sky-700 text-sky-100\`:\`bg-slate-100 text-slate-500\`}\`,children:item.standardCode})]},item.id)})})]},r)})]})}`
 );
 patchExact(
   'UI: Make dock-panel-column float cleanly over workspace without reflowing CAD canvas',
@@ -875,17 +875,17 @@ patchExact(
   `if(l===\`grid-insert\`){let pn=(i=r.panels.find(p=>e>=p.x0-2&&e<=p.x1+2))==null?r.panels[0]:i,slotW=Number(((n.gridBoardT??n.d)+.2).toFixed(2)),s=pn?{minX:pn.x0,maxX:pn.x1,minY:a.minY,maxY:a.maxY,width:pn.width,height:a.height}:a;return{componentId:\`divider-strip\`,title:\`Cross-Partition Divider (\${pn?pn.label:\`Strips\`})\`,subtitle:\`A = \${n.A} mm, B = \${n.B} mm, H = \${n.H} mm, Slot = \${slotW} mm, Board d = \${n.d} mm\`,primaryParamIds:[\`A\`,\`B\`,\`H\`,\`d\`],parameters:c([\`A\`,\`B\`,\`H\`,\`d\`]),highlightBounds:s,highlightPathIndices:Bg(r,s,e,t),anchorPoint:{x:e,y:t}}}if(l===\`paper-bag\`||l===\`bag-evf93020\`){`
 );
 
-// 12.5: Remove Octagonal Tray (octagon-tray) from catalog and box registry
+// 12.5: Explicitly gate retired families (octagon-tray & tray-6-double-lid) in dn with disabledReason while keeping handlers alive for saved projects
 patchExact(
-  'Section 12.5a (fn): remove octagon-tray from template catalog',
-  `,{id:\`octagon-tray\`,label:\`Octagonal Tray\`,shortLabel:\`Octagon\`,standardCode:\`\`,category:\`trays-mailers\`,supportsCorrugated:!0,filePrefix:\`OctagonTray\`,description:\`His 0459 octagonal tray: two mirrored parts, each a base A x B with creases on three sides and a cut on the fourth, two walls of depth H ending 2.83 short with an 11.69 relief, a 45 degree corner cut of length H closed by an 8.02 short cut, and a lock tab at each corner - cut on three sides, hinged on the fourth. All 26 of his piece-1 segments are reproduced at his own numbers. The 25 mm gap between the two mirrored parts is our number, not his: his file carries one part at one size.\`,defaultParams:{creaseEndRelief:0,boxType:\`octagon-tray\`,A:191.81,B:494.33,H:188.97,d:.5,isCorrugated:!1,GLC:.5,LSC:.5,TEC:.5,DFC:1,showThumbNotch:!1,showGlueMarks:!1}}`,
-  ``
+  'Section 12.5a (dn): gate octagon-tray with disabled:true and documented disabledReason (keep handler alive for existing projects)',
+  `,{id:\`octagon-tray\`,label:\`Octagonal Tray\`,shortLabel:\`Octagon\`,standardCode:\`\`,category:\`trays-mailers\`,supportsCorrugated:!0,filePrefix:\`OctagonTray\`,`,
+  `,{id:\`octagon-tray\`,label:\`Octagonal Tray\`,shortLabel:\`Octagon\`,standardCode:\`\`,category:\`trays-mailers\`,disabled:!0,disabledReason:\`Mido, 2026-12-24: off the shelf. Disabled, not deleted — handler stays alive for existing projects.\`,supportsCorrugated:!0,filePrefix:\`OctagonTray\`,`
 );
 
 patchExact(
-  'Section 12.5b (ma): unregister octagon-tray handler from box registry',
-  `var ma=new Xe;jr(ma),Fr(ma),oi(ma),li(ma),Ti(ma),Ai(ma),Ni(ma),Fi(ma),$i(ma),aa(ma),pa(ma);`,
-  `var ma=new Xe;jr(ma),Fr(ma),oi(ma),li(ma),Ti(ma),Ai(ma),Ni(ma),Fi(ma),$i(ma),aa(ma);`
+  'Section 12.5b (dn): gate tray-6-double-lid with disabled:true and documented 1.94° sharp-tip defect reason (keep handler alive)',
+  `,{id:\`tray-6-double-lid\`,label:\`Roll-Over Mailer Box\`,shortLabel:\`Mailer / Pizza\`,standardCode:\`FEFCO 0427\`,category:\`trays-mailers\`,supportsCorrugated:!0,filePrefix:\`MailerDoubleWall\`,`,
+  `,{id:\`tray-6-double-lid\`,label:\`Roll-Over Mailer Box\`,shortLabel:\`Mailer / Pizza\`,standardCode:\`FEFCO 0427\`,category:\`trays-mailers\`,disabled:!0,disabledReason:\`Mido, 2026-12-24: off the shelf (1.94° sharp-tip defect in four ear corners). Disabled, not deleted — handler stays alive for existing projects.\`,supportsCorrugated:!0,filePrefix:\`MailerDoubleWall\`,`
 );
 
 // 12.6c: Verifier conflict reporting summary
@@ -1653,9 +1653,9 @@ patchExact(
   `defaultParams:{boxType:\`sleeve-tray\`,A:140,B:90,H:35,d:.5,isCorrugated:!1,GLC:.5,GLCAuto:!0,LSC:.5,TEC:.5,DFC:.75,GL:10,cornerFlapReliefMM:4,trayCornerChL:4,trayCornerDxCh:4,`
 );
 patchExact(
-  'Section 26.2g (dn): append all 15 Build A active box families into template catalog',
+  'Section 26.2g (dn/fn): append all 15 Build A active box families into template catalog and filter disabled families from active fn',
   `...(globalThis.__MSCAD_EXTENDED__?globalThis.__MSCAD_EXTENDED__.NEW_CATALOG_ENTRIES:[])],fn=dn,`,
-  `...(globalThis.__MSCAD_EXTENDED__?globalThis.__MSCAD_EXTENDED__.NEW_CATALOG_ENTRIES:[]),...(globalThis.__MSCAD_BUILD_A__?globalThis.__MSCAD_BUILD_A__.CATALOG_ENTRIES:[])],fn=dn,`
+  `...(globalThis.__MSCAD_EXTENDED__?globalThis.__MSCAD_EXTENDED__.NEW_CATALOG_ENTRIES:[]),...(globalThis.__MSCAD_BUILD_A__?globalThis.__MSCAD_BUILD_A__.CATALOG_ENTRIES:[])],fn=dn.filter(e=>!e.disabled),`
 );
 
 // 26.3 (bn, ma, ct, __MSCAD_ENGINE__): Preserve defaults, register handlers, add 13 registry codes, update GMC wording
@@ -1714,6 +1714,78 @@ patchExact(
   'Section 26.6b (resolveImposeGapsES3): standardize stripping gaps strictly to 3.0 mm duplex / 5.0 mm corrugated (0 / 3 / 5 everywhere)',
   `if (c.imposeGutterMode === "auto-stripping") baseGutter = isCorr ? Math.max(8.0, roundHalf(3.0 * dVal)) : (isBurger ? 5.0 : 4.0);`,
   `if (c.imposeGutterMode === "auto-stripping") baseGutter = isCorr ? 5.0 : 3.0;`
+);
+
+// ============================================================================
+// SECTION 27: Single Primary Owner Panel Enforcement & Non-Destructive Legacy Code Adapter
+// ============================================================================
+// 27.1 (Lo): Non-destructive legacyStudioCode migration on open/compute (never overwrites user-saved canonical values)
+patchExact(
+  'Section 27.1 (Lo): apply non-destructive legacyStudioCode migration adapter before geometry evaluation',
+  `function Lo(e){let t=Io[String(e.boxType)];if(t)throw Error(t);`,
+  `function Lo(e){if(e&&globalThis.__MSCAD_FIXES__&&typeof globalThis.__MSCAD_FIXES__.migrateLegacyProjectParams===\`function\`){let msMig=globalThis.__MSCAD_FIXES__.migrateLegacyProjectParams(e);if(msMig&&msMig.migrated&&msMig.migrated.length>0)e=msMig.params}let t=Io[String(e.boxType)];if(t)throw Error(t);`
+);
+
+// 27.2 (DS): Assign single Primary Owner Panel data-dock-group + wt(...) visibility guard to all 12 previously unguarded cards
+patchExact(
+  'Section 27.2a (DS): scope Advanced (classified) card strictly to Add-ons owner panel',
+  `children:[pg().length>0&&(0,Z.jsxs)(\`div\`,{className:\`border border-slate-200 rounded-lg overflow-hidden\`,children:[(0,Z.jsx)(\`div\`,{className:\`px-2.5 py-1`,
+  `children:[pg().length>0&&(0,Z.jsxs)(\`div\`,{"data-dock-group":\`addons\`,className:\`border border-slate-200 rounded-lg overflow-hidden \${wt(\`addons\`)?\`\`:\`hidden\`}\`,children:[(0,Z.jsx)(\`div\`,{className:\`px-2.5 py-1`
+);
+patchExact(
+  'Section 27.2b (DS): scope Snap Lock Bottom card strictly to Base owner panel',
+  `}),ar&&(0,Z.jsxs)(\`div\`,{className:\`border border-slate-200 rounded-lg overflow-hidden\`,children:[(0,Z.jsxs)(\`div\`,{className:\`px-2.5 py-1.5 bg-slate-50/80 border-b border-slate-2`,
+  `}),ar&&(0,Z.jsxs)(\`div\`,{"data-dock-group":\`base\`,className:\`border border-slate-200 rounded-lg overflow-hidden \${wt(\`base\`)?\`\`:\`hidden\`}\`,children:[(0,Z.jsxs)(\`div\`,{className:\`px-2.5 py-1.5 bg-slate-50/80 border-b border-slate-2`
+);
+patchExact(
+  'Section 27.2c (DS): scope Simple Carton Flaps (RSC) card strictly to Dust flap (flaps) owner panel',
+  `}),or&&(0,Z.jsxs)(\`div\`,{className:\`border border-slate-200 rounded-lg overflow-hidden\`,children:[(0,Z.jsxs)(\`div\`,{className:\`px-2.5 py-1.5 bg-slate-50/80 border-b border-slate-2`,
+  `}),or&&(0,Z.jsxs)(\`div\`,{"data-dock-group":\`flaps\`,className:\`border border-slate-200 rounded-lg overflow-hidden \${wt(\`flaps\`)?\`\`:\`hidden\`}\`,children:[(0,Z.jsxs)(\`div\`,{className:\`px-2.5 py-1.5 bg-slate-50/80 border-b border-slate-2`
+);
+patchExact(
+  'Section 27.2d (DS): scope Carry Handle (Gable Top) card strictly to Add-ons owner panel',
+  `}),mr&&(0,Z.jsxs)(\`div\`,{className:\`border border-slate-200 rounded-lg overflow-hidden\`,children:[(0,Z.jsxs)(\`div\`,{className:\`px-2.5 py-1.5 bg-slate-50/80 border-b border-slate-2`,
+  `}),mr&&(0,Z.jsxs)(\`div\`,{"data-dock-group":\`addons\`,className:\`border border-slate-200 rounded-lg overflow-hidden \${wt(\`addons\`)?\`\`:\`hidden\`}\`,children:[(0,Z.jsxs)(\`div\`,{className:\`px-2.5 py-1.5 bg-slate-50/80 border-b border-slate-2`
+);
+patchExact(
+  'Section 27.2e (DS): scope Buffer Wall Lip Height (top-b140200) card strictly to Dust flap (flaps) owner panel',
+  `}),e.boxType===\`top-b140200\`&&(0,Z.jsx)(\`div\`,{className:\`border border-slate-200 rounded-lg px-2.5 py-2\`,children:(0,Z.jsx)(wS,{code:lt.TPH,label:\`Lip Height`,
+  `}),e.boxType===\`top-b140200\`&&(0,Z.jsx)(\`div\`,{"data-dock-group":\`flaps\`,className:\`border border-slate-200 rounded-lg px-2.5 py-2 \${wt(\`flaps\`)?\`\`:\`hidden\`}\`,children:(0,Z.jsx)(wS,{code:lt.TPH,label:\`Lip Height`
+);
+patchExact(
+  'Section 27.2f (DS): scope 4C/6C Tray card strictly to Corners owner panel',
+  `}),Vn&&(0,Z.jsxs)(\`div\`,{className:\`border border-slate-200 rounded-lg overflow-hidden\`,children:[(0,Z.jsxs)(\`div\`,{className:\`px-2.5 py-1.5 bg-slate-50/80 border-b border-slate-2`,
+  `}),Vn&&(0,Z.jsxs)(\`div\`,{"data-dock-group":\`corners\`,className:\`border border-slate-200 rounded-lg overflow-hidden \${wt(\`corners\`)?\`\`:\`hidden\`}\`,children:[(0,Z.jsxs)(\`div\`,{className:\`px-2.5 py-1.5 bg-slate-50/80 border-b border-slate-2`
+);
+patchExact(
+  'Section 27.2g (DS): scope Paper Bag card strictly to Dust flap (flaps) owner panel (visible on bag rail)',
+  `}),Jn&&(0,Z.jsxs)(\`div\`,{className:\`border border-slate-200 rounded-lg overflow-hidden\`,children:[(0,Z.jsxs)(\`div\`,{className:\`px-2.5 py-1.5 bg-slate-50/80 border-b border-slate-2`,
+  `}),Jn&&(0,Z.jsxs)(\`div\`,{"data-dock-group":\`flaps\`,className:\`border border-slate-200 rounded-lg overflow-hidden \${wt(\`flaps\`)?\`\`:\`hidden\`}\`,children:[(0,Z.jsxs)(\`div\`,{className:\`px-2.5 py-1.5 bg-slate-50/80 border-b border-slate-2`
+);
+patchExact(
+  'Section 27.2h (DS): scope Paper Cup Fan card strictly to Dust flap (flaps) owner panel',
+  `}),Dn&&(0,Z.jsxs)(\`div\`,{className:\`border border-slate-200 rounded-lg overflow-hidden\`,children:[(0,Z.jsxs)(\`div\`,{className:\`px-2.5 py-1.5 bg-slate-50/80 border-b border-slate-2`,
+  `}),Dn&&(0,Z.jsxs)(\`div\`,{"data-dock-group":\`flaps\`,className:\`border border-slate-200 rounded-lg overflow-hidden \${wt(\`flaps\`)?\`\`:\`hidden\`}\`,children:[(0,Z.jsxs)(\`div\`,{className:\`px-2.5 py-1.5 bg-slate-50/80 border-b border-slate-2`
+);
+patchExact(
+  'Section 27.2i (DS): scope Fries Scoop Packet card strictly to Dust flap (flaps) owner panel',
+  `}),On&&(0,Z.jsxs)(\`div\`,{className:\`border border-slate-200 rounded-lg overflow-hidden\`,children:[(0,Z.jsxs)(\`div\`,{className:\`px-2.5 py-1.5 bg-slate-50/80 border-b border-slate-2`,
+  `}),On&&(0,Z.jsxs)(\`div\`,{"data-dock-group":\`flaps\`,className:\`border border-slate-200 rounded-lg overflow-hidden \${wt(\`flaps\`)?\`\`:\`hidden\`}\`,children:[(0,Z.jsxs)(\`div\`,{className:\`px-2.5 py-1.5 bg-slate-50/80 border-b border-slate-2`
+);
+patchExact(
+  'Section 27.2j (DS): scope Imported CAD (Exact) card strictly to Board owner panel',
+  `}),kn&&e.customImported&&(0,Z.jsxs)(\`div\`,{className:\`border border-sky-200 bg-sky-50/40 rounded-lg overflow-hidden\`,children:[(0,Z.jsxs)(\`div\`,{className:`,
+  `}),kn&&e.customImported&&(0,Z.jsxs)(\`div\`,{"data-dock-group":\`board\`,className:\`border border-sky-200 bg-sky-50/40 rounded-lg overflow-hidden \${wt(\`board\`)?\`\`:\`hidden\`}\`,children:[(0,Z.jsxs)(\`div\`,{className:`
+);
+patchExact(
+  'Section 27.2k (DS): scope Display Box card strictly to Add-ons owner panel',
+  `}),e.boxType===\`display-box\`&&(0,Z.jsxs)(\`div\`,{className:\`border border-slate-200 rounded-lg overflow-hidden\`,children:[(0,Z.jsx)(\`div\`,{className:\`px-2.5 py-1`,
+  `}),e.boxType===\`display-box\`&&(0,Z.jsxs)(\`div\`,{"data-dock-group":\`addons\`,className:\`border border-slate-200 rounded-lg overflow-hidden \${wt(\`addons\`)?\`\`:\`hidden\`}\`,children:[(0,Z.jsx)(\`div\`,{className:\`px-2.5 py-1`
+);
+patchExact(
+  'Section 27.2l (DS): tag Hanger Hole card with data-dock-group:"addons"',
+  `}),nr&&(0,Z.jsxs)(\`div\`,{className:\`border border-slate-200 rounded-lg overflow-hidden \${wt(\`locks\`)?\`\`:\`hidden\`}\`,children:[(0,Z.jsxs)(\`div\`,{className:\`px-2.5 py-1.5 bg-slate-50`,
+  `}),nr&&(0,Z.jsxs)(\`div\`,{"data-dock-group":\`addons\`,className:\`border border-slate-200 rounded-lg overflow-hidden \${wt(\`locks\`)?\`\`:\`hidden\`}\`,children:[(0,Z.jsxs)(\`div\`,{className:\`px-2.5 py-1.5 bg-slate-50`
 );
 
 // 26.7 (Versioning): Stamp ONE matching version-timestamp-commitHash into unpacked/app.js and unpacked/build-meta.json

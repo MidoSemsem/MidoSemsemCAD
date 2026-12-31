@@ -1701,8 +1701,122 @@ test('§17 Unified Merge (Build A + Build B + EngView 21.00): 16 Build A familie
   assert.ok(meta.buildVersion && appCode.includes(meta.buildVersion), `Single matching buildVersion (${meta.buildVersion}) stamped in unpacked/app.js & build-meta.json`);
 });
 
+test('§18 Single Primary Owner Panel & Quick Parameter Jump routing (zero cross-panel duplication)', () => {
+  assert.ok(fixes.PARAM_PRIMARY_OWNER && typeof fixes.resolveOwnerForCode === 'function', 'PARAM_PRIMARY_OWNER & resolveOwnerForCode exported');
+  const validDocks = new Set(['package', 'flaps', 'tuckend', 'glue', 'base', 'corners', 'addons', 'board']);
+  const entries = Object.values(fixes.PARAM_PRIMARY_OWNER);
+  assert.ok(entries.length >= 40, `At least 40 canonical parameters registered (got ${entries.length})`);
+  for (const e of entries) {
+    assert.ok(validDocks.has(e.ownerDock), `${e.code} maps to valid single ownerDock (${e.ownerDock})`);
+  }
+
+  // Exact target owner panel checks for prompt-specified codes
+  assert.equal(fixes.resolveOwnerForCode('A', 'crash-lock').ownerDock, 'package');
+  assert.equal(fixes.resolveOwnerForCode('B', 'crash-lock').ownerDock, 'package');
+  assert.equal(fixes.resolveOwnerForCode('H', 'crash-lock').ownerDock, 'package');
+  assert.equal(fixes.resolveOwnerForCode('DFH', 'crash-lock').ownerDock, 'flaps');
+  assert.equal(fixes.resolveOwnerForCode('TEH', 'crash-lock').ownerDock, 'tuckend');
+  assert.equal(fixes.resolveOwnerForCode('GL', 'crash-lock').ownerDock, 'glue');
+  assert.equal(fixes.resolveOwnerForCode('SNT', 'crash-lock').ownerDock, 'base');
+  assert.equal(fixes.resolveOwnerForCode('CLPA', 'crash-lock').ownerDock, 'base');
+  assert.equal(fixes.resolveOwnerForCode('d()', 'crash-lock').ownerDock, 'board');
+  assert.equal(fixes.resolveOwnerForCode('d()', 'crash-lock').code, 'd');
+
+  // Family-scoped override: bags hide glue dock -> GL routes to flaps
+  assert.equal(fixes.resolveOwnerForCode('GL', 'paper-bag').ownerDock, 'flaps');
+  assert.equal(fixes.resolveOwnerForCode('DxT', 'tray-6-glued').ownerDock, 'corners');
+
+  // Legacy Studio aliases resolve to canonical code & owner panel
+  assert.equal(fixes.resolveOwnerForCode('TH', 'tuck-end').code, 'TEH');
+  assert.equal(fixes.resolveOwnerForCode('TH', 'tuck-end').ownerDock, 'tuckend');
+  assert.equal(fixes.resolveOwnerForCode('EXT', 'crash-lock').code, 'Ext');
+  assert.equal(fixes.resolveOwnerForCode('EXT', 'crash-lock').ownerDock, 'base');
+  assert.equal(fixes.resolveOwnerForCode('SFH', 'simple-carton').code, 'FH');
+  assert.equal(fixes.resolveOwnerForCode('Slot', 'simple-carton').code, 'SW');
+
+  // Verify DS panel guards in built unpacked/app.js
+  const appCode = fs.readFileSync(path.join(ROOT, 'unpacked', 'app.js'), 'utf8');
+  assert.ok(appCode.includes('ar&&(0,Z.jsxs)(`div`,{"data-dock-group":`base`,className:`border border-slate-200 rounded-lg overflow-hidden ${wt(`base`)?``:`hidden`}`'), 'Snap Lock Bottom guarded strictly to base');
+  assert.ok(appCode.includes('Vn&&(0,Z.jsxs)(`div`,{"data-dock-group":`corners`,className:`border border-slate-200 rounded-lg overflow-hidden ${wt(`corners`)?``:`hidden`}`'), '4C/6C Tray guarded strictly to corners');
+  assert.ok(appCode.includes('Jn&&(0,Z.jsxs)(`div`,{"data-dock-group":`flaps`,className:`border border-slate-200 rounded-lg overflow-hidden ${wt(`flaps`)?``:`hidden`}`'), 'Paper Bag guarded strictly to flaps');
+});
+
+test('§19 Non-destructive legacyStudioCode migration preserves user-saved canonical project values', () => {
+  assert.equal(typeof fixes.migrateLegacyProjectParams, 'function');
+  // Case 1: Old project only has legacy keys -> populates canonical keys
+  const oldProj = { boxType: 'crash-lock', A: 120, B: 80, H: 150, TH: 18, EXT: 6 };
+  const mig1 = fixes.migrateLegacyProjectParams(oldProj);
+  assert.equal(mig1.params.TEH, 18, 'Legacy TH migrates to TEH when TEH absent');
+  assert.equal(mig1.params.Ext, 6, 'Legacy EXT migrates to Ext when Ext absent');
+  assert.deepEqual(mig1.migrated.map((m) => m.to).sort(), ['Ext', 'TEH']);
+
+  // Case 2: Saved project already has user-edited canonical TEH=24 alongside stale TH=12 -> MUST NOT overwrite TEH!
+  const userProj = { boxType: 'crash-lock', A: 120, B: 80, H: 150, TH: 12, TEH: 24, EXT: 5, Ext: 9 };
+  const mig2 = fixes.migrateLegacyProjectParams(userProj);
+  assert.equal(mig2.params.TEH, 24, 'User-saved canonical TEH is NEVER overwritten by legacy TH');
+  assert.equal(mig2.params.Ext, 9, 'User-saved canonical Ext is NEVER overwritten by legacy EXT');
+  assert.equal(mig2.migrated.length, 0);
+});
+
+test('§20 Prinect / EngView 21.10.16 verified reference mappings vs explicit UNVERIFIED gating', () => {
+  const ref = fixes.ENGVIEW_21_10_16_REFERENCE;
+  assert.ok(ref, 'ENGVIEW_21_10_16_REFERENCE exported');
+  assert.equal(
+    ref.helpUrl,
+    'https://www.engview.com/online_help/21.10.16/prinect_package_designer/en/home.htm#t=default.htm',
+    'Help URL points to EngView 21.10.16 Online Help'
+  );
+  assert.equal(Object.keys(ref.fluteTable).length, 11, 'All 11 EngView 21.10.16 flute types documented (flF..flACC)');
+
+  // Verified GLWidth(a) and SlotWidth(a) ladders from EngView 21.10.16
+  assert.equal(ref.evalGLWidthForFlute('flF'), 25);
+  assert.equal(ref.evalGLWidthForFlute('flE'), 25);
+  assert.equal(ref.evalGLWidthForFlute('flB'), 30);
+  assert.equal(ref.evalGLWidthForFlute('flC'), 30);
+  assert.equal(ref.evalGLWidthForFlute('flEB'), 30);
+  assert.equal(ref.evalGLWidthForFlute('flA'), 35);
+  assert.equal(ref.evalGLWidthForFlute('flEC'), 35);
+  assert.equal(ref.evalGLWidthForFlute('flBC'), 40);
+  assert.equal(ref.evalGLWidthForFlute('flBCB'), 50);
+  assert.equal(ref.evalGLWidthForFlute('flACC'), 70);
+  assert.equal(ref.evalSlotWidthForFlute('flE'), 3);
+  assert.equal(ref.evalSlotWidthForFlute('flC'), 6);
+  assert.equal(ref.evalSlotWidthForFlute('flBC'), 10);
+  assert.equal(ref.evalSlotWidthForFlute('flACC'), 15);
+  assert.equal(ref.evalGlueCorr(0.5), 0.5);
+  assert.equal(ref.evalGlueCorr(1.5), 0.0);
+
+  // Explicitly UNVERIFIED / undefined_in_help entries (never fabricated)
+  const unvSymbols = ref.unverified.map((u) => u.code);
+  assert.ok(unvSymbols.includes('C90x / C90y / I90x / O90x'), 'File-carried bend macros explicitly marked UNVERIFIED');
+  assert.ok(unvSymbols.includes('LC / LSCf / LPCorr / BCDC0x'), 'File-carried clearance macros explicitly marked UNVERIFIED');
+  assert.ok(unvSymbols.includes('MEGA_ARCHIVE_21_10_16'), 'Inaccessible external MEGA archive explicitly marked UNVERIFIED');
+  for (const u of ref.unverified) {
+    assert.equal(u.status, 'UNVERIFIED');
+    assert.equal(u.provenance, 'undefined_in_help');
+  }
+});
+
+test('§21 Full Catalog & UI Registration Parity (src/config/templateCatalog.ts vs runtime: 50 active + 2 gated disabled)', () => {
+  const catalogTs = fs.readFileSync(path.join(ROOT, 'src', 'config', 'templateCatalog.ts'), 'utf8');
+  const catalogSection = catalogTs.split('export const TemplateVariants')[0];
+  const idMatches = [...catalogSection.matchAll(/id:\s*'([^']+)'/g)].map((m) => m[1]);
+  assert.equal(idMatches.length, 52, `TemplateCatalog contains all 52 families (50 active + 2 disabled); got ${idMatches.length}`);
+  assert.ok(idMatches.includes('tri-tray-lid'), 'tri-tray-lid registered in templateCatalog.ts');
+  for (const extId of ['dispenser-tapered-top', 'gable-carry-0217', 'mailer-0427', 'counter-display-box', 'pillow-box']) {
+    assert.ok(idMatches.includes(extId), `Extended Library active family ${extId} registered in templateCatalog.ts`);
+  }
+  // Disabled families explicitly gated & documented in built unpacked/app.js
+  const appCode = fs.readFileSync(path.join(ROOT, 'unpacked', 'app.js'), 'utf8');
+  assert.ok(appCode.includes('id:`octagon-tray`,label:`Octagonal Tray`,shortLabel:`Octagon`,standardCode:``,category:`trays-mailers`,disabled:!0,disabledReason:'), 'octagon-tray explicitly gated with disabled:true and disabledReason');
+  assert.ok(appCode.includes('id:`tray-6-double-lid`,label:`Roll-Over Mailer Box`,shortLabel:`Mailer / Pizza`,standardCode:`FEFCO 0427`,category:`trays-mailers`,disabled:!0,disabledReason:'), 'tray-6-double-lid explicitly gated with disabled:true and 1.94° sharp-tip disabledReason');
+  assert.ok(appCode.includes('fn=dn.filter(e=>!e.disabled)'), 'Active catalog fn filters out explicitly disabled families');
+  assert.ok(appCode.includes('getCatalog:()=>fn,getAllCatalog:()=>dn'), 'Engine exposes active getCatalog() and full getAllCatalog()');
+});
+
 console.log(`\nSummary: ${passed} tests passed.`);
 if (process.exitCode) process.exit(process.exitCode);
+
 
 
 

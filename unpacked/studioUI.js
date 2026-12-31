@@ -11,7 +11,7 @@
   'use strict';
 
   const ENGVIEW_HELP_URL =
-    'https://www.engview.com/online_help/21.10/prinect_package_designer/en/home.htm#t=default.htm';
+    'https://www.engview.com/online_help/21.10.16/prinect_package_designer/en/home.htm#t=default.htm';
 
   // Drawer & UI state
   let evOpen = false;
@@ -30,6 +30,13 @@
   let bagToggleWrapEl = null;
   let scoreLineRowEl = null;
   let shortcutsEl = null;
+  let paramJumpEl = null;
+  let jumpInputEl = null;
+  let jumpResultsEl = null;
+  let jumpBreadcrumbEl = null;
+  let libraryDisabledEl = null;
+  let lastJumpState = null; // { code, canonicalCode, matchedAlias, ownerDock, ownerLabel, subPanel, provenance, provenanceLabel, engViewStatus, label, value, boxType }
+  let jumpHighlightTimer = null;
 
   // Material-switch safety & structural advisory state
   const manualEdits = new Set(); // tracks user-edited dependent keys (GL, DFC, GLC, LSC, TEC)
@@ -847,12 +854,121 @@
       evBtn.id = 'mscad-ev-toggle';
       evBtn.setAttribute('data-testid', 'parameters-drawer-toggle');
       evBtn.textContent = 'Parameters';
-      evBtn.title = 'Open full A→Z EngView 21.10 Parameters Table (Active, Formula, Inactive, Caliper)';
+      evBtn.title = 'Open full A→Z EngView 21.10.16 Parameters Table (Active, Formula, Inactive, Caliper)';
       evBtn.addEventListener('click', () => {
         evOpen = !evOpen;
         syncDrawers();
       });
       quickStripEl.appendChild(evBtn);
+
+      // Quick Parameter Jump / Search (outside dock-panel-column so single-Tab numeric flow inside panels stays clean)
+      paramJumpEl = document.createElement('div');
+      paramJumpEl.id = 'mscad-param-jump';
+      paramJumpEl.setAttribute('data-testid', 'param-jump-wrap');
+
+      jumpInputEl = document.createElement('input');
+      jumpInputEl.type = 'search';
+      jumpInputEl.className = 'mscad-pj-input';
+      jumpInputEl.setAttribute('data-testid', 'param-jump-input');
+      jumpInputEl.setAttribute('aria-label', 'Jump to parameter by code or name');
+      jumpInputEl.setAttribute('autocomplete', 'off');
+      jumpInputEl.placeholder = 'Jump: A, DFH, TEH, GL, SNT, d()';
+
+      const kbdHint = document.createElement('span');
+      kbdHint.className = 'mscad-pj-kbd';
+      kbdHint.textContent = '/';
+
+      jumpResultsEl = document.createElement('div');
+      jumpResultsEl.id = 'mscad-jump-results';
+      jumpResultsEl.className = 'mscad-pj-results';
+      jumpResultsEl.setAttribute('data-testid', 'param-jump-results');
+      jumpResultsEl.setAttribute('role', 'listbox');
+
+      let activeResultIdx = 0;
+      const refreshJumpDropdown = (openIfEmpty = false) => {
+        const q = jumpInputEl.value.trim();
+        const items = getJumpCandidates(q);
+        activeResultIdx = 0;
+        if (!items.length || (!openIfEmpty && !q)) {
+          jumpResultsEl.classList.remove('open');
+          jumpResultsEl.innerHTML = '';
+          return;
+        }
+        jumpResultsEl.innerHTML = '';
+        items.forEach((it, idx) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.tabIndex = -1;
+          btn.className = 'mscad-pj-item' + (idx === 0 ? ' active' : '');
+          btn.setAttribute('data-testid', `param-jump-option-${it.code}`);
+          btn.dataset.jumpCode = it.code;
+          btn.innerHTML = `
+            <span class="mscad-pj-left">
+              <span class="mscad-pj-top">
+                <span class="mscad-pj-code">${it.displayCode}</span>
+                ${it.matchedAlias ? `<span class="mscad-pj-alias">alias ${it.matchedAlias}</span>` : ''}
+                ${it.valueText !== '—' ? `<span class="mscad-pj-alias">${it.valueText}</span>` : ''}
+              </span>
+              <span class="mscad-pj-name">${it.label}</span>
+            </span>
+            <span class="mscad-pj-right">
+              <span class="mscad-pj-owner">${it.ownerLabel}</span>
+              <span class="mscad-pj-badges">
+                <span class="mscad-pj-prov ${it.provenance}">${it.provenanceLabel}</span>
+                ${it.engViewStatus === 'UNVERIFIED' ? `<span class="mscad-pj-prov unverified">UNVERIFIED</span>` : ''}
+              </span>
+            </span>
+          `;
+          btn.addEventListener('mousedown', (ev) => {
+            ev.preventDefault();
+            jumpToParameter(it.code, it.matchedAlias || null);
+            jumpResultsEl.classList.remove('open');
+            jumpInputEl.value = '';
+          });
+          jumpResultsEl.appendChild(btn);
+        });
+        jumpResultsEl.classList.add('open');
+      };
+
+      jumpInputEl.addEventListener('focus', () => refreshJumpDropdown(true));
+      jumpInputEl.addEventListener('input', () => refreshJumpDropdown(true));
+      jumpInputEl.addEventListener('blur', () => {
+        window.setTimeout(() => {
+          if (jumpResultsEl) jumpResultsEl.classList.remove('open');
+        }, 140);
+      });
+      jumpInputEl.addEventListener('keydown', (ev) => {
+        const opts = jumpResultsEl ? Array.from(jumpResultsEl.querySelectorAll('.mscad-pj-item')) : [];
+        if (ev.key === 'ArrowDown' && opts.length) {
+          ev.preventDefault();
+          activeResultIdx = (activeResultIdx + 1) % opts.length;
+          opts.forEach((o, i) => o.classList.toggle('active', i === activeResultIdx));
+          opts[activeResultIdx].scrollIntoView({ block: 'nearest' });
+        } else if (ev.key === 'ArrowUp' && opts.length) {
+          ev.preventDefault();
+          activeResultIdx = (activeResultIdx - 1 + opts.length) % opts.length;
+          opts.forEach((o, i) => o.classList.toggle('active', i === activeResultIdx));
+          opts[activeResultIdx].scrollIntoView({ block: 'nearest' });
+        } else if (ev.key === 'Enter') {
+          ev.preventDefault();
+          const chosen = opts[activeResultIdx];
+          const codeToJump = chosen ? chosen.dataset.jumpCode : jumpInputEl.value.trim();
+          if (codeToJump) {
+            jumpToParameter(codeToJump);
+            jumpResultsEl.classList.remove('open');
+            jumpInputEl.value = '';
+            jumpInputEl.blur();
+          }
+        } else if (ev.key === 'Escape') {
+          jumpResultsEl.classList.remove('open');
+          jumpInputEl.blur();
+        }
+      });
+
+      paramJumpEl.appendChild(jumpInputEl);
+      paramJumpEl.appendChild(kbdHint);
+      paramJumpEl.appendChild(jumpResultsEl);
+      quickStripEl.appendChild(paramJumpEl);
 
       const firstChild = headerRow.firstElementChild;
       if (firstChild && firstChild.nextSibling) {
@@ -864,7 +980,7 @@
   }
 
   // ==========================================================================
-  // 4. INLINE-EDITABLE ENGVIEW 21.10 PARAMETER TABLE DRAWER
+  // 4. INLINE-EDITABLE ENGVIEW 21.10.16 PARAMETER TABLE DRAWER
   // ==========================================================================
   function ensureEvDrawer() {
     if (evDrawerEl && document.body.contains(evDrawerEl)) return;
@@ -879,7 +995,7 @@
     const titleWrap = document.createElement('div');
     const title = document.createElement('span');
     title.className = 'mscad-ev-title';
-    title.textContent = 'EngView 21.10 Parameter Table';
+    title.textContent = 'EngView 21.10.16 Parameter Table';
     const sub = document.createElement('span');
     sub.className = 'mscad-ev-sub';
     sub.id = 'mscad-ev-subtitle';
@@ -894,7 +1010,7 @@
     helpLink.href = ENGVIEW_HELP_URL;
     helpLink.target = '_blank';
     helpLink.rel = 'noopener noreferrer';
-    helpLink.textContent = 'EngView 21.10 Help ↗';
+    helpLink.textContent = 'EngView 21.10.16 Help ↗';
 
     const closeBtn = document.createElement('button');
     closeBtn.type = 'button';
@@ -1225,24 +1341,24 @@
   function getShortcutSpecsForFamily(p, res) {
     const bt = String((p && p.boxType) || '');
     const out = [];
-    if (bt === 'paper-bag') {
+    if (bt === 'paper-bag' || bt === 'bag-evf93020') {
       if (p.bagShowHoles !== false) {
-        out.push({ code: 'PW', key: 'PW', label: 'Top Hem (PW)', dock: 'glue', val: p.PW ?? 40 });
-        out.push({ code: 'bagCR', key: 'bagCR', label: 'Handle Hole R', dock: 'glue', val: p.bagCR ?? 6 });
-        out.push({ code: 'bagDist', key: 'bagDist', label: 'Handle Spacing', dock: 'glue', val: p.bagDist ?? Math.round((p.A || 240) / 3) });
+        out.push({ code: 'PW', key: 'PW', label: 'Top Hem (PW)', dock: 'flaps', val: p.PW ?? 40 });
+        out.push({ code: 'bagCR', key: 'bagCR', label: 'Handle Hole R', dock: 'flaps', val: p.bagCR ?? 6 });
+        out.push({ code: 'bagDist', key: 'bagDist', label: 'Handle Spacing', dock: 'flaps', val: p.bagDist ?? Math.round((p.A || 240) / 3) });
       }
-      out.push({ code: 'PW1', key: 'PW1', label: 'Bottom Fold (PW1)', dock: 'glue', val: res.PW1 ?? p.PW1 ?? 60 });
-      out.push({ code: 'bagGL', key: 'bagGL', label: 'Glue Seam (GL)', dock: 'glue', val: res.bagGL ?? p.bagGL ?? 20 });
+      out.push({ code: 'PW1', key: 'PW1', label: 'Bottom Fold (PW1)', dock: 'flaps', val: res.PW1 ?? p.PW1 ?? 60 });
+      out.push({ code: 'bagGL', key: 'bagGL', label: 'Glue Seam (GL)', dock: 'flaps', val: res.bagGL ?? p.bagGL ?? 20 });
       return out;
     }
-    if (['tray-4-glued', 'tray-4-with-lid', 'tray-6-glued', 'tray-6-double-lid'].includes(bt)) {
-      out.push({ code: 'DxT', key: 'DxT', label: '4C/6C Corner Taper', dock: 'flaps', val: p.DxT ?? 2 });
-      out.push({ code: 'CSW', key: 'CSW', label: 'Corner Flap Bevel', dock: 'flaps', val: p.CSW ?? 3 });
-      out.push({ code: 'LH', key: 'LH', label: 'Lid Height (LH)', dock: 'flaps', val: res.trayLidH ?? p.LH ?? p.H });
-      out.push({ code: 'ALid', key: 'trayLidAllowance', label: 'Lid Clearance', dock: 'flaps', val: p.trayLidAllowance ?? Number((2 * (p.d || 0.5)).toFixed(2)) });
+    if (['tray-4-glued', 'tray-4-with-lid', 'tray-6-glued', 'tray-6-double-lid', 'sleeve-tray'].includes(bt)) {
+      out.push({ code: 'DxT', key: 'DxT', label: '4C/6C Corner Taper', dock: 'corners', val: p.DxT ?? 2 });
+      out.push({ code: 'CSW', key: 'CSW', label: 'Cutting Segment Width', dock: 'corners', val: p.CSW ?? (bt === 'tray-6-glued' ? 3 : 4) });
+      out.push({ code: 'LH', key: 'LH', label: 'Lid Height (LH)', dock: 'corners', val: res.trayLidH ?? p.LH ?? p.H });
+      out.push({ code: 'ALid', key: 'trayLidAllowance', label: 'Lid Clearance', dock: 'corners', val: p.trayLidAllowance ?? Number((2 * (p.d || 0.5)).toFixed(2)) });
       if (bt === 'tray-6-glued' || bt === 'tray-6-double-lid') {
-        out.push({ code: 'TPH', key: 'TPH', label: '6C Lid Wall (TPH)', dock: 'flaps', val: p.TPHAuto === false && typeof p.TPH === 'number' ? p.TPH : (res.trayTPH ?? p.H) });
-        out.push({ code: 'FPH', key: 'trayFPH', label: 'Lid Front Flap', dock: 'flaps', val: p.trayFPH ?? 20 });
+        out.push({ code: 'TPH', key: 'TPH', label: '6C Lid Wall (TPH)', dock: 'corners', val: p.TPHAuto === false && typeof p.TPH === 'number' ? p.TPH : (res.trayTPH ?? p.H) });
+        out.push({ code: 'FPH', key: 'trayFPH', label: 'Lid Front Flap', dock: 'corners', val: p.trayFPH ?? 20 });
       }
       return out;
     }
@@ -1263,7 +1379,7 @@
       out.push({ code: 'lidWallCurveR', key: 'lidWallCurveR', label: 'Lid Wall Curve R', dock: 'flaps', val: p.lidWallCurveR ?? 0 });
       return out;
     }
-    // Standard folding cartons
+    // Standard folding cartons — every chip jumps directly to its single Primary Owner Panel (no duplicate inputs)
     if (res.DFH !== undefined || ['tuck-end', 'crash-lock', 'snap-lock', 'basic', 'seal-end'].includes(bt)) {
       out.push({ code: 'DFH', key: 'DFH', label: 'Dust Flap (DFH)', dock: 'flaps', val: res.DFH ?? p.DFH ?? 20 });
     }
@@ -1453,9 +1569,401 @@
     }
   }
 
+  // ==========================================================================
+  // 6B. QUICK PARAMETER JUMP, SINGLE-OWNER PANEL ROUTING & BREADCRUMB
+  // ==========================================================================
+  function getEngView211016Status(code) {
+    const ref = window.__MSCAD_FIXES__ && window.__MSCAD_FIXES__.ENGVIEW_21_10_16_REFERENCE;
+    if (!ref) return null;
+    const c = String(code || '').trim();
+    const unverifiedCodes = new Set(['C90x', 'C90y', 'I90x', 'O90x', 'LC', 'LSCf', 'LPCorr', 'BCDC0x']);
+    if (unverifiedCodes.has(c)) return 'UNVERIFIED';
+    const verifiedCodes = new Set(['d', 'd()', 'FD', 'fd()', 'GL', 'SW', 'GLC', 'DFC', 'UL', 'Z', 'ZZ', 'CSW']);
+    if (verifiedCodes.has(c)) return 'VERIFIED_21_10_16';
+    return null;
+  }
+
+  function getOwnerForCode(rawCode, boxType) {
+    const fixes = window.__MSCAD_FIXES__;
+    if (fixes && typeof fixes.resolveOwnerForCode === 'function') {
+      const r = fixes.resolveOwnerForCode(rawCode, boxType);
+      if (r) return r;
+    }
+    const labels = (fixes && fixes.OWNER_DOCK_LABELS) || {
+      package: 'Main',
+      flaps: 'Dust flap',
+      tuckend: 'Tuck end',
+      glue: 'Glue flap',
+      base: 'Base',
+      corners: 'Corners',
+      addons: 'Add-ons',
+      board: 'Board',
+    };
+    const c = String(rawCode || '').trim();
+    const dock = /^d(\(\))?$/i.test(c) ? 'board' : 'package';
+    return {
+      code: c === 'd()' ? 'd' : c,
+      label: c,
+      ownerDock: dock,
+      ownerLabel: labels[dock] || 'Main',
+      subPanel: labels[dock] || 'Main',
+      paramKey: c === 'd()' ? 'd' : c,
+      matchedAlias: c === 'd()' ? 'd()' : null,
+    };
+  }
+
+  function getJumpCandidates(query) {
+    const st = window.__MSCAD_STATE__;
+    const eng = window.__MSCAD_ENGINE__;
+    const fixes = window.__MSCAD_FIXES__;
+    if (!st || !st.params) return [];
+    const bt = String(st.params.boxType || '');
+    const q = String(query || '').trim().toLowerCase();
+    const evRows = getEngViewRows(st, eng);
+    const evByCode = new Map(evRows.map((r) => [r.code.toLowerCase(), r]));
+    const owners = (fixes && fixes.PARAM_PRIMARY_OWNER) || {};
+    const dockLabels = (fixes && fixes.OWNER_DOCK_LABELS) || {
+      package: 'Main',
+      flaps: 'Dust flap',
+      tuckend: 'Tuck end',
+      glue: 'Glue flap',
+      base: 'Base',
+      corners: 'Corners',
+      addons: 'Add-ons',
+      board: 'Board',
+    };
+
+    const seen = new Set();
+    const candidates = [];
+
+    const addCandidate = (code, entry, evRow) => {
+      const key = String(code || '').toLowerCase();
+      if (!key || seen.has(key)) return;
+      seen.add(key);
+
+      const resolved = getOwnerForCode(code, bt);
+      const ownerDock = (resolved && resolved.ownerDock) || (entry && entry.ownerDock) || 'package';
+      const ownerLabel = dockLabels[ownerDock] || 'Main';
+      const aliases = (entry && entry.aliases) || [];
+      let matchedAlias = null;
+      let score = 0;
+
+      if (!q) {
+        // Default fast-access list: core codes first
+        const pinned = ['A', 'B', 'H', 'DFH', 'TEH', 'GL', 'SNT', 'CLPA', 'd'];
+        const pIdx = pinned.indexOf(code);
+        score = pIdx >= 0 ? 1000 - pIdx * 20 : (evRow && evRow.activeOnFamily ? 200 : 50);
+      } else {
+        const lc = code.toLowerCase();
+        const labelLow = String((entry && entry.label) || (evRow && evRow.name) || code).toLowerCase();
+        if (lc === q || (code === 'd' && q === 'd()')) {
+          score = 1000;
+          if (code === 'd' && q === 'd()') matchedAlias = 'd()';
+        } else {
+          const exactAlias = aliases.find((a) => String(a).toLowerCase() === q);
+          if (exactAlias) {
+            score = 950;
+            matchedAlias = exactAlias;
+          } else if (lc.startsWith(q)) {
+            score = 800;
+          } else {
+            const prefAlias = aliases.find((a) => String(a).toLowerCase().startsWith(q));
+            if (prefAlias) {
+              score = 720;
+              matchedAlias = prefAlias;
+            } else if (lc.includes(q)) {
+              score = 520;
+            } else if (labelLow.includes(q) || ownerLabel.toLowerCase().includes(q)) {
+              score = 400;
+            } else {
+              return;
+            }
+          }
+        }
+        if (evRow && evRow.activeOnFamily) score += 80;
+      }
+
+      const rawVal = evRow ? evRow.value : (entry && entry.paramKey ? st.params[entry.paramKey] : undefined);
+      const unit = /angle|gla|clpa|clfa/i.test(code) ? '°' : 'mm';
+      const valueText = rawVal !== null && rawVal !== undefined && Number.isFinite(Number(rawVal))
+        ? `${fmt(Number(rawVal))} ${unit}`
+        : '—';
+
+      const prov = evRow ? evRow.provenance : 'active';
+      const provLabel = evRow
+        ? (evRow.provenance === 'active'
+          ? 'Active'
+          : evRow.provenance === 'formula'
+            ? 'Formula'
+            : evRow.provenance === 'custom'
+              ? 'Custom'
+              : 'Inactive')
+        : 'Active';
+
+      candidates.push({
+        code,
+        displayCode: code === 'd' ? 'd()' : code,
+        label: (entry && entry.label) || (evRow && evRow.name) || code,
+        ownerDock,
+        ownerLabel,
+        subPanel: (entry && entry.subPanel) || ownerLabel,
+        provenance: prov,
+        provenanceLabel: provLabel,
+        engViewStatus: getEngView211016Status(code),
+        matchedAlias,
+        valueText,
+        score,
+      });
+    };
+
+    for (const [code, entry] of Object.entries(owners)) {
+      addCandidate(code, entry, evByCode.get(code.toLowerCase()));
+    }
+    for (const r of evRows) {
+      addCandidate(r.code, owners[r.code] || null, r);
+    }
+
+    candidates.sort((a, b) => b.score - a.score || a.code.localeCompare(b.code, 'en', { sensitivity: 'base' }));
+    return candidates.slice(0, 14);
+  }
+
+  function findVisibleRowForCode(panelCol, canonicalCode, paramKey) {
+    if (!panelCol) return null;
+    const isVisible = (el) => {
+      if (!el) return false;
+      if (el.closest('.hidden')) return false;
+      const cs = window.getComputedStyle(el);
+      return cs.display !== 'none' && cs.visibility !== 'hidden';
+    };
+
+    // 1. Board thickness d / d()
+    if (canonicalCode === 'd' || canonicalCode === 'd()') {
+      const thInp = panelCol.querySelector('[data-testid="custom-thickness"]');
+      if (thInp && isVisible(thInp)) {
+        return { row: thInp.closest('div') || thInp, input: thInp };
+      }
+    }
+
+    // 2. Direct wS aria-label match ("Param A", "Param DFH", "Param TEH", "Param GL", "Param SNT", etc.)
+    const tryCodes = Array.from(new Set([
+      canonicalCode,
+      paramKey,
+      canonicalCode === 'Ext' ? 'EXT' : null,
+      canonicalCode === 'CLPA' ? 'AngA' : null,
+      canonicalCode === 'CLFA' ? 'AngBL' : null,
+      canonicalCode === 'trayLidAllowance' ? 'ALid' : null,
+      canonicalCode === 'trayFPH' ? 'FPH' : null,
+      canonicalCode === 'bufferWallBW' ? 'BW' : null,
+    ].filter(Boolean)));
+
+    for (const c of tryCodes) {
+      const inp = panelCol.querySelector(`input[aria-label="Param ${c}"]`);
+      if (inp && isVisible(inp)) {
+        return { row: inp.closest('div.py-1') || inp.closest('div.flex') || inp.parentElement, input: inp };
+      }
+    }
+
+    // 3. Scan visible inputs & mono code badges inside the active dock
+    const inputs = Array.from(panelCol.querySelectorAll('input[type="number"], select')).filter(isVisible);
+    for (const inp of inputs) {
+      const aria = String(inp.getAttribute('aria-label') || '');
+      const tid = String(inp.getAttribute('data-testid') || '');
+      if (tryCodes.some((c) => aria.toLowerCase().includes(c.toLowerCase()) || tid.toLowerCase() === c.toLowerCase())) {
+        return { row: inp.closest('div.py-1') || inp.closest('div.flex') || inp.parentElement, input: inp };
+      }
+    }
+
+    const spans = Array.from(panelCol.querySelectorAll('span.font-mono, label span')).filter(isVisible);
+    for (const sp of spans) {
+      const txt = String(sp.textContent || '').trim();
+      if (tryCodes.some((c) => txt.toLowerCase() === c.toLowerCase())) {
+        const row = sp.closest('div.py-1') || sp.closest('label') || sp.closest('div.border') || sp.parentElement;
+        const inp = row ? row.querySelector('input:not([type="checkbox"])') : null;
+        return { row, input: inp && isVisible(inp) ? inp : null };
+      }
+    }
+    return null;
+  }
+
+  function highlightRowInActiveDock(canonicalCode, paramKey, ownerDock, retryAfterExpand = true) {
+    const panelCol = document.querySelector('[data-testid="dock-panel-column"]');
+    if (!panelCol) return false;
+
+    for (const prev of panelCol.querySelectorAll('[data-param-jump-highlight="true"]')) {
+      prev.removeAttribute('data-param-jump-highlight');
+      prev.classList.remove('mscad-jump-highlight');
+    }
+
+    let found = findVisibleRowForCode(panelCol, canonicalCode, paramKey);
+
+    // If not yet visible, expand any collapsed "Details" sub-panel inside the visible owning dock once
+    if (!found && retryAfterExpand) {
+      const detailBtns = Array.from(panelCol.querySelectorAll('button')).filter((b) => {
+        if (b.closest('.hidden')) return false;
+        const t = String(b.textContent || '').trim();
+        return t === 'Details' || t === 'Advanced';
+      });
+      if (detailBtns.length) {
+        detailBtns.forEach((b) => b.click());
+        window.setTimeout(() => {
+          highlightRowInActiveDock(canonicalCode, paramKey, ownerDock, false);
+        }, 45);
+        return false;
+      }
+    }
+
+    let targetEl = found ? found.row : null;
+    if (!targetEl) {
+      // Fallback: highlight the visible owning group card so the user sees the exact owner panel
+      const cards = Array.from(panelCol.querySelectorAll(`[data-dock-group="${ownerDock}"], [data-testid="system-panel"] > div, aside > div`))
+        .filter((el) => !el.classList.contains('hidden') && !el.closest('.hidden') && el.id !== 'mscad-jump-breadcrumb');
+      targetEl = cards[0] || panelCol.querySelector('[data-testid="dock-panel-floating"]');
+    }
+
+    if (targetEl) {
+      targetEl.setAttribute('data-param-jump-highlight', 'true');
+      targetEl.classList.add('mscad-jump-highlight');
+      if (typeof targetEl.scrollIntoView === 'function') {
+        targetEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+      if (found && found.input && typeof found.input.focus === 'function') {
+        found.input.focus({ preventScroll: true });
+      }
+      if (jumpHighlightTimer) window.clearTimeout(jumpHighlightTimer);
+      jumpHighlightTimer = window.setTimeout(() => {
+        if (targetEl) targetEl.classList.remove('mscad-jump-highlight');
+      }, 2400);
+      return true;
+    }
+    return false;
+  }
+
+  function renderJumpBreadcrumb() {
+    const st = window.__MSCAD_STATE__;
+    const panelCol = document.querySelector('[data-testid="dock-panel-column"]');
+    if (!panelCol || !st || !lastJumpState) {
+      if (jumpBreadcrumbEl) jumpBreadcrumbEl.classList.remove('open');
+      return;
+    }
+    const host =
+      panelCol.querySelector('[data-testid="dock-panel-floating"] > div:last-child') ||
+      panelCol.querySelector('aside') ||
+      panelCol.querySelector('[data-testid="system-panel"]');
+    if (!host) return;
+
+    if (!jumpBreadcrumbEl || !host.contains(jumpBreadcrumbEl)) {
+      const existing = document.getElementById('mscad-jump-breadcrumb');
+      if (existing) existing.remove();
+      jumpBreadcrumbEl = document.createElement('div');
+      jumpBreadcrumbEl.id = 'mscad-jump-breadcrumb';
+      jumpBreadcrumbEl.setAttribute('data-testid', 'param-jump-breadcrumb');
+      host.insertBefore(jumpBreadcrumbEl, host.firstChild);
+    }
+
+    if (st.activeDock !== lastJumpState.ownerDock) {
+      jumpBreadcrumbEl.classList.remove('open');
+      return;
+    }
+
+    const j = lastJumpState;
+    jumpBreadcrumbEl.classList.add('open');
+    jumpBreadcrumbEl.innerHTML = `
+      <span class="mscad-jb-trail">
+        <span>${j.boxType}</span>
+        <span class="mscad-jb-sep">›</span>
+        <strong>${j.ownerLabel}</strong>
+        <span class="mscad-jb-sep">›</span>
+        <span class="mscad-jb-code">${j.canonicalCode === 'd' ? 'd()' : j.canonicalCode}</span>
+        <span class="mscad-pj-prov ${j.provenance}">${j.provenanceLabel}</span>
+        ${j.engViewStatus === 'UNVERIFIED' ? `<span class="mscad-pj-prov unverified">UNVERIFIED</span>` : ''}
+      </span>
+      <span class="mscad-jb-actions">
+        <button type="button" tabindex="-1" class="mscad-jb-btn" data-jb="locate" title="Locate on 2D canvas">Locate</button>
+        <button type="button" tabindex="-1" class="mscad-jb-btn" data-jb="table" title="Open EngView 21.10.16 Parameter Table">Table</button>
+        <button type="button" tabindex="-1" class="mscad-jb-btn" data-jb="clear" aria-label="Clear breadcrumb">×</button>
+      </span>
+    `;
+    jumpBreadcrumbEl.querySelector('[data-jb="locate"]').addEventListener('click', () => {
+      locateParamOnCanvas(j.canonicalCode, j.label);
+    });
+    jumpBreadcrumbEl.querySelector('[data-jb="table"]').addEventListener('click', () => {
+      evOpen = true;
+      evSearch = j.canonicalCode.toLowerCase();
+      syncDrawers();
+    });
+    jumpBreadcrumbEl.querySelector('[data-jb="clear"]').addEventListener('click', () => {
+      lastJumpState = null;
+      jumpBreadcrumbEl.classList.remove('open');
+    });
+  }
+
+  function jumpToParameter(rawCode, explicitAlias = null) {
+    const st = window.__MSCAD_STATE__;
+    const eng = window.__MSCAD_ENGINE__;
+    if (!st || !st.params) return null;
+    const bt = String(st.params.boxType || '');
+    const resolved = getOwnerForCode(rawCode, bt);
+    const canonicalCode = resolved ? resolved.code : String(rawCode || '').trim();
+    const ownerDock = (resolved && resolved.ownerDock) || 'package';
+    const ownerLabel = (resolved && resolved.ownerLabel) || 'Main';
+    const evRows = getEngViewRows(st, eng);
+    const evRow = evRows.find((r) => r.code.toLowerCase() === canonicalCode.toLowerCase());
+    const provenance = evRow ? evRow.provenance : 'active';
+    const provenanceLabel = evRow
+      ? (evRow.provenance === 'active'
+        ? 'Active'
+        : evRow.provenance === 'formula'
+          ? 'Formula'
+          : evRow.provenance === 'custom'
+            ? 'Custom'
+            : 'Inactive')
+      : 'Active';
+
+    lastJumpState = {
+      code: String(rawCode || canonicalCode),
+      canonicalCode,
+      matchedAlias: explicitAlias || (resolved && resolved.matchedAlias) || null,
+      ownerDock,
+      ownerLabel,
+      subPanel: (resolved && resolved.subPanel) || ownerLabel,
+      provenance,
+      provenanceLabel,
+      engViewStatus: getEngView211016Status(canonicalCode),
+      label: (resolved && resolved.label) || (evRow && evRow.name) || canonicalCode,
+      value: evRow ? evRow.value : (resolved && resolved.paramKey ? st.params[resolved.paramKey] : null),
+      boxType: bt,
+    };
+
+    if (typeof st.setActiveDock === 'function') {
+      st.setActiveDock(ownerDock);
+    }
+
+    // Sync Locate immediately on 2D canvas
+    locateParamOnCanvas(canonicalCode, lastJumpState.label);
+
+    // After React updates the active dock, render breadcrumb & highlight/focus target row
+    window.requestAnimationFrame(() => {
+      window.setTimeout(() => {
+        renderJumpBreadcrumb();
+        highlightRowInActiveDock(canonicalCode, resolved && resolved.paramKey, ownerDock, true);
+        enforceSingleTabFlow();
+      }, 45);
+    });
+
+    return lastJumpState;
+  }
+
+  // Strictly scoped to Main ('package') dock and rendered as read-only Quick Jump Chips (ZERO duplicate inputs across panels!)
   function syncDimensionsShortcuts() {
     const st = window.__MSCAD_STATE__;
     if (!st || !st.params) return;
+
+    // Crucial overlap fix: hide immediately whenever activeDock !== 'package'
+    if (st.activeDock !== 'package') {
+      if (shortcutsEl) shortcutsEl.style.display = 'none';
+      return;
+    }
+
     const host =
       document.querySelector('[data-testid="dock-panel-column"][data-active-dock="package"] aside') ||
       document.querySelector('[data-testid="dock-panel-column"][data-active-dock="package"] [data-testid="system-panel"]') ||
@@ -1470,6 +1978,7 @@
       shortcutsEl = document.createElement('div');
       shortcutsEl.id = 'mscad-dim-shortcuts';
       shortcutsEl.setAttribute('data-testid', 'dimensions-quick-shortcuts');
+      shortcutsEl.setAttribute('data-dock-group', 'package');
       host.appendChild(shortcutsEl);
     }
 
@@ -1478,109 +1987,116 @@
       return;
     }
     shortcutsEl.style.display = '';
-    const sig = `${st.params.boxType}:${specs.map((s) => s.code).join(',')}:${st.params.bagShowHoles !== false}`;
+
+    const fixes = window.__MSCAD_FIXES__;
+    const dockLabels = (fixes && fixes.OWNER_DOCK_LABELS) || {
+      package: 'Main',
+      flaps: 'Dust flap',
+      tuckend: 'Tuck end',
+      glue: 'Glue flap',
+      base: 'Base',
+      corners: 'Corners',
+      addons: 'Add-ons',
+      board: 'Board',
+    };
+
+    const sig = `${st.params.boxType}:${specs.map((s) => `${s.code}=${fmt(s.val)}`).join(',')}:${st.params.bagShowHoles !== false}`;
     if (shortcutsEl.dataset.sig !== sig) {
       shortcutsEl.dataset.sig = sig;
       shortcutsEl.innerHTML = '';
 
       const hdr = document.createElement('div');
       hdr.className = 'mscad-sc-hdr';
-      hdr.innerHTML = '<span>Quick Shortcuts</span><span class="mscad-sc-sub">Double-click to focus preview</span>';
+      hdr.innerHTML = '<span>Quick Jump to Owner Panel</span><span class="mscad-sc-sub">Click to edit · 2× click to focus</span>';
       shortcutsEl.appendChild(hdr);
 
-      const errBanner = document.createElement('div');
-      errBanner.className = 'mscad-sc-err';
-      errBanner.style.display = 'none';
-      shortcutsEl.appendChild(errBanner);
+      const list = document.createElement('div');
+      list.className = 'mscad-sc-chips';
 
       for (const sp of specs) {
-        const row = document.createElement('div');
-        row.className = 'mscad-sc-row';
-        row.dataset.shortcutCode = sp.code;
-        row.setAttribute('data-testid', `shortcut-row-${sp.code}`);
-        row.title = `Double-click to zoom/focus ${sp.code} bounds in 2D preview`;
-        row.addEventListener('dblclick', (ev) => {
+        const owner = getOwnerForCode(sp.code, st.params.boxType);
+        const ownerDock = (owner && owner.ownerDock) || sp.dock;
+        const ownerLabel = dockLabels[ownerDock] || sp.dock;
+
+        const chip = document.createElement('button');
+        chip.type = 'button';
+        chip.tabIndex = -1;
+        chip.className = 'mscad-sc-chip';
+        chip.dataset.shortcutCode = sp.code;
+        chip.setAttribute('data-testid', `shortcut-row-${sp.code}`);
+        chip.title = `Jump to ${sp.code} in ${ownerLabel} panel & Locate on 2D canvas (double-click to zoom)`;
+
+        chip.innerHTML = `
+          <span class="mscad-sc-chip-left">
+            <span class="mscad-sc-code">${sp.code}</span>
+            <span class="mscad-sc-lbl">${sp.label}</span>
+          </span>
+          <span class="mscad-sc-chip-left">
+            <span class="mscad-sc-chip-val">${fmt(sp.val)} mm</span>
+            <span class="mscad-sc-chip-owner">${ownerLabel} ▸</span>
+          </span>
+        `;
+
+        chip.addEventListener('click', () => {
+          jumpToParameter(sp.code);
+        });
+        chip.addEventListener('dblclick', (ev) => {
           ev.stopPropagation();
           focusShortcutInPreview(sp.code, sp.label, sp.key);
         });
-
-        const codeSpan = document.createElement('span');
-        codeSpan.className = 'mscad-sc-code';
-        codeSpan.textContent = sp.code;
-        codeSpan.title = `${sp.label} (double-click to focus preview)`;
-
-        const lblSpan = document.createElement('span');
-        lblSpan.className = 'mscad-sc-lbl';
-        lblSpan.textContent = sp.label;
-
-        const inp = document.createElement('input');
-        inp.type = 'number';
-        inp.step = '0.5';
-        inp.className = 'mscad-sc-inp';
-        inp.dataset.scKey = sp.key;
-        inp.dataset.scCode = sp.code;
-        inp.value = fmt(sp.val);
-        inp.setAttribute('aria-label', `${sp.label} quick input`);
-
-        const commitSc = () => {
-          const curSt = window.__MSCAD_STATE__;
-          if (!curSt || !curSt.params) return;
-          const nv = parseFloat(inp.value);
-          const { min, max } = getSafeBounds(sp.code, curSt.params.boxType, null, null);
-          if (!Number.isFinite(nv) || (min !== null && nv < min - 1e-6) || (max !== null && nv > max + 1e-6)) {
-            inp.classList.add('mscad-invalid');
-            errBanner.style.display = '';
-            errBanner.textContent = `${sp.code} rejected: must be ${min !== null ? `>= ${fmt(min)}` : ''}${min !== null && max !== null ? ' and ' : ''}${max !== null ? `<= ${fmt(max)}` : ''} mm (no silent clamping).`;
-            return;
-          }
-          inp.classList.remove('mscad-invalid');
-          errBanner.style.display = 'none';
-          commitParamChange(sp.key, nv);
-        };
-        inp.addEventListener('change', commitSc);
-        inp.addEventListener('keydown', (ev) => {
-          if (ev.key === 'Enter') {
-            ev.preventDefault();
-            commitSc();
-            inp.blur();
-          }
-        });
-
-        const locBtn = document.createElement('button');
-        locBtn.type = 'button';
-        locBtn.tabIndex = -1;
-        locBtn.className = 'mscad-sc-btn';
-        locBtn.textContent = 'Locate';
-        locBtn.title = `Locate & inspect ${sp.code} directly on 2D canvas`;
-        locBtn.addEventListener('click', () => locateParamOnCanvas(sp.code, sp.label));
-
-        const advBtn = document.createElement('button');
-        advBtn.type = 'button';
-        advBtn.tabIndex = -1;
-        advBtn.className = 'mscad-sc-btn adv';
-        advBtn.setAttribute('data-testid', `shortcut-adv-${sp.code}`);
-        advBtn.textContent = 'Adv ▸';
-        advBtn.title = `Open dedicated Advanced panel (${sp.dock}) with AUTO toggles & dependencies`;
-        advBtn.addEventListener('click', () => {
-          const curSt = window.__MSCAD_STATE__;
-          if (curSt && curSt.setActiveDock) curSt.setActiveDock(sp.dock);
-        });
-
-        row.appendChild(codeSpan);
-        row.appendChild(lblSpan);
-        row.appendChild(inp);
-        row.appendChild(locBtn);
-        row.appendChild(advBtn);
-        shortcutsEl.appendChild(row);
+        list.appendChild(chip);
       }
-    } else {
-      // Refresh displayed values without clobbering focused input
-      for (const sp of specs) {
-        const inp = shortcutsEl.querySelector(`input[data-sc-code="${sp.code}"]`);
-        if (inp && document.activeElement !== inp && !inp.classList.contains('mscad-invalid')) {
-          inp.value = fmt(sp.val);
-        }
+      shortcutsEl.appendChild(list);
+    }
+  }
+
+  // Library transparency section: explicitly document retired/disabled families (never silently broken)
+  function syncLibraryRetiredSection() {
+    const st = window.__MSCAD_STATE__;
+    const eng = window.__MSCAD_ENGINE__;
+    if (!st || !eng || typeof eng.getAllCatalog !== 'function') return;
+
+    if (st.activeDock !== 'library') {
+      if (libraryDisabledEl && libraryDisabledEl.parentNode) {
+        libraryDisabledEl.remove();
       }
+      return;
+    }
+
+    const libHost =
+      document.querySelector('[data-testid="dock-panel-column"][data-active-dock="library"] [data-testid="dock-panel-floating"] > div:last-child') ||
+      document.querySelector('[data-testid="dock-panel-column"][data-active-dock="library"] aside');
+    if (!libHost) return;
+
+    const disabledItems = eng.getAllCatalog().filter((item) => item && item.disabled);
+    if (!disabledItems.length) return;
+
+    if (!libraryDisabledEl || !libHost.contains(libraryDisabledEl)) {
+      const existing = document.getElementById('mscad-library-disabled');
+      if (existing) existing.remove();
+      libraryDisabledEl = document.createElement('details');
+      libraryDisabledEl.id = 'mscad-library-disabled';
+      libraryDisabledEl.setAttribute('data-testid', 'library-disabled-families');
+
+      const summary = document.createElement('summary');
+      summary.textContent = `Retired / Disabled Families (${disabledItems.length}) — gated, handlers kept for saved projects`;
+      libraryDisabledEl.appendChild(summary);
+
+      for (const item of disabledItems) {
+        const card = document.createElement('div');
+        card.className = 'mscad-lib-dis-item';
+        card.setAttribute('data-testid', `library-disabled-row-${item.id}`);
+        card.innerHTML = `
+          <div class="mscad-lib-dis-head">
+            <span>${item.label} <code style="font-size:10px;color:#64748b">(${item.id})</code></span>
+            <span class="mscad-lib-dis-tag">Disabled</span>
+          </div>
+          <div class="mscad-lib-dis-reason">${item.disabledReason || 'Explicitly gated off the active shelf.'}</div>
+        `;
+        libraryDisabledEl.appendChild(card);
+      }
+
+      libHost.appendChild(libraryDisabledEl);
     }
   }
 
@@ -2240,6 +2756,10 @@
     closeParametersDrawer: () => { evOpen = false; syncDrawers(); },
     openPartInspector: (zoneId, x, y) => openFloatingInspector(zoneId, x, y),
     focusShortcutInPreview,
+    jumpToParameter,
+    getLastJumpBreadcrumb: () => lastJumpState,
+    getOwnerForCode,
+    getJumpCandidates,
     getOnCanvasInspect: () => onCanvasInspect,
     getEngViewRows: () => getEngViewRows(window.__MSCAD_STATE__, window.__MSCAD_ENGINE__),
   };
@@ -2265,6 +2785,8 @@
     }
     syncSafetyBar();
     syncDimensionsShortcuts();
+    renderJumpBreadcrumb();
+    syncLibraryRetiredSection();
     syncBagHolesToggle();
     syncScoreLineRow();
     enforceSingleTabFlow();
@@ -2284,8 +2806,27 @@
   window.addEventListener('mscad:state', syncUI);
   document.addEventListener('focusin', enforceSingleTabFlow);
   window.addEventListener('keydown', (ev) => {
+    // Quick Parameter Jump shortcut: Ctrl+K / Cmd+K or '/' outside editable fields
+    if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'k') {
+      if (jumpInputEl) {
+        ev.preventDefault();
+        jumpInputEl.focus();
+        jumpInputEl.select();
+      }
+      return;
+    }
+    if (ev.key === '/' && !ev.ctrlKey && !ev.metaKey && !ev.altKey) {
+      const tag = document.activeElement && document.activeElement.tagName;
+      if (tag !== 'INPUT' && tag !== 'TEXTAREA' && tag !== 'SELECT' && jumpInputEl) {
+        ev.preventDefault();
+        jumpInputEl.focus();
+      }
+      return;
+    }
     if (ev.key === 'Escape') {
-      if (floatingInspector) {
+      if (jumpResultsEl && jumpResultsEl.classList.contains('open')) {
+        jumpResultsEl.classList.remove('open');
+      } else if (floatingInspector) {
         floatingInspector = null;
         renderFloatingInspector();
       } else if (shortcutPreviewFocus) {

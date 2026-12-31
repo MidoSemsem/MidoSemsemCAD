@@ -50,6 +50,11 @@ export type BoxType =
   | 'aquafit'
   | 'seal-glued'
   | 'detergent'
+  | 'dispenser-tapered-top'
+  | 'gable-carry-0217'
+  | 'mailer-0427'
+  | 'counter-display-box'
+  | 'pillow-box'
   | 'custom-imported';
 export type ScoreLineType = 'crease' | 'perf' | 'glueMark';
 export type TopLockStyle = 'none' | 'slit-lock' | 'tuck-tongue';

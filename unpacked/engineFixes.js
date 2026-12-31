@@ -5052,8 +5052,208 @@
     return cmds;
   }
 
+  // ---------------------------------------------------------------------------
+  // SECTION 27: Single Primary Owner Panel Map, legacyStudioCode Migration,
+  //             & Verified Prinect / EngView 21.10.16 Reference Layer
+  // ---------------------------------------------------------------------------
+  const OWNER_DOCK_LABELS = {
+    package: 'Main',
+    flaps: 'Dust flap',
+    tuckend: 'Tuck end',
+    glue: 'Glue flap',
+    base: 'Base',
+    corners: 'Corners',
+    addons: 'Add-ons',
+    board: 'Board',
+  };
+
+  const LEGACY_STUDIO_CODE_MAP = {
+    TH: 'TEH',
+    EXT: 'Ext',
+    H1: 'LH',
+    H2: 'burgerLidHeight',
+    ALid: 'trayLidAllowance',
+    FPH: 'trayFPH',
+    BW: 'bufferWallBW',
+    CHArcD: 'archCrown',
+    RedEdgeTrim: 'redEdgeTrim',
+    SFH: 'FH',
+    Slot: 'SW',
+    'd()': 'd',
+    GL_BAG: 'bagGL',
+  };
+
+  const PARAM_PRIMARY_OWNER = {
+    A: { code: 'A', label: 'Length (A)', ownerDock: 'package', subPanel: 'Primary Dimensions', paramKey: 'A', aliases: ['L', 'Length'] },
+    B: { code: 'B', label: 'Width (B)', ownerDock: 'package', subPanel: 'Primary Dimensions', paramKey: 'B', aliases: ['W', 'Width'] },
+    H: { code: 'H', label: 'Height / Depth (H)', ownerDock: 'package', subPanel: 'Primary Dimensions', paramKey: 'H', aliases: ['D', 'Height', 'Depth'] },
+    BW: { code: 'BW', label: 'Buffer Wall Width (BW)', ownerDock: 'package', subPanel: 'Buffer Wall', paramKey: 'bufferWallBW', aliases: ['bufferWallBW', 'Buffer Wall'] },
+
+    DFH: { code: 'DFH', label: 'Dust Flap Height (DFH)', ownerDock: 'flaps', subPanel: 'Dust Flaps', paramKey: 'DFH', autoKey: 'DFHAuto' },
+    DFC: { code: 'DFC', label: 'Dust Flap Correction (DFC = 1.5·d)', ownerDock: 'flaps', subPanel: 'Dust Flaps · Advanced', paramKey: 'DFC', autoKey: 'DFCAuto', advanced: true },
+    PH: { code: 'PH', label: 'Panel / Dust Reference Height (PH)', ownerDock: 'flaps', subPanel: 'Dust Flaps · Formula', paramKey: null },
+    Z: { code: 'Z', label: 'Dust Flap Straight Shoulder (Z = 7)', ownerDock: 'flaps', subPanel: 'Dust Flaps · Advanced', paramKey: 'Z', advanced: true },
+    ZZ: { code: 'ZZ', label: 'Dust Flap Chamfer (ZZ = 2)', ownerDock: 'flaps', subPanel: 'Dust Flaps · Advanced', paramKey: 'ZZ', advanced: true },
+    ZX: { code: 'ZX', label: 'Dust Flap Top Inset (ZX)', ownerDock: 'flaps', subPanel: 'Dust Flaps · Advanced', paramKey: 'ZX', advanced: true },
+    FH: { code: 'FH', label: 'RSC / End Flap Height (FH)', ownerDock: 'flaps', subPanel: 'End Flaps (RSC)', paramKey: 'FH', autoKey: 'rscFlapAuto', aliases: ['SFH'] },
+    SW: { code: 'SW', label: 'RSC Slot Width (SW)', ownerDock: 'flaps', subPanel: 'End Flaps (RSC)', paramKey: 'SW', autoKey: 'rscSlotGapAuto', aliases: ['Slot'] },
+    bufferLipHeight: { code: 'bufferLipHeight', label: 'Buffer Wall Lip Height (TPH)', ownerDock: 'flaps', subPanel: 'Buffer Wall Lip', paramKey: 'bufferLipHeight' },
+    PW: { code: 'PW', label: 'Paper Bag Top Hem (PW)', ownerDock: 'flaps', subPanel: 'Paper Bag', paramKey: 'PW' },
+    PW1: { code: 'PW1', label: 'Paper Bag Bottom Fold (PW1)', ownerDock: 'flaps', subPanel: 'Paper Bag', paramKey: 'PW1', autoKey: 'bagPW1Auto' },
+    bagGL: { code: 'bagGL', label: 'Paper Bag Glue Seam (bagGL)', ownerDock: 'flaps', subPanel: 'Paper Bag', paramKey: 'bagGL', autoKey: 'bagGLAuto', aliases: ['GL_BAG'] },
+    bagCR: { code: 'bagCR', label: 'Bag Handle Hole Radius (bagCR)', ownerDock: 'flaps', subPanel: 'Paper Bag', paramKey: 'bagCR' },
+    bagOS: { code: 'bagOS', label: 'Bag Handle Top Offset (bagOS)', ownerDock: 'flaps', subPanel: 'Paper Bag', paramKey: 'bagOS' },
+    bagDist: { code: 'bagDist', label: 'Bag Handle Hole Spacing (bagDist)', ownerDock: 'flaps', subPanel: 'Paper Bag', paramKey: 'bagDist', autoKey: 'bagDistAuto' },
+
+    TEH: { code: 'TEH', label: 'Tuck End Height (TEH)', ownerDock: 'tuckend', subPanel: 'Tuck End Flap', paramKey: 'TEH', aliases: ['TH'] },
+    TER: { code: 'TER', label: 'Tuck End Corner Radius (TER)', ownerDock: 'tuckend', subPanel: 'Tuck End Flap', paramKey: 'TER', autoKey: 'TERAuto' },
+    TEC: { code: 'TEC', label: 'Tuck End Clearance (TEC)', ownerDock: 'tuckend', subPanel: 'Tuck End Flap · Advanced', paramKey: 'TEC', advanced: true },
+    TCRCustom: { code: 'TCRCustom', label: 'Tuck Corner Radius Custom (TCRCustom)', ownerDock: 'tuckend', subPanel: 'Tuck End Flap · Advanced', paramKey: 'TCRCustom', advanced: true },
+    TCS: { code: 'TCS', label: 'Tuck Corner Style (TCS)', ownerDock: 'tuckend', subPanel: 'Tuck End Flap', paramKey: 'TCS' },
+    LSC: { code: 'LSC', label: 'Lock Slit Clearance (LSC)', ownerDock: 'tuckend', subPanel: 'Tuck End Flap · Advanced', paramKey: 'LSC', advanced: true },
+
+    GL: { code: 'GL', label: 'Glue Flap Width (GL)', ownerDock: 'glue', subPanel: 'Glue Flap', paramKey: 'GL', autoKey: 'glAuto', familyDockOverrides: { 'paper-bag': 'flaps', 'bag-evf93020': 'flaps' } },
+    GLA: { code: 'GLA', label: 'Glue Flap Top Angle (GLA)', ownerDock: 'glue', subPanel: 'Glue Flap', paramKey: 'GLA' },
+    GLA1: { code: 'GLA1', label: 'Glue Flap Bottom Angle (GLA1)', ownerDock: 'glue', subPanel: 'Glue Flap · Advanced', paramKey: 'GLA1', advanced: true },
+    GLC: { code: 'GLC', label: 'Glue Flap Correction (GLC)', ownerDock: 'glue', subPanel: 'Glue Flap · Advanced', paramKey: 'GLC', autoKey: 'GLCAuto', advanced: true },
+    GMS: { code: 'GMS', label: 'Glue Mark Spacing (GMS)', ownerDock: 'glue', subPanel: 'Glue Marks', paramKey: 'GMS' },
+    GMC: { code: 'GMC', label: 'Clearance, side flap, 0 / 3 / 5 (GMC)', ownerDock: 'glue', subPanel: 'Glue Marks', paramKey: 'GMC' },
+    GMEM: { code: 'GMEM', label: 'Glue Mark End Margin (GMEM)', ownerDock: 'glue', subPanel: 'Glue Marks', paramKey: 'GMEM' },
+
+    SNT: { code: 'SNT', label: 'Crash-Lock Notch Depth (SNT)', ownerDock: 'base', subPanel: 'Crash-Lock Base', paramKey: 'SNT' },
+    Ext: { code: 'Ext', label: 'Crash-Lock Extension (EXT)', ownerDock: 'base', subPanel: 'Crash-Lock Base', paramKey: 'Ext', autoKey: 'ExtAuto', aliases: ['EXT'] },
+    CLPA: { code: 'CLPA', label: 'Crash-Lock Main Panel Angle (CLPA)', ownerDock: 'base', subPanel: 'Crash-Lock Base · Advanced', paramKey: 'CLPA', advanced: true },
+    CLFA: { code: 'CLFA', label: 'Crash-Lock Side Flap Angle (CLFA)', ownerDock: 'base', subPanel: 'Crash-Lock Base · Advanced', paramKey: 'CLFA', advanced: true },
+    CB: { code: 'CB', label: 'Crash-Lock Hook Riser (CB)', ownerDock: 'base', subPanel: 'Crash-Lock Base · Advanced', paramKey: 'CB', advanced: true },
+    STEPs: { code: 'STEPs', label: 'Crash-Lock Step Offset (STEPs)', ownerDock: 'base', subPanel: 'Crash-Lock Base', paramKey: 'STEPs' },
+
+    DxT: { code: 'DxT', label: '4C/6C Corner Taper X (DxT)', ownerDock: 'corners', subPanel: '4C / 6C Tray Corners', paramKey: 'DxT', aliases: ['DxT1'] },
+    DyT: { code: 'DyT', label: '4C/6C Corner Taper Y (DyT)', ownerDock: 'corners', subPanel: '4C / 6C Tray Corners', paramKey: 'DyT', aliases: ['DyT1'] },
+    CSW: { code: 'CSW', label: 'Cutting Segment Width (CSW)', ownerDock: 'corners', subPanel: '4C / 6C Tray Corners', paramKey: 'CSW' },
+    trayCornerChL: { code: 'trayCornerChL', label: '7-Corner Chamfer Leg (ChL)', ownerDock: 'corners', subPanel: '4C / 6C Tray Corners', paramKey: 'trayCornerChL', aliases: ['ChL'] },
+    trayCornerDxCh: { code: 'trayCornerDxCh', label: '7-Corner Chamfer Offset (DxCh)', ownerDock: 'corners', subPanel: '4C / 6C Tray Corners', paramKey: 'trayCornerDxCh', aliases: ['DxCh'] },
+    LH: { code: 'LH', label: 'Tray Lid Height (LH)', ownerDock: 'corners', subPanel: 'Tray Lid', paramKey: 'LH', autoKey: 'trayLidHeightAuto', aliases: ['H1'] },
+    ALid: { code: 'ALid', label: 'Tray Lid Allowance (ALid)', ownerDock: 'corners', subPanel: 'Tray Lid', paramKey: 'trayLidAllowance', autoKey: 'trayLidAllowanceAuto', aliases: ['trayLidAllowance'] },
+    TPH: { code: 'TPH', label: '6C Lid Side Wall Height (TPH)', ownerDock: 'corners', subPanel: '6C Lid Walls', paramKey: 'TPH', autoKey: 'TPHAuto' },
+    FPH: { code: 'FPH', label: '6C Lid Front Flap Height (FPH)', ownerDock: 'corners', subPanel: '6C Lid Walls', paramKey: 'trayFPH', autoKey: 'trayFPHAuto', aliases: ['trayFPH'] },
+    lidWallH: { code: 'lidWallH', label: 'Hinged Lid Side Wall Height (lidWallH)', ownerDock: 'corners', subPanel: 'Hinged Lid Walls', paramKey: 'lidWallH', autoKey: 'lidWallHAuto' },
+    lidWallAngle: { code: 'lidWallAngle', label: 'Hinged Lid Side Wall Taper (°)', ownerDock: 'corners', subPanel: 'Hinged Lid Walls', paramKey: 'lidWallAngle' },
+    lidWallCurveR: { code: 'lidWallCurveR', label: 'Hinged Lid Side Wall Curve R', ownerDock: 'corners', subPanel: 'Hinged Lid Walls', paramKey: 'lidWallCurveR' },
+    cornerNotchStyle: { code: 'cornerNotchStyle', label: 'Corner Notch Style', ownerDock: 'corners', subPanel: 'Corner Notches', paramKey: 'cornerNotchStyle' },
+
+    PERF: { code: 'PERF', label: 'Perforation Pitch (PERF / X46)', ownerDock: 'addons', subPanel: 'Side Pour Spout (X46)', paramKey: 'PERF' },
+    CHArcD: { code: 'CHArcD', label: 'Arch Carry-Handle Crown Depth (CHArcD)', ownerDock: 'addons', subPanel: 'Carry Handle', paramKey: 'archCrown', aliases: ['archCrown'] },
+    gableH: { code: 'gableH', label: 'Gable Roof Height (gableH / PH1)', ownerDock: 'addons', subPanel: 'Gable-Top Lock', paramKey: 'gableH', autoKey: 'gableHAuto' },
+    HsAngL: { code: 'HsAngL', label: 'Hinged Side Left Angle (HsAngL)', ownerDock: 'addons', subPanel: 'Advanced (classified)', paramKey: 'HsAngL', advanced: true },
+    HsAngR: { code: 'HsAngR', label: 'Hinged Side Right Angle (HsAngR)', ownerDock: 'addons', subPanel: 'Advanced (classified)', paramKey: 'HsAngR', advanced: true },
+    HsCurL: { code: 'HsCurL', label: 'Hinged Side Left Curve (HsCurL)', ownerDock: 'addons', subPanel: 'Advanced (classified)', paramKey: 'HsCurL', advanced: true },
+    HsCurR: { code: 'HsCurR', label: 'Hinged Side Right Curve (HsCurR)', ownerDock: 'addons', subPanel: 'Advanced (classified)', paramKey: 'HsCurR', advanced: true },
+
+    d: { code: 'd', label: 'Board Caliper / Thickness d()', ownerDock: 'board', subPanel: 'Board & Caliper', paramKey: 'd', aliases: ['d()', 'caliper', 'thickness'] },
+    UL: { code: 'UL', label: 'Use Layers (UL)', ownerDock: 'board', subPanel: 'Board & Caliper', paramKey: 'UL' },
+    RedEdgeTrim: { code: 'RedEdgeTrim', label: 'Outer Bleed / Trim Width', ownerDock: 'board', subPanel: 'Bleed & Export', paramKey: 'redEdgeTrim', autoKey: 'redEdgeTrimAuto', aliases: ['redEdgeTrim', 'Bleed'] },
+  };
+
+  function resolveOwnerForCode(code, boxType) {
+    const raw = String(code || '').trim();
+    if (!raw) return null;
+    const normalized = raw === 'd()' ? 'd' : raw;
+    const withDock = (entry) => {
+      const dock = (boxType && entry.familyDockOverrides && entry.familyDockOverrides[boxType]) || entry.ownerDock;
+      return { ...entry, ownerDock: dock, ownerLabel: OWNER_DOCK_LABELS[dock] || 'Main' };
+    };
+    const direct = PARAM_PRIMARY_OWNER[normalized];
+    if (direct) return withDock(direct);
+    const lower = normalized.toLowerCase();
+    for (const entry of Object.values(PARAM_PRIMARY_OWNER)) {
+      if (entry.code.toLowerCase() === lower) return withDock(entry);
+      if (Array.isArray(entry.aliases) && entry.aliases.some((a) => a.toLowerCase() === lower)) {
+        return withDock(entry);
+      }
+    }
+    return null;
+  }
+
+  /**
+   * Non-destructive legacyStudioCode project migration adapter.
+   * Copies legacy codes into canonical keys ONLY when the canonical key is absent/undefined,
+   * never overwriting user-saved project values on open.
+   */
+  function migrateLegacyProjectParams(saved) {
+    if (!saved || typeof saved !== 'object') return { params: saved, migrated: [] };
+    const next = { ...saved };
+    const migrated = [];
+    for (const [legacyCode, canonicalKey] of Object.entries(LEGACY_STUDIO_CODE_MAP)) {
+      if (
+        Object.prototype.hasOwnProperty.call(saved, legacyCode) &&
+        saved[legacyCode] !== undefined &&
+        saved[legacyCode] !== null &&
+        (next[canonicalKey] === undefined || next[canonicalKey] === null)
+      ) {
+        next[canonicalKey] = saved[legacyCode];
+        migrated.push({ from: legacyCode, to: canonicalKey, value: saved[legacyCode] });
+      }
+    }
+    return { params: next, migrated };
+  }
+
+  const ENGVIEW_21_10_16_REFERENCE = {
+    version: '21.10.16',
+    helpUrl: 'https://www.engview.com/online_help/21.10.16/prinect_package_designer/en/home.htm#t=default.htm',
+    fluteTable: {
+      flF: { heightMM: 0.9, glWidthMM: 25, slotWidthMM: 3 },
+      flE: { heightMM: 1.5, glWidthMM: 25, slotWidthMM: 3 },
+      flB1: { heightMM: 2.0, glWidthMM: 25, slotWidthMM: 3 },
+      flB: { heightMM: 3.0, glWidthMM: 30, slotWidthMM: 6 },
+      flC: { heightMM: 4.0, glWidthMM: 30, slotWidthMM: 6 },
+      flEB: { heightMM: 4.4, glWidthMM: 30, slotWidthMM: 6 },
+      flA: { heightMM: 4.8, glWidthMM: 35, slotWidthMM: 8 },
+      flEC: { heightMM: 5.3, glWidthMM: 35, slotWidthMM: 8 },
+      flBC: { heightMM: 6.9, glWidthMM: 40, slotWidthMM: 10 },
+      flBCB: { heightMM: 9.0, glWidthMM: 50, slotWidthMM: 12 },
+      flACC: { heightMM: 12.0, glWidthMM: 70, slotWidthMM: 15 },
+    },
+    selectionConstants: { fdX: 0, fdY: 90, dtID: -1, dtSS: 0, dtOD: 1 },
+    verified: [
+      { code: 'd()', status: 'verified', provenance: 'verified_21_10_16', rule: 'Active drawing material caliper (mm); d(Drawing) declined on single-drawing scope' },
+      { code: 'fd()', status: 'verified', provenance: 'verified_21_10_16', rule: 'Flute direction (fdX=0 deg, fdY=90 deg)' },
+      { code: 'GLWidth(a)', status: 'verified', provenance: 'verified_21_10_16', rule: 'switch(a; flF;25; flE;25; flB1;25; flB;30; flC;30; flEB;30; flA;35; flEC;35; flBC;40; flBCB;50; flACC;70)' },
+      { code: 'SlotWidth(a)', status: 'verified', provenance: 'verified_21_10_16', rule: 'switch(a; flF;3; flE;3; flB1;3; flB;6; flC;6; flEB;6; flA;8; flEC;8; flBC;10; flBCB;12; flACC;15)' },
+      { code: 'SWITCH / IF / IFn', status: 'verified', provenance: 'verified_21_10_16', rule: 'Case-insensitive conditional expressions; SWITCH cuts at midpoints' },
+      { code: 'GlueCorr(d())', status: 'verified', provenance: 'verified_21_10_16', rule: '0.5 mm at d=0.5 duplex; 0.0 mm at d=1.5 corrugated' },
+      { code: 'DFC', status: 'verified', provenance: 'verified_21_10_16', rule: '1.5 * d() dust-flap bottom correction (0.75 mm at d=0.5)' },
+      { code: 'UL', status: 'verified', provenance: 'verified_21_10_16', rule: 'Use Layers boolean for material-layer flap & crease alignment' },
+      { code: 'Z / ZZ', status: 'verified', provenance: 'verified_21_10_16', rule: 'Z = 7 mm shoulder, ZZ = 2 mm chamfer' },
+      { code: 'CSW', status: 'verified', provenance: 'verified_21_10_16', rule: '3.0 mm Cutting Segment Width (EVF41041 / 6C relief)' },
+      { code: 'dtID / dtSS / dtOD', status: 'verified', provenance: 'verified_21_10_16', rule: 'Inside (-1), Score-to-Score (0), Outside (+1)' },
+    ],
+    unverified: [
+      { code: 'C90x / C90y / I90x / O90x', status: 'UNVERIFIED', provenance: 'undefined_in_help', reason: 'File-carried .evd ParamTemplates macros; never invented globally' },
+      { code: 'LC / LSCf / LPCorr / BCDC0x', status: 'UNVERIFIED', provenance: 'undefined_in_help', reason: 'File-carried corrugated correction macros; evaluated only when present in .evd' },
+      { code: 'MEGA_ARCHIVE_21_10_16', status: 'UNVERIFIED', provenance: 'undefined_in_help', reason: 'External MEGA folder inaccessible from sandbox; zero formulas fabricated' },
+      { code: 'STUDIO_CUSTOM_PARAMS', status: 'UNVERIFIED', provenance: 'undefined_in_help', reason: 'Studio extensions (seatD, cornerNotch*, redEdgeTrim, scoreLineType, bagShowHoles, pdfShowBleedGuides)' },
+    ],
+    evalGLWidthForFlute(fluteCode) {
+      const key = String(fluteCode || '');
+      const row = this.fluteTable[key];
+      return row ? row.glWidthMM : null;
+    },
+    evalSlotWidthForFlute(fluteCode) {
+      const key = String(fluteCode || '');
+      const row = this.fluteTable[key];
+      return row ? row.slotWidthMM : null;
+    },
+    evalGlueCorr(d) {
+      const v = Number(d);
+      if (!Number.isFinite(v)) return null;
+      if (v <= 0.5) return 0.5;
+      if (v >= 1.5) return 0.0;
+      return Number((0.5 - ((v - 0.5) * 0.5)).toFixed(4));
+    },
+  };
+
   const api = {
-    version: '2026.12.30-engine-spec-v8',
+    version: '2026.12.31-engine-spec-v9',
     classifyOpeningType,
     classifyHoleKind,
     extractEvdContourRecord,
@@ -5112,6 +5312,12 @@
     computePathRuleLengthsMM,
     build1UpPdfProductionCommands,
     buildMontagePdfSummaryCommands,
+    OWNER_DOCK_LABELS,
+    LEGACY_STUDIO_CODE_MAP,
+    PARAM_PRIMARY_OWNER,
+    resolveOwnerForCode,
+    migrateLegacyProjectParams,
+    ENGVIEW_21_10_16_REFERENCE,
   };
 
   if (typeof root !== 'undefined') {
