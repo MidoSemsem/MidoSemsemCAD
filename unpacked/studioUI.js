@@ -136,6 +136,20 @@
       pyrSides: 'pyrSides',
       pyrTopRatio: 'pyrTopRatio',
       CHArcD: 'archCrown',
+      CHBW:
+        window.__MSCAD_FIXES__ &&
+        typeof window.__MSCAD_FIXES__.isArchHandleTopActive === 'function' &&
+        window.__MSCAD_FIXES__.isArchHandleTopActive(params)
+          ? 'archBandH'
+          : 'TFH',
+      CHH:
+        window.__MSCAD_FIXES__ &&
+        typeof window.__MSCAD_FIXES__.isArchHandleTopActive === 'function' &&
+        window.__MSCAD_FIXES__.isArchHandleTopActive(params)
+          ? 'archHandleH'
+          : 'carryHandleTopH',
+      HL: 'archFingerLen',
+      HW: 'archFingerH',
       HsAngL: 'HsAngL',
       HsAngR: 'HsAngR',
       HsCurL: 'HsCurL',
@@ -146,8 +160,18 @@
       PERF: 'PERF',
     };
     const mapped = directMap[code];
-    if (mapped && Object.prototype.hasOwnProperty.call(params, mapped)) {
-      return mapped;
+    if (mapped) {
+      if (Object.prototype.hasOwnProperty.call(params, mapped)) {
+        return mapped;
+      }
+      if (
+        ['archCrown', 'archBandH', 'archHandleH', 'archFingerLen', 'archFingerH'].includes(mapped) &&
+        window.__MSCAD_FIXES__ &&
+        typeof window.__MSCAD_FIXES__.isArchHandleTopActive === 'function' &&
+        window.__MSCAD_FIXES__.isArchHandleTopActive(params)
+      ) {
+        return mapped;
+      }
     }
     if (
       Object.prototype.hasOwnProperty.call(params, code) &&
@@ -161,113 +185,164 @@
   function getSafeBounds(code, boxType, minVal, maxVal) {
     let min = Number.isFinite(minVal) ? minVal : null;
     let max = Number.isFinite(maxVal) ? maxVal : null;
+    let source = null;
 
     if (code === 'A') {
       const floor = boxType === 'burger-arched-front' ? 105 : 20;
       min = min === null ? floor : Math.max(min, floor);
       max = max === null ? 2000 : max;
+      source = 'EngView 21.10';
     } else if (code === 'B') {
       const floor = boxType === 'burger-arched-front' ? 105 : 18;
       min = min === null ? floor : Math.max(min, floor);
       max = max === null ? 2000 : max;
+      source = 'EngView 21.10';
     } else if (code === 'H') {
       min = min === null ? 15 : Math.max(min, 15);
       max = max === null ? 2000 : max;
+      source = 'EngView 21.10';
     } else if (code === 'd') {
       min = 0.2;
       max = 8;
+      source = 'EngView 21.10';
     } else if (code === 'RedEdgeTrim' || code === 'redEdgeTrim') {
       min = 0;
       max = 3;
+      source = 'prepress-standard';
     } else if (code === 'GL' || code === 'bagGL') {
       min = Math.max(4, min === null ? 4 : min);
       max = max === null ? 60 : max;
+      source = 'EngView workshop';
     } else if (code === 'GLA' || code === 'GLA1') {
       min = min === null ? 0 : Math.max(0, min);
       max = max === null ? 45 : max;
+      source = 'ECMA / FEFCO';
     } else if (code === 'TEH' || code === 'TH') {
       min = min === null ? 5 : Math.max(5, min);
       max = max === null ? 180 : max;
+      source = 'ECMA A20.20';
     } else if (code === 'TER' || code === 'TCRCustom') {
       min = min === null ? 1 : Math.max(1, min);
       max = max === null ? 60 : max;
+      source = 'ECMA A20.20';
     } else if (code === 'DFH') {
       min = min === null ? 4 : Math.max(4, min);
       max = max === null ? 250 : max;
+      source = 'EngView 21.10';
     } else if (code === 'SNT') {
       min = min === null ? 3 : Math.max(3, min);
       max = max === null ? 40 : max;
+      source = 'ECMA A60.20';
     } else if (code === 'Ext' || code === 'EXT') {
       min = min === null ? 0 : Math.max(0, min);
       max = max === null ? 60 : max;
+      source = 'ECMA A60.20';
     } else if (code === 'CLPA') {
       min = 80;
       max = 89.5;
+      source = 'ECMA A60.20';
     } else if (code === 'CLFA') {
       min = 55;
       max = 80;
+      source = 'ECMA A60.20';
     } else if (code === 'BW' || code === 'bufferWallBW') {
       min = 5;
       max = 120;
+      source = 'ECMA B14.02';
     } else if (code === 'lidWallH') {
       min = 8;
       max = 200;
+      source = 'EngView 21.10';
     } else if (code === 'lidWallAngle') {
       min = 0;
       max = 35;
+      source = 'EngView 21.10';
     } else if (code === 'lidWallCurveR') {
       min = 0;
       max = 60;
+      source = 'EngView 21.10';
     } else if (code === 'DxT' || code === 'DyT') {
       min = 0;
       max = 20;
+      source = 'EngView EVF41041';
     } else if (code === 'CSW') {
       min = 1;
       max = 25;
+      source = 'EngView EVF41041';
     } else if (code === 'LH' || code === 'FPH' || code === 'trayFPH' || code === 'TPH') {
       min = 6;
       max = 200;
+      source = 'EngView 21.10';
     } else if (code === 'ALid' || code === 'trayLidAllowance') {
       min = -10;
       max = 25;
+      source = 'EngView 21.10';
     } else if (code === 'PW') {
       min = 0;
       max = 120;
+      source = 'EngView EVF93020';
     } else if (code === 'PW1') {
       min = 15;
       max = 220;
+      source = 'EngView EVF93020';
     } else if (code === 'bagCR') {
       min = 2;
       max = 25;
+      source = 'EngView EVF93020';
     } else if (code === 'bagOS') {
       min = 4;
       max = 80;
+      source = 'EngView EVF93020';
     } else if (code === 'bagDist') {
       min = 20;
       max = 400;
+      source = 'EngView EVF93020';
     } else if (code === 'DFC' || code === 'GLC' || code === 'LSC' || code === 'TEC') {
       min = min === null ? 0 : Math.max(0, min);
       max = max === null ? 15 : max;
+      source = 'EngView 21.10';
     } else if (code === 'trayRollRimWidth' || code === 'trayRollFlangeWidth' || code === 'trayRollEarDepth') {
       min = 4;
       max = 80;
+      source = 'FEFCO 0427';
     } else if (code === 'trayCornerChL' || code === 'trayCornerDxCh') {
       min = 0.5;
       max = 15;
+      source = 'workshop-standard';
     } else if (code === 'HsAngL' || code === 'HsAngR') {
       min = 10;
       max = 85;
+      source = 'EngView 21.10';
     } else if (code === 'HsCurL' || code === 'HsCurR') {
       min = 2;
       max = 60;
+      source = 'EngView 21.10';
     } else if (code === 'CHArcD') {
-      min = 10;
-      max = 200;
+      min = min === null ? 8 : min;
+      max = max === null ? 200 : max;
+      source = 'EngView EVF11790';
+    } else if (code === 'CHBW') {
+      min = min === null ? 12 : min;
+      max = max === null ? 260 : max;
+      source = 'EngView EVF11790';
+    } else if (code === 'CHH') {
+      min = min === null ? 18 : min;
+      max = max === null ? 85 : max;
+      source = 'EngView EVF11790';
+    } else if (code === 'HL') {
+      min = min === null ? 16 : min;
+      max = max === null ? 260 : max;
+      source = 'EngView EVF11790';
+    } else if (code === 'HW') {
+      min = min === null ? 10 : min;
+      max = max === null ? 75 : max;
+      source = 'EngView EVF11790';
     } else if (code === 'gableH') {
       min = 12;
       max = 400;
+      source = 'ECMA A.20.75';
     }
-    return { min, max };
+    return { min, max, source };
   }
 
   // Commit any parameter edit with Material-Switch Safety & Auto-flag clearing
@@ -338,6 +413,21 @@
       if (key === 'PW1') next.bagPW1Auto = false;
       if (key === 'bagGL') next.bagGLAuto = false;
       if (key === 'bagDist') next.bagDistAuto = false;
+      if (key === 'archCrown') next.archCrownAuto = false;
+      if (key === 'archBandH') {
+        next.archBandHAuto = false;
+        next.CHBW = value;
+      }
+      if (key === 'archHandleH') next.archHandleHAuto = false;
+      if (key === 'archFingerLen') {
+        next.archFingerLenAuto = false;
+        next.HL = value;
+      }
+      if (key === 'archFingerH') {
+        next.archFingerHAuto = false;
+        next.HW = value;
+      }
+      if (key === 'TFH') next.carryHandleHeightAuto = false;
       if (key === 'DxT' || key === 'DyT') {
         next.DxT = value;
         next.DyT = value;
@@ -398,7 +488,7 @@
     const meta = engine.paramMeta || {};
 
     const rows = [];
-    const seen = new Set();
+    const rowIndexByCode = new Map();
 
     function classifyProvenance(code, m, isActiveOnFamily, isFormulaLocked) {
       const nameSource =
@@ -453,23 +543,32 @@
       };
     }
 
-    function pushRow(code, group, expr, val, min, max, help, locked = false, activeOnFamily = true, familiesList = null) {
-      if (!code || seen.has(code)) return;
-      seen.add(code);
+    function pushRow(code, group, expr, val, min, max, help, locked = false, activeOnFamily = true, familiesList = null, explicitBoundSource = null) {
+      if (!code) return;
+      const existingIdx = rowIndexByCode.get(code);
+      // Section 2: a family's own active row ALWAYS replaces any earlier generic/other-family row for the exact same EngView code.
+      // Only skip if an inactive fallback tries to overwrite an already-registered row.
+      if (existingIdx !== undefined && !activeOnFamily) return;
+
       const m = meta[code] || {};
       const bounds = getSafeBounds(code, boxType, min, max);
       const paramKey = locked || !activeOnFamily ? null : resolveEditableParamKey(code, p);
       const prov = classifyProvenance(code, m, activeOnFamily, locked || !paramKey);
       const rel = PARAM_PROVENANCE_META[code] || { dependsOn: [], affects: [], tier: locked ? 'formula' : paramKey ? 'measured' : 'unbound' };
       const unit = m.unit || (/ang|deg|clpa|clfa|gla/i.test(code) ? '°' : /^(UL|STEPs|show|bagShow)/i.test(code) ? 'bool' : 'mm');
-      const boundSource = m.boundSource || (bounds.min !== null || bounds.max !== null ? 'workshop-clamp' : 'unbounded');
+      // Section 7: a bound with no source is NOT shown as a limit.
+      const rawBoundSource = explicitBoundSource || m.boundSource || bounds.source || null;
+      const hasBoundSource = Boolean(rawBoundSource && rawBoundSource !== 'unbounded' && rawBoundSource !== 'none');
+      const finalMin = hasBoundSource ? bounds.min : null;
+      const finalMax = hasBoundSource ? bounds.max : null;
+      const boundSource = hasBoundSource ? rawBoundSource : null;
       const why =
         help ||
         m.why ||
         (prov.nameSource === 'dictionary-undefined'
           ? `${code}: meaning is not defined in the help dictionary (undefined_in_help).`
           : `${code} (${m.name || 'parameter'}) — ${activeOnFamily ? `active on ${boxType}` : `inactive on ${boxType}`}.`);
-      rows.push({
+      const rowObj = {
         code,
         name: m.name || (prov.nameSource === 'dictionary-undefined' ? `${code} (undefined in help)` : code),
         nameSource: prov.nameSource,
@@ -478,8 +577,8 @@
         defaultExpr: expr || m.defaultExpr || code,
         expr: expr || m.defaultExpr || code,
         value: val,
-        min: bounds.min,
-        max: bounds.max,
+        min: finalMin,
+        max: finalMax,
         boundSource,
         paramKey,
         locked: locked || !paramKey || !activeOnFamily,
@@ -492,8 +591,14 @@
         affects: rel.affects,
         bindingTier: rel.tier,
         why,
-        help: `${why} [source: ${prov.nameSource} · unit: ${unit} · bounds: ${boundSource}]`,
-      });
+        help: `${why} [source: ${prov.nameSource} · unit: ${unit} · bounds: ${boundSource || 'no sourced limit'}]`,
+      };
+      if (existingIdx !== undefined) {
+        rows[existingIdx] = rowObj;
+      } else {
+        rowIndexByCode.set(code, rows.length);
+        rows.push(rowObj);
+      }
     }
 
     const minAB = boxType === 'burger-arched-front' ? 105 : 20;
@@ -591,9 +696,27 @@
       pushRow('bagGL', 'Glue Flap', p.bagGLAuto ? 'C / 3' : 'GL', Number(res.bagGL ?? p.bagGL ?? 20), 4, 60, 'Paper bag side seam glue flap width.');
     }
 
+    // Section 2: Arch Carry-Handle (EVF11790) family's own editable rows (exact EngView codes: CHArcD, CHBW, CHH, HL, HW)
+    const archActive =
+      window.__MSCAD_FIXES__ &&
+      typeof window.__MSCAD_FIXES__.isArchHandleTopActive === 'function' &&
+      window.__MSCAD_FIXES__.isArchHandleTopActive(p);
+    if (archActive && typeof window.__MSCAD_FIXES__.resolveArchHandleParams === 'function') {
+      const ah = (res && res.archHandle) || window.__MSCAD_FIXES__.resolveArchHandleParams(p);
+      pushRow('CHArcD', 'Main', p.archCrownAuto === false ? 'CHArcD' : 'Auto(B*40/130)', ah.CHArcD, ah.minCrown, ah.maxCrown, 'EVF11790 curved top arch crown rise above chord B.', false, true, [boxType], 'EngView EVF11790');
+      pushRow('CHBW', 'Main', p.archBandHAuto === false ? 'CHBW' : 'CHArcL / 2', ah.CHBW, ah.minCHBW, ah.maxCHBW, 'EVF11790 carrying handle base / A-flap band height (CHBW). Editing moves the A-flap band height directly.', false, true, [boxType], 'EngView EVF11790');
+      pushRow('CHH', 'Main', p.archHandleHAuto === false ? 'CHH' : 'Auto(B*40/130)', ah.CHH, 18, 85, 'EVF11790 carrying handle grip height above band crease.', false, true, [boxType], 'EngView EVF11790');
+      pushRow('HL', 'Main', p.archFingerLenAuto === false ? 'HL' : 'Auto(A*70/170)', ah.HL, 16, ah.usableHandleW || Math.max(24, Number(p.A || 170) - 24), 'EVF11790 handle finger cutout length (HL). Editing moves the finger hole width directly.', false, true, [boxType], 'EngView EVF11790');
+      pushRow('HW', 'Main', p.archFingerHAuto === false ? 'HW' : 'Auto(CHH*25/40)', ah.HW, 10, ah.maxHW || Math.max(12, ah.CHH - 8), 'EVF11790 handle finger cutout height (HW).', false, true, [boxType], 'EngView EVF11790');
+    }
+
     // All family specs from EngView engine.paramSpecs[boxType]
     for (const sp of specs) {
       if (isBag && p.bagShowHoles === false && (sp.code === 'PW' || sp.code === 'bagCR' || sp.code === 'bagOS' || sp.code === 'bagDist')) {
+        continue;
+      }
+      // Keep EVF11790 active editable rows authoritative when arch-handle closure is active
+      if (archActive && ['CHArcD', 'CHBW', 'CHH', 'HL', 'HW'].includes(sp.code)) {
         continue;
       }
       let val = null;
@@ -620,15 +743,26 @@
         maxVal,
         sp.why || sp.oursNote,
         isStepLockedExt,
-        true
+        true,
+        null,
+        sp.boundSource || (minVal !== null || maxVal !== null ? 'EngView family spec' : null)
       );
     }
 
     // ZERO TRUNCATION (§6): Include EVERY remaining parameter in engine.paramMeta — explicitly badged Active or Inactive on <boxType>
+    // Section 1: Skip legacy Studio alias keys whose canonical EngView code already exists so aliases never create a second field.
     const metaKeys = Object.keys(meta || {});
+    const resolveOwner =
+      window.__MSCAD_FIXES__ && typeof window.__MSCAD_FIXES__.resolveOwnerForCode === 'function'
+        ? window.__MSCAD_FIXES__.resolveOwnerForCode
+        : null;
     for (const code of metaKeys) {
-      if (seen.has(code)) continue;
+      if (rowIndexByCode.has(code)) continue;
       if (/^window/i.test(code)) continue; // Inner window completely removed per §7
+      if (resolveOwner) {
+        const owner = resolveOwner(code, boxType);
+        if (owner && owner.code !== code && rowIndexByCode.has(owner.code)) continue;
+      }
       const m = meta[code];
       if (!m || m.kind !== 'parameter') continue;
       const fams = Array.isArray(m.families) ? m.families : [];
@@ -650,7 +784,8 @@
         m.why || `${code} (${m.name || 'parameter'})${fams.length ? ` — applies to: ${fams.slice(0, 4).join(', ')}${fams.length > 4 ? '…' : ''}` : ''}.`,
         !activeHere,
         activeHere,
-        fams
+        fams,
+        m.boundSource || null
       );
     }
 
@@ -1252,7 +1387,7 @@
       tr.dataset.provenance = r.provenance;
       tr.dataset.nameSource = r.nameSource || 'ours';
       tr.dataset.boundSource = r.boundSource || 'unbounded';
-      tr.title = `${r.code} (${r.name}) · source: ${r.nameSource} · unit: ${r.unit} · bounds: ${r.boundSource} · ${r.why}`;
+      tr.title = `${r.code} (${r.name}) · source: ${r.nameSource} · unit: ${r.unit} · bounds: ${r.boundSource || 'no sourced limit'} · ${r.why}`;
       if (!r.activeOnFamily) tr.classList.add('mscad-ev-inactive-row');
       if (selectedHelpCode === r.code) tr.classList.add('selected');
 
@@ -1269,7 +1404,7 @@
       const provBadge = document.createElement('span');
       provBadge.className = `mscad-prov-badge prov-${r.provenance}`;
       provBadge.textContent = r.provenanceLabel;
-      provBadge.title = `Provenance: ${r.provenance} · nameSource: ${r.nameSource} · boundSource: ${r.boundSource}`;
+      provBadge.title = `Provenance: ${r.provenance} · nameSource: ${r.nameSource} · boundSource: ${r.boundSource || 'no sourced limit'}`;
       tdGrp.appendChild(provBadge);
       const grpEl = document.createElement('span');
       grpEl.className = 'mscad-ev-grp';
@@ -1337,11 +1472,25 @@
 
       const tdMin = document.createElement('td');
       tdMin.className = 'mono num';
-      tdMin.textContent = fmt(r.min);
+      tdMin.dataset.boundSource = r.boundSource || '';
+      if (r.boundSource && r.min !== null) {
+        tdMin.textContent = fmt(r.min);
+        tdMin.title = `Min limit: ${fmt(r.min)} ${r.unit} · Bound source: ${r.boundSource}`;
+      } else {
+        tdMin.textContent = '—';
+        tdMin.title = 'No sourced minimum limit';
+      }
 
       const tdMax = document.createElement('td');
       tdMax.className = 'mono num';
-      tdMax.textContent = fmt(r.max);
+      tdMax.dataset.boundSource = r.boundSource || '';
+      if (r.boundSource && r.max !== null) {
+        tdMax.textContent = fmt(r.max);
+        tdMax.title = `Max limit: ${fmt(r.max)} ${r.unit} · Bound source: ${r.boundSource}`;
+      } else {
+        tdMax.textContent = '—';
+        tdMax.title = 'No sourced maximum limit';
+      }
 
       tr.appendChild(tdName);
       tr.appendChild(tdGrp);
@@ -1359,7 +1508,10 @@
           const b = document.createElement('strong');
           b.textContent = `${r.code} (${r.name}) · ${r.group}: `;
           const span = document.createElement('span');
-          span.textContent = `${r.help} ${r.locked ? '[Computed by EngView rule]' : '[Editable inline]'}`;
+          const boundSummary = r.boundSource
+            ? `Bounds: ${fmt(r.min)}..${fmt(r.max)} ${r.unit} (source: ${r.boundSource})`
+            : 'Bounds: none (no sourced limit)';
+          span.textContent = `${r.why} · Provenance: ${r.provenanceLabel} (${r.nameSource}) · ${boundSummary} · ${r.locked ? '[Computed by EngView rule]' : '[Editable inline]'}`;
           helpBox.appendChild(b);
           helpBox.appendChild(span);
         }

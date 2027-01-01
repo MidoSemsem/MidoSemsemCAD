@@ -1917,7 +1917,7 @@ test('§22 Settled Spec (1.2, 1.5, 2.1–2.4, 3.1–3.4, 4.4) + Build 307 Merge'
   // 2.4 / 4.4: Flat glue flap 10 mm duplex / 15 mm corrugated (never ratio-based)
   assert.ok(cadStdSrc.includes('GLUE_FLAP_DEFAULT_WIDTH_MM: 10'), 'Spec 2.4/4.4: cadStandards.ts GLUE_FLAP_DEFAULT_WIDTH_MM: 10');
   assert.ok(appCode.includes('GLUE_FLAP_DEFAULT_WIDTH_MM:10'), 'Spec 2.4/4.4: app.js GLUE_FLAP_DEFAULT_WIDTH_MM = 10');
-  assert.ok(appCode.includes('function At(e,t,n){return t||e>=1.5?Dt.GLUE_FLAP_CORRUGATED_CARTON_MM:Dt.GLUE_FLAP_DUPLEX_MM}'), 'Spec 2.4/4.4: app.js At() switches flat 10 mm duplex / 15 mm corrugated');
+  assert.ok(appCode.includes('function At(e,t,n,r){return r&&(t||e>=1.5)&&n&&yt.includes(n)?Ct(n):(t||e>=1.5?Dt.GLUE_FLAP_CORRUGATED_CARTON_MM:Dt.GLUE_FLAP_DUPLEX_MM)}'), 'Spec 2.4/4.4: app.js At() switches flat 10 mm duplex / 15 mm corrugated cartons, with RSC ladder only when flute is named');
   const extLibSrc = fs.readFileSync(path.join(ROOT, 'unpacked', 'extendedBoxLibrary.js'), 'utf8');
   assert.ok(!/\b(?:const|let|var)\s+GL\b[^\n;]*\*\s*0\./.test(extLibSrc), 'Spec 2.4: zero ratio-based GL declarations in extendedBoxLibrary.js');
   assert.ok(extLibSrc.includes('isCorrugated || d >= 1.5 ? 15 : 10'), 'Spec 2.4: extendedBoxLibrary.js switches flat GL 10 mm duplex / 15 mm corrugated');
@@ -1925,6 +1925,97 @@ test('§22 Settled Spec (1.2, 1.5, 2.1–2.4, 3.1–3.4, 4.4) + Build 307 Merge'
   // 1.2: Parameter provenance metadata + all 5 badges (active, inactive, formula, custom, undefined_in_help)
   assert.ok(studioUiSrc.includes('undefined_in_help') && studioUiSrc.includes('dictionary-undefined'), 'Spec 1.2: studioUI.js supports undefined_in_help badge & dictionary-undefined nameSource');
   assert.ok(studioUiSrc.includes('boundSource') && studioUiSrc.includes('nameSource'), 'Spec 1.2: studioUI.js surfaces nameSource and boundSource');
+});
+
+test('§23 Development Prompt 2027-01-01 (Sections 1–9): Single Owner, Family Row Override, Stale/Error Guards, Material GL, Exact Gaps, Degenerate Arcs, Bound Sources, Single Nudge, Commit Stamp', () => {
+  const appCode = fs.readFileSync(path.join(ROOT, 'unpacked', 'app.js'), 'utf8');
+  const studioUiSrc = fs.readFileSync(path.join(ROOT, 'unpacked', 'studioUI.js'), 'utf8');
+  const buildMeta = JSON.parse(fs.readFileSync(path.join(ROOT, 'unpacked', 'build-meta.json'), 'utf8'));
+
+  // Section 1: One owning panel per parameter code + legacy alias resolution
+  for (const code of ['CHArcD', 'CHBW', 'CHH', 'HL', 'HW', 'gableH']) {
+    const owner = fixes.resolveOwnerForCode(code, 'basic');
+    assert.equal(owner.ownerDock, 'package', `Section 1: ${code} owned strictly by Main (package), got ${owner.ownerDock}`);
+  }
+  assert.equal(fixes.resolveOwnerForCode('archBandH', 'basic').code, 'CHBW', 'Section 1: legacy alias archBandH resolves to CHBW');
+  assert.equal(fixes.resolveOwnerForCode('archFingerLen', 'basic').code, 'HL', 'Section 1: legacy alias archFingerLen resolves to HL');
+  assert.equal(fixes.resolveOwnerForCode('TH', 'tuck-end').code, 'TEH', 'Section 1: legacy alias TH resolves to TEH');
+  assert.equal(fixes.resolveOwnerForCode('EXT', 'crash-lock').code, 'Ext', 'Section 1: legacy alias EXT resolves to Ext');
+  assert.equal(fixes.resolveOwnerForCode('SFH', 'simple-carton').code, 'FH', 'Section 1: legacy alias SFH resolves to FH');
+  assert.equal(fixes.resolveOwnerForCode('Slot', 'simple-carton').code, 'SW', 'Section 1: legacy alias Slot resolves to SW');
+
+  // Section 2: EVF11790 Arch Carry-Handle editable CHBW & HL at A=170, B=130, H=70 move the drawing
+  const ahDef = fixes.resolveArchHandleParams({ A: 170, B: 130, H: 70, d: 0.5 });
+  assert.ok(Math.abs(ahDef.CHBW - 80.34) < 0.05, `Section 2: default CHBW = 80.34 mm (got ${ahDef.CHBW})`);
+  assert.equal(ahDef.HL, 70, 'Section 2: default HL = 70 mm');
+
+  const ahCustomBand = fixes.resolveArchHandleParams({ A: 170, B: 130, H: 70, d: 0.5, archBandHAuto: false, archBandH: 95 });
+  assert.equal(ahCustomBand.CHBW, 95, 'Section 2: explicit CHBW=95 overrides auto 80.34');
+  const pathsDef = [];
+  const dimsDef = [];
+  fixes.emitArchHandleTopClosure({
+    params: { A: 170, B: 130, H: 70, d: 0.5 },
+    H: 70, hn: [0, 170, 300, 470, 599.5], mn: [170, 130, 170, 129.5], d: 0.5, paths: pathsDef, dimensions: dimsDef,
+  });
+  const paths95 = [];
+  const dims95 = [];
+  fixes.emitArchHandleTopClosure({
+    params: { A: 170, B: 130, H: 70, d: 0.5, archBandHAuto: false, archBandH: 95 },
+    H: 70, hn: [0, 170, 300, 470, 599.5], mn: [170, 130, 170, 129.5], d: 0.5, paths: paths95, dimensions: dims95,
+  });
+  const maxYOf = (plist) => Math.max(...plist.flatMap((p) => (p.segments || []).flatMap((s) => [s.p1 && s.p1.y, s.p2 && s.p2.y, s.cy != null && s.r != null ? s.cy + s.r : -Infinity].filter(Number.isFinite))));
+  const deltaY = maxYOf(paths95) - maxYOf(pathsDef);
+  assert.ok(Math.abs(deltaY - (95 - ahDef.CHBW)) < 0.05, `Section 2: changing CHBW 80.34 -> 95 moves A-flap yHandle by +14.66 mm (got ${deltaY.toFixed(3)})`);
+
+  const pathsHL = [];
+  fixes.emitArchHandleTopClosure({
+    params: { A: 170, B: 130, H: 70, d: 0.5, archFingerLenAuto: false, archFingerLen: 84 },
+    H: 70, hn: [0, 170, 300, 470, 599.5], mn: [170, 130, 170, 129.5], d: 0.5, paths: pathsHL, dimensions: [],
+  });
+  const holePath = pathsHL.find((p) => p.feature === 'handle-hole');
+  assert.ok(holePath, 'Section 2: handle-hole path emitted');
+  const holeXs = holePath.segments.flatMap((s) => [s.p1 && s.p1.x, s.p2 && s.p2.x].filter(Number.isFinite));
+  const holeWidth = Math.max(...holeXs) - Math.min(...holeXs);
+  assert.ok(Math.abs(holeWidth - 84) < 0.05, `Section 2: changing HL -> 84 moves finger-hole cut width to 84 mm (got ${holeWidth.toFixed(3)})`);
+  assert.ok(studioUiSrc.includes('rowIndexByCode'), 'Section 2: studioUI pushRow uses rowIndexByCode replacement instead of dropping family rows');
+  assert.ok(appCode.includes('"data-param-code":`CHBW`') && appCode.includes('"data-param-code":`HL`'), 'Section 2: Main panel renders editable CHBW & HL inputs');
+
+  // Section 3: Panel compute-error banner + never keep stale drawing paths on throw
+  assert.ok(appCode.includes('panel-compute-error'), 'Section 3: panel-compute-error banner present inside DS panel');
+  assert.ok(appCode.includes('mt=dt.computed!=null?dt.computed:{'), 'Section 3: App wipes mt paths on compute throw instead of keeping stale ft.current');
+  assert.ok(appCode.includes('if(t&&t.refused)return{blocked:!0'), 'Section 3: Yf blocks validation when geometry is refused');
+
+  // Section 4: Glue flap width by material (10/15 flat; per-flute ladder strictly for RSC corrugated shippers with named flute)
+  assert.ok(appCode.includes('msIsRscNamedFlute=e.boxType===`simple-carton`&&rn&&yt.includes(Nn)'), 'Section 4: RSC-only named-flute shipping ladder guard in Or');
+
+  // Section 5: Imposition gaps strictly from thickness & mode; no boxType coupling; no custom floor
+  assert.equal(fixes.enforceKnifeGapRule(0.5, 'auto-stripping', 0, 0), 3.0, 'Section 5: 0.5 mm stripping = 3.0 mm');
+  assert.equal(fixes.enforceKnifeGapRule(1.5, 'auto-stripping', 0, 0), 5.0, 'Section 5: 1.5 mm stripping = 5.0 mm');
+  assert.equal(fixes.enforceKnifeGapRule(0.5, 'common-knife', 0, 0), 0.0, 'Section 5: common-knife = 0.0 mm');
+  assert.equal(fixes.enforceKnifeGapRule(0.5, 'custom', 1.0, 0), 1.0, 'Section 5: custom 1.0 mm stays 1.0 mm (no floor)');
+  assert.equal(fixes.enforceKnifeGapRule(1.5, 'custom', 1.0, 0), 1.0, 'Section 5: corrugated custom 1.0 mm stays 1.0 mm (no floor)');
+  assert.ok(!appCode.includes('else if (isBurger) baseGutter = INDUSTRY_CONSTANTS.BURGER_MIN_GUTTER_MM'), 'Section 5: box-type burger gutter fallback removed from resolveImposeGapsES3');
+
+  // Section 6: Finalize inside engine — drop < 0.05 mm lines, zero-radius arcs, zero-sweep arcs, and empty paths
+  const degRes = fixes.dropZeroLengthSegments([
+    { type: 'cut', segments: [{ kind: 'line', p1: { x: 0, y: 0 }, p2: { x: 0.03, y: 0 } }] }, // becomes empty path -> removed
+    { type: 'cut', segments: [{ kind: 'arc', cx: 10, cy: 10, r: 0, startAngleDeg: 0, endAngleDeg: 90 }] }, // zero-radius -> removed
+    { type: 'cut', segments: [{ kind: 'arc', cx: 10, cy: 10, r: 20, startAngleDeg: 45, endAngleDeg: 45 }] }, // zero-sweep -> removed (must NOT wrap to 360!)
+    { type: 'cut', segments: [{ kind: 'line', p1: { x: 0, y: 0 }, p2: { x: 50, y: 0 } }] }, // valid -> kept
+  ], 0.05);
+  assert.equal(degRes.droppedCount, 3, 'Section 6: dropped tiny line + zero-radius arc + zero-sweep arc');
+  assert.equal(degRes.paths.length, 1, 'Section 6: paths left empty are removed');
+  assert.equal(degRes.paths[0].segments.length, 1, 'Section 6: valid 50 mm line retained');
+
+  // Section 7: Provenance & boundSource — unsourced bounds are NOT shown as limits
+  assert.ok(studioUiSrc.includes('No sourced minimum limit') && studioUiSrc.includes('no sourced limit'), 'Section 7: studioUI suppresses unsourced min/max limits');
+  assert.ok(studioUiSrc.includes('dataset.boundSource'), 'Section 7: studioUI attaches data-bound-source on sourced limit cells');
+
+  // Section 9: One build stamp with commit hash matching build-meta.json & embedded app.js
+  assert.ok(/^[0-9a-f]{7,12}$/i.test(buildMeta.commitHash), `Section 9: commitHash is valid hex (${buildMeta.commitHash})`);
+  assert.ok(buildMeta.buildVersion.includes(buildMeta.commitHash), 'Section 9: buildVersion includes commitHash');
+  assert.ok(appCode.includes(`\`${buildMeta.buildVersion}\``), 'Section 9: unpacked/app.js carries exact matching buildVersion');
+  assert.ok(appCode.includes(`buildVersion:dC,commitHash:\`${buildMeta.commitHash}\``), 'Section 9: __MSCAD_ENGINE__ exposes buildVersion and commitHash');
 });
 
 console.log(`\nSummary: ${passed} tests passed.`);

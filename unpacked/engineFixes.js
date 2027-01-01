@@ -2538,9 +2538,11 @@
     const isLegal = (step) => {
       const pB = makeB(step);
       if (checkPairOverlap(pA, pB)) return false;
-      const bandState = checkBand([pA, pB]);
-      if (bandState === 'band') return false;
-      if (requireNoContact && bandState === 'contact0') return false;
+      if (checkBand) {
+        const bandState = checkBand([pA, pB]);
+        if (bandState === 'band') return false;
+        if (requireNoContact && bandState === 'contact0') return false;
+      }
       return true;
     };
     // Fast early-out: if pulling 2.0 mm tighter than bounding-box pitch is already illegal,
@@ -2572,13 +2574,15 @@
     const {
       A, j, D, O, y, S, H, d, o, cutSegCount,
       allowRotation90, allowInterlock180, mode, forcedGrid,
-      checkFits, checkPairOverlap, checkBand, buildGrid, round2, computeOverhang,
+      checkFits, checkPairOverlap, checkBand: rawCheckBand, buildGrid, round2, computeOverhang,
     } = ctx;
 
     const out = [];
     if (forcedGrid) return out;
     const minSep = minStrippingGapMM(d);
-    const gap = H <= 0.05 ? 0 : Math.max(minSep, H);
+    const gap = Math.max(0, Number(H) || 0);
+    const isCustomSmallGap = gap > 0.05 && gap < minSep - 0.05;
+    const checkBand = isCustomSmallGap ? null : rawCheckBand;
     const requireNoContact = gap > 0.05;
     const isAuto = mode === 'auto';
     const isMixedMode = mode === 'mixed-combo';
@@ -4009,7 +4013,14 @@
     const R_arch = (halfB * halfB + CHArcD * CHArcD) / (2 * CHArcD);
     const halfPhi = Math.asin(Math.min(0.9999, halfB / R_arch));
     const CHArcL = 2 * R_arch * halfPhi;
-    const CHBW = r2(CHArcL * 0.5); // Half arch length = roof panel height
+    const autoCHBW = r2(CHArcL * 0.5); // Half arch length = default roof panel band height
+    const minCHBW = r2(Math.max(12, halfB * 0.45));
+    const maxCHBW = r2(Math.max(autoCHBW * 2.2, B * 2.0, 220));
+    const rawCHBW = p.archBandH !== undefined ? p.archBandH : p.CHBW;
+    const CHBW =
+      p.archBandHAuto === false && Number.isFinite(Number(rawCHBW))
+        ? r2(clamp(Number(rawCHBW), minCHBW, maxCHBW))
+        : autoCHBW;
 
     // Carrying handle height CHH (exact 40.00 mm at B = 130)
     const autoCHH = r2(clamp(B * (40 / 130), 22, 65));
@@ -4026,18 +4037,20 @@
     const handleTopInset = r2(clamp(CHH * 0.18 + CHHW, 5, Math.min(18, A * 0.16)));
 
     // Finger cutout HL (exact 70 at A=170), HW (exact 25 at CHH=40), HFR (5 mm)
-    const usableHandleW = Math.max(24, A - 2 * (roofInset + handleTopInset + 4));
+    const usableHandleW = r2(Math.max(24, A - 2 * (roofInset + handleTopInset + 4)));
     const autoHL = r2(clamp(A * (70 / 170), Math.min(20, usableHandleW * 0.65), usableHandleW));
+    const rawHL = p.archFingerLen !== undefined ? p.archFingerLen : p.HL;
     const HL =
-      p.archFingerLenAuto === false && Number.isFinite(Number(p.archFingerLen))
-        ? r2(clamp(Number(p.archFingerLen), 16, usableHandleW))
+      p.archFingerLenAuto === false && Number.isFinite(Number(rawHL))
+        ? r2(clamp(Number(rawHL), 16, usableHandleW))
         : autoHL;
 
     const maxHW = Math.max(12, CHH - 8);
     const autoHW = r2(clamp(CHH * (25 / 40), 10, maxHW));
+    const rawHW = p.archFingerH !== undefined ? p.archFingerH : p.HW;
     const HW =
-      p.archFingerHAuto === false && Number.isFinite(Number(p.archFingerH))
-        ? r2(clamp(Number(p.archFingerH), 10, maxHW))
+      p.archFingerHAuto === false && Number.isFinite(Number(rawHW))
+        ? r2(clamp(Number(rawHW), 10, maxHW))
         : autoHW;
 
     const HFR = r2(clamp(5, 1.5, Math.min(HW * 0.42, HL * 0.25)));
@@ -4068,9 +4081,14 @@
       R_arch: r3(R_arch),
       CHArcL: r2(CHArcL),
       CHBW,
+      autoCHBW,
+      minCHBW,
+      maxCHBW,
       CHH,
       HL,
+      usableHandleW,
       HW,
+      maxHW,
       HFR,
       BAng1,
       roofInset,
@@ -5073,6 +5091,9 @@
     FPH: 'trayFPH',
     BW: 'bufferWallBW',
     CHArcD: 'archCrown',
+    CHBW: 'archBandH',
+    HL: 'archFingerLen',
+    HW: 'archFingerH',
     RedEdgeTrim: 'redEdgeTrim',
     SFH: 'FH',
     Slot: 'SW',
@@ -5085,6 +5106,12 @@
     B: { code: 'B', label: 'Width (B)', ownerDock: 'package', subPanel: 'Primary Dimensions', paramKey: 'B', aliases: ['W', 'Width'] },
     H: { code: 'H', label: 'Height / Depth (H)', ownerDock: 'package', subPanel: 'Primary Dimensions', paramKey: 'H', aliases: ['D', 'Height', 'Depth'] },
     BW: { code: 'BW', label: 'Buffer Wall Width (BW)', ownerDock: 'package', subPanel: 'Buffer Wall', paramKey: 'bufferWallBW', aliases: ['bufferWallBW', 'Buffer Wall'] },
+    CHArcD: { code: 'CHArcD', label: 'Arch Carry-Handle Crown Rise (CHArcD)', ownerDock: 'package', subPanel: 'Arch Carry-Handle (EVF11790)', paramKey: 'archCrown', autoKey: 'archCrownAuto', aliases: ['archCrown'] },
+    CHBW: { code: 'CHBW', label: 'Carrying Handle Base / Band Height (CHBW)', ownerDock: 'package', subPanel: 'Arch Carry-Handle (EVF11790)', paramKey: 'archBandH', autoKey: 'archBandHAuto', aliases: ['archBandH', 'archCHBW'] },
+    CHH: { code: 'CHH', label: 'Carrying Handle Height (CHH)', ownerDock: 'package', subPanel: 'Arch Carry-Handle (EVF11790)', paramKey: 'archHandleH', autoKey: 'archHandleHAuto', aliases: ['archHandleH', 'carryHandleTopH'] },
+    HL: { code: 'HL', label: 'Handle Finger Hole Length (HL)', ownerDock: 'package', subPanel: 'Arch Carry-Handle (EVF11790)', paramKey: 'archFingerLen', autoKey: 'archFingerLenAuto', aliases: ['archFingerLen'] },
+    HW: { code: 'HW', label: 'Handle Finger Hole Height (HW)', ownerDock: 'package', subPanel: 'Arch Carry-Handle (EVF11790)', paramKey: 'archFingerH', autoKey: 'archFingerHAuto', aliases: ['archFingerH'] },
+    gableH: { code: 'gableH', label: 'Gable Roof Height (gableH / PH1)', ownerDock: 'package', subPanel: 'Gable-Top Lock', paramKey: 'gableH', autoKey: 'gableHAuto', aliases: ['PH1'] },
 
     DFH: { code: 'DFH', label: 'Dust Flap Height (DFH)', ownerDock: 'flaps', subPanel: 'Dust Flaps', paramKey: 'DFH', autoKey: 'DFHAuto' },
     DFC: { code: 'DFC', label: 'Dust Flap Correction (DFC = 1.5·d)', ownerDock: 'flaps', subPanel: 'Dust Flaps · Advanced', paramKey: 'DFC', autoKey: 'DFCAuto', advanced: true },
@@ -5139,8 +5166,6 @@
     cornerNotchStyle: { code: 'cornerNotchStyle', label: 'Corner Notch Style', ownerDock: 'corners', subPanel: 'Corner Notches', paramKey: 'cornerNotchStyle' },
 
     PERF: { code: 'PERF', label: 'Perforation Pitch (PERF / X46)', ownerDock: 'addons', subPanel: 'Side Pour Spout (X46)', paramKey: 'PERF' },
-    CHArcD: { code: 'CHArcD', label: 'Arch Carry-Handle Crown Depth (CHArcD)', ownerDock: 'addons', subPanel: 'Carry Handle', paramKey: 'archCrown', aliases: ['archCrown'] },
-    gableH: { code: 'gableH', label: 'Gable Roof Height (gableH / PH1)', ownerDock: 'addons', subPanel: 'Gable-Top Lock', paramKey: 'gableH', autoKey: 'gableHAuto' },
     HsAngL: { code: 'HsAngL', label: 'Hinged Side Left Angle (HsAngL)', ownerDock: 'addons', subPanel: 'Advanced (classified)', paramKey: 'HsAngL', advanced: true },
     HsAngR: { code: 'HsAngR', label: 'Hinged Side Right Angle (HsAngR)', ownerDock: 'addons', subPanel: 'Advanced (classified)', paramKey: 'HsAngR', advanced: true },
     HsCurL: { code: 'HsCurL', label: 'Hinged Side Left Curve (HsCurL)', ownerDock: 'addons', subPanel: 'Advanced (classified)', paramKey: 'HsCurL', advanced: true },
@@ -5287,16 +5312,24 @@
           kept.push(s);
         } else if (s.kind === 'arc') {
           const r = Number(s.r);
-          if (!Number.isFinite(r) || r <= 1e-6) {
+          const startA = Number(s.startAngleDeg);
+          const endA = Number(s.endAngleDeg);
+          const rawDiff = Math.abs(endA - startA);
+          // Section 6: drop degenerate arcs with zero radius OR zero sweep before wrapping angles
+          if (!Number.isFinite(r) || r <= 1e-6 || !Number.isFinite(startA) || !Number.isFinite(endA) || !Number.isFinite(rawDiff) || rawDiff <= 1e-6) {
             droppedCount++;
             continue;
           }
-          let sweep = s.ccw ? Number(s.endAngleDeg) - Number(s.startAngleDeg) : Number(s.startAngleDeg) - Number(s.endAngleDeg);
-          if (Math.abs(Number(s.endAngleDeg) - Number(s.startAngleDeg)) >= 359.5) {
+          let sweep = s.ccw ? endA - startA : startA - endA;
+          if (rawDiff >= 359.5) {
             sweep = 360;
           } else {
-            while (sweep <= 0) sweep += 360;
+            while (sweep < 0) sweep += 360;
             if (sweep > 360) sweep %= 360;
+            if (sweep <= 1e-6) {
+              droppedCount++;
+              continue;
+            }
           }
           const arcLen = r * (sweep * Math.PI / 180);
           if (!Number.isFinite(arcLen) || arcLen < thr) {

@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { execSync } from 'child_process';
 import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
@@ -250,9 +251,9 @@ patchExact(
 
 // Work Order #2 & Final Sentence: Pure board-thickness knife gap rule (0 mm OR 3 mm carton / 5 mm corrugated — nothing in between, zero boxType coupling!)
 patchExact(
-  'Work Order #2 (f7): decoupled knife gap rule (0 mm or >= 3 mm carton / 5 mm corrugated, zero boxType overrides)',
+  'Work Order #2 (f7): decoupled knife gap rule (0 mm common-knife, 3/5 mm stripping, exact custom value with zero silent floor)',
   'function f7(e,t){let n;n=t.gutterMode===`common-knife`?d7(e):t.gutterMode===`custom`?Math.max(0,t.customGutter):l7(e);let r=e.boxType===`burger-clamshell-lock`||e.boxType===`burger-clamshell-glued`||e.boxType===`fries-packet`,i=u7(t);return r&&t.gutterMode!==`custom`?n:Math.max(0,n+i)}',
-  'function f7(e,t){if(globalThis.__MSCAD_FIXES__)return globalThis.__MSCAD_FIXES__.enforceKnifeGapRule(e.d,t.gutterMode,t.customGutter,u7(t));let m=(Number(e.d)||.5)>=1.5?5:3,b=t.gutterMode===`common-knife`?0:t.gutterMode===`custom`?(Math.max(0,t.customGutter)<=.05?0:Math.max(m,t.customGutter)):m,g=b+u7(t);return g<=.05?0:g<m?m:g}'
+  'function f7(e,t){if(globalThis.__MSCAD_FIXES__)return globalThis.__MSCAD_FIXES__.enforceKnifeGapRule(e.d,t.gutterMode,t.customGutter,u7(t));let m=(Number(e.d)||.5)>=1.5?5:3,r=u7(t);return t.gutterMode===`common-knife`?(r>.05?r:0):t.gutterMode===`custom`?Math.max(0,Number(t.customGutter)||0)+r:m+r}'
 );
 
 // Update Montage Gap dropdown labels to match #39 & #40 accurately
@@ -1437,9 +1438,9 @@ patchExact(
 
 // 24.1 (gr): Add default parameters for EVF11790 Arch Carry-Handle & EVF12080 Tapered Dispenser
 patchExact(
-  'Section 24.1 (gr): add default parameters for EVF11790 arch carry-handle and EVF12080 tapered dispenser',
+  'Section 24.1 (gr): add default parameters for EVF11790 arch carry-handle (including editable CHBW) and EVF12080 tapered dispenser',
   `gableTopLock:!1,gableHAuto:!0,gableH:80,gableSlitLenAuto:!0,gableSlitLen:45,gableSlitOffsetAuto:!0,gableSlitOffset:40,gableTongueHAuto:!0,gableTongueH:40,`,
-  `gableTopLock:!1,gableHAuto:!0,gableH:80,gableSlitLenAuto:!0,gableSlitLen:45,gableSlitOffsetAuto:!0,gableSlitOffset:40,gableTongueHAuto:!0,gableTongueH:40,archHandleTop:!1,archCrownAuto:!0,archCrown:40,archHandleHAuto:!0,archHandleH:40,archFingerLenAuto:!0,archFingerLen:70,archFingerHAuto:!0,archFingerH:25,dispenserFrontHAuto:!0,dispenserFrontH:210,dispenserHopperHAuto:!0,dispenserHopperH:105,dispenserTiltDeg:50,`
+  `gableTopLock:!1,gableHAuto:!0,gableH:80,gableSlitLenAuto:!0,gableSlitLen:45,gableSlitOffsetAuto:!0,gableSlitOffset:40,gableTongueHAuto:!0,gableTongueH:40,archHandleTop:!1,archCrownAuto:!0,archCrown:40,archBandHAuto:!0,archBandH:80.34,archHandleHAuto:!0,archHandleH:40,archFingerLenAuto:!0,archFingerLen:70,archFingerHAuto:!0,archFingerH:25,dispenserFrontHAuto:!0,dispenserFrontH:210,dispenserHopperHAuto:!0,dispenserHopperH:105,dispenserTiltDeg:50,`
 );
 
 // 24.2 (Or): Suppress conflicting hanger & tuck-lock when EVF11790 Arch Carry-Handle is active
@@ -1486,9 +1487,9 @@ patchExact(
 
 // 24.4c (DS UI): Add interactive EVF11790 Arch Carry-Handle & EVF12080 Dispenser parameter cards in Main panel
 patchExact(
-  'Section 24.4c (DS): add interactive EVF11790 Arch Carry-Handle and EVF12080 Dispenser parameter cards in Main panel',
+  'Section 24.4c (DS): add interactive EVF11790 Arch Carry-Handle (with editable CHBW & HL) and EVF12080 Dispenser parameter cards in Main panel',
   `(0,Z.jsxs)(\`span\`,{children:[\`Ridge \`,gl.ridgeHeight.toFixed(1)]})]})]})]})})()]}),(0,Z.jsxs)(\`div\`,{className:\`pt-3 border-t`,
-  `(0,Z.jsxs)(\`span\`,{children:[\`Ridge \`,gl.ridgeHeight.toFixed(1)]})]})]})]})})(),!!(globalThis.__MSCAD_FIXES__&&globalThis.__MSCAD_FIXES__.isArchHandleTopActive(e))&&(()=>{let ah=(t.resolved&&t.resolved.archHandle)||globalThis.__MSCAD_FIXES__.resolveArchHandleParams(e);return(0,Z.jsxs)(\`div\`,{className:\`mt-1.5 border border-emerald-200 bg-emerald-50/40 rounded-lg overflow-hidden\`,children:[(0,Z.jsxs)(\`div\`,{className:\`px-2 py-1 bg-emerald-50 border-b border-emerald-200/80 flex items-center justify-between\`,children:[(0,Z.jsx)(\`span\`,{className:\`text-[11px] font-semibold text-slate-800\`,children:\`Arch Carry-Handle (EVF11790)\`}),(0,Z.jsxs)(\`span\`,{className:\`text-[10px] font-mono text-emerald-700\`,children:[\`TFH \`,ah.TFH.toFixed(1),\` mm\`]})]}),(0,Z.jsxs)(\`div\`,{className:\`px-2 py-1.5 space-y-1.5\`,children:[(0,Z.jsxs)(\`div\`,{className:\`grid grid-cols-2 gap-1.5\`,children:[(0,Z.jsxs)(\`label\`,{className:\`block text-[10px] font-medium text-slate-600\`,children:[(0,Z.jsxs)(\`span\`,{className:\`flex items-center justify-between mb-0.5\`,children:[(0,Z.jsx)(\`span\`,{children:\`Arch Rise (CHArcD)\`}),(0,Z.jsx)(\`input\`,{type:\`checkbox\`,title:\`Auto CHArcD\`,checked:e.archCrownAuto!==!1,onChange:ev=>n(p=>({...p,archCrownAuto:ev.target.checked,archCrown:ah.CHArcD})),className:\`rounded border-slate-300 text-emerald-600\`})]}),(0,Z.jsx)(\`input\`,{type:\`number\`,step:1,min:ah.minCrown,max:ah.maxCrown,value:e.archCrownAuto===!1?(e.archCrown??ah.CHArcD):ah.CHArcD,onChange:ev=>{let v=parseFloat(ev.target.value);Number.isFinite(v)&&n(p=>({...p,archCrownAuto:!1,archCrown:Math.max(ah.minCrown,Math.min(ah.maxCrown,v))}))},className:\`w-full rounded border border-slate-300 bg-white px-1.5 py-0.5 text-xs font-mono text-slate-800\`})]}),(0,Z.jsxs)(\`label\`,{className:\`block text-[10px] font-medium text-slate-600\`,children:[(0,Z.jsxs)(\`span\`,{className:\`flex items-center justify-between mb-0.5\`,children:[(0,Z.jsx)(\`span\`,{children:\`Handle H (CHH)\`}),(0,Z.jsx)(\`input\`,{type:\`checkbox\`,title:\`Auto CHH\`,checked:e.archHandleHAuto!==!1,onChange:ev=>n(p=>({...p,archHandleHAuto:ev.target.checked,archHandleH:ah.CHH})),className:\`rounded border-slate-300 text-emerald-600\`})]}),(0,Z.jsx)(\`input\`,{type:\`number\`,step:1,min:18,max:85,value:e.archHandleHAuto===!1?(e.archHandleH??ah.CHH):ah.CHH,onChange:ev=>{let v=parseFloat(ev.target.value);Number.isFinite(v)&&n(p=>({...p,archHandleHAuto:!1,archHandleH:Math.max(18,Math.min(85,v))}))},className:\`w-full rounded border border-slate-300 bg-white px-1.5 py-0.5 text-xs font-mono text-slate-800\`})]}),(0,Z.jsxs)(\`label\`,{className:\`block text-[10px] font-medium text-slate-600\`,children:[(0,Z.jsxs)(\`span\`,{className:\`flex items-center justify-between mb-0.5\`,children:[(0,Z.jsx)(\`span\`,{children:\`Finger W (HL)\`}),(0,Z.jsx)(\`input\`,{type:\`checkbox\`,title:\`Auto HL\`,checked:e.archFingerLenAuto!==!1,onChange:ev=>n(p=>({...p,archFingerLenAuto:ev.target.checked,archFingerLen:ah.HL})),className:\`rounded border-slate-300 text-emerald-600\`})]}),(0,Z.jsx)(\`input\`,{type:\`number\`,step:1,min:16,max:Math.max(24,e.A-24),value:e.archFingerLenAuto===!1?(e.archFingerLen??ah.HL):ah.HL,onChange:ev=>{let v=parseFloat(ev.target.value);Number.isFinite(v)&&n(p=>({...p,archFingerLenAuto:!1,archFingerLen:Math.max(16,Math.min(Math.max(24,p.A-24),v))}))},className:\`w-full rounded border border-slate-300 bg-white px-1.5 py-0.5 text-xs font-mono text-slate-800\`})]}),(0,Z.jsxs)(\`label\`,{className:\`block text-[10px] font-medium text-slate-600\`,children:[(0,Z.jsxs)(\`span\`,{className:\`flex items-center justify-between mb-0.5\`,children:[(0,Z.jsx)(\`span\`,{children:\`Finger H (HW)\`}),(0,Z.jsx)(\`input\`,{type:\`checkbox\`,title:\`Auto HW\`,checked:e.archFingerHAuto!==!1,onChange:ev=>n(p=>({...p,archFingerHAuto:ev.target.checked,archFingerH:ah.HW})),className:\`rounded border-slate-300 text-emerald-600\`})]}),(0,Z.jsx)(\`input\`,{type:\`number\`,step:1,min:10,max:Math.max(14,ah.CHH-7),value:e.archFingerHAuto===!1?(e.archFingerH??ah.HW):ah.HW,onChange:ev=>{let v=parseFloat(ev.target.value);Number.isFinite(v)&&n(p=>({...p,archFingerHAuto:!1,archFingerH:Math.max(10,Math.min(Math.max(14,ah.CHH-7),v))}))},className:\`w-full rounded border border-slate-300 bg-white px-1.5 py-0.5 text-xs font-mono text-slate-800\`})]})]}),(0,Z.jsxs)(\`div\`,{className:\`grid grid-cols-3 gap-1 pt-1 border-t border-emerald-200/60 text-[10px] font-mono text-slate-600\`,children:[(0,Z.jsxs)(\`span\`,{children:[\`CHBW \`,ah.CHBW.toFixed(1)]}),(0,Z.jsxs)(\`span\`,{children:[\`Slot \`,ah.TL.toFixed(0),\`×\`,ah.TW.toFixed(1)]}),(0,Z.jsxs)(\`span\`,{children:[\`Ridge \`,ah.ridgeHeight.toFixed(1)]})]})]})]})})(),e.boxType===\`dispenser-tapered-top\`&&(()=>{let dp=(t.resolved&&t.resolved.dispenser)||{H1:Math.round(e.H*.75),DrH:Math.round(e.H*.375),LH:Math.hypot(e.B,e.H*.25)-e.d,alphaDeg:61.7,cheekW:Math.round(e.H*.375*.7),hopperTiltDeg:e.dispenserTiltDeg||50};return(0,Z.jsxs)(\`div\`,{className:\`mt-1.5 border border-indigo-200 bg-indigo-50/40 rounded-lg overflow-hidden\`,children:[(0,Z.jsxs)(\`div\`,{className:\`px-2 py-1 bg-indigo-50 border-b border-indigo-200/80 flex items-center justify-between\`,children:[(0,Z.jsx)(\`span\`,{className:\`text-[11px] font-semibold text-slate-800\`,children:\`Tapered Dispenser (EVF12080)\`}),(0,Z.jsxs)(\`span\`,{className:\`text-[10px] font-mono text-indigo-700\`,children:[\`α \`,Number(dp.alphaDeg).toFixed(1),\`°\`]})]}),(0,Z.jsxs)(\`div\`,{className:\`px-2 py-1.5 space-y-1.5\`,children:[(0,Z.jsxs)(\`div\`,{className:\`grid grid-cols-3 gap-1.5\`,children:[(0,Z.jsxs)(\`label\`,{className:\`block text-[10px] font-medium text-slate-600\`,children:[(0,Z.jsxs)(\`span\`,{className:\`flex items-center justify-between mb-0.5\`,children:[(0,Z.jsx)(\`span\`,{children:\`Front H1\`}),(0,Z.jsx)(\`input\`,{type:\`checkbox\`,title:\`Auto H1 = 0.75*H\`,checked:e.dispenserFrontHAuto!==!1,onChange:ev=>n(p=>({...p,dispenserFrontHAuto:ev.target.checked,dispenserFrontH:dp.H1})),className:\`rounded border-slate-300 text-indigo-600\`})]}),(0,Z.jsx)(\`input\`,{type:\`number\`,step:2,min:Math.round(e.H*.45),max:Math.round(e.H-15),value:e.dispenserFrontHAuto===!1?(e.dispenserFrontH??dp.H1):dp.H1,onChange:ev=>{let v=parseFloat(ev.target.value);Number.isFinite(v)&&n(p=>({...p,dispenserFrontHAuto:!1,dispenserFrontH:Math.max(Math.round(p.H*.45),Math.min(Math.round(p.H-15),v))}))},className:\`w-full rounded border border-slate-300 bg-white px-1.5 py-0.5 text-xs font-mono text-slate-800\`})]}),(0,Z.jsxs)(\`label\`,{className:\`block text-[10px] font-medium text-slate-600\`,children:[(0,Z.jsxs)(\`span\`,{className:\`flex items-center justify-between mb-0.5\`,children:[(0,Z.jsx)(\`span\`,{children:\`Bin DrH\`}),(0,Z.jsx)(\`input\`,{type:\`checkbox\`,title:\`Auto DrH = H1/2\`,checked:e.dispenserHopperHAuto!==!1,onChange:ev=>n(p=>({...p,dispenserHopperHAuto:ev.target.checked,dispenserHopperH:dp.DrH})),className:\`rounded border-slate-300 text-indigo-600\`})]}),(0,Z.jsx)(\`input\`,{type:\`number\`,step:2,min:30,max:Math.round(dp.H1*.65),value:e.dispenserHopperHAuto===!1?(e.dispenserHopperH??dp.DrH):dp.DrH,onChange:ev=>{let v=parseFloat(ev.target.value);Number.isFinite(v)&&n(p=>({...p,dispenserHopperHAuto:!1,dispenserHopperH:Math.max(30,Math.min(Math.round(dp.H1*.65),v))}))},className:\`w-full rounded border border-slate-300 bg-white px-1.5 py-0.5 text-xs font-mono text-slate-800\`})]}),(0,Z.jsxs)(\`label\`,{className:\`block text-[10px] font-medium text-slate-600\`,children:[(0,Z.jsx)(\`span\`,{className:\`block mb-0.5\`,children:\`3D Tilt (°)\`}),(0,Z.jsx)(\`input\`,{type:\`number\`,step:5,min:20,max:88,value:e.dispenserTiltDeg??50,onChange:ev=>{let v=parseFloat(ev.target.value);Number.isFinite(v)&&n(p=>({...p,dispenserTiltDeg:Math.max(20,Math.min(88,v))}))},className:\`w-full rounded border border-slate-300 bg-white px-1.5 py-0.5 text-xs font-mono text-slate-800\`})]})]}),(0,Z.jsxs)(\`div\`,{className:\`grid grid-cols-3 gap-1 pt-1 border-t border-indigo-200/60 text-[10px] font-mono text-slate-600\`,children:[(0,Z.jsxs)(\`span\`,{children:[\`LH \`,Number(dp.LH).toFixed(1)]}),(0,Z.jsxs)(\`span\`,{children:[\`Cheek \`,Number(dp.cheekW).toFixed(1)]}),(0,Z.jsxs)(\`span\`,{children:[\`H1 \`,Number(dp.H1).toFixed(0)]})]})]})]})})()]}),(0,Z.jsxs)(\`div\`,{className:\`pt-3 border-t`
+  `(0,Z.jsxs)(\`span\`,{children:[\`Ridge \`,gl.ridgeHeight.toFixed(1)]})]})]})]})})(),!!(globalThis.__MSCAD_FIXES__&&globalThis.__MSCAD_FIXES__.isArchHandleTopActive(e))&&(()=>{let ah=(t.resolved&&t.resolved.archHandle)||globalThis.__MSCAD_FIXES__.resolveArchHandleParams(e);return(0,Z.jsxs)(\`div\`,{"data-testid":\`arch-handle-card\`,className:\`mt-1.5 border border-emerald-200 bg-emerald-50/40 rounded-lg overflow-hidden\`,children:[(0,Z.jsxs)(\`div\`,{className:\`px-2 py-1 bg-emerald-50 border-b border-emerald-200/80 flex items-center justify-between\`,children:[(0,Z.jsx)(\`span\`,{className:\`text-[11px] font-semibold text-slate-800\`,children:\`Arch Carry-Handle (EVF11790)\`}),(0,Z.jsxs)(\`span\`,{className:\`text-[10px] font-mono text-emerald-700\`,children:[\`TFH \`,ah.TFH.toFixed(1),\` mm\`]})]}),(0,Z.jsxs)(\`div\`,{className:\`px-2 py-1.5 space-y-1.5\`,children:[(0,Z.jsxs)(\`div\`,{className:\`grid grid-cols-2 gap-1.5\`,children:[(0,Z.jsxs)(\`label\`,{"data-param-code":\`CHArcD\`,className:\`block text-[10px] font-medium text-slate-600\`,title:\`CHArcD · Provenance: active · Bounds: \${ah.minCrown}–\${ah.maxCrown} mm (EngView EVF11790)\`,children:[(0,Z.jsxs)(\`span\`,{className:\`flex items-center justify-between mb-0.5\`,children:[(0,Z.jsxs)(\`span\`,{children:[\`Arch Rise (\`,(0,Z.jsx)(\`span\`,{className:\`font-mono\`,children:\`CHArcD\`}),\`)\`]}),(0,Z.jsx)(\`input\`,{type:\`checkbox\`,title:\`Auto CHArcD\`,checked:e.archCrownAuto!==!1,onChange:ev=>n(p=>({...p,archCrownAuto:ev.target.checked,archCrown:ah.CHArcD})),className:\`rounded border-slate-300 text-emerald-600\`})]}),(0,Z.jsx)(\`input\`,{type:\`number\`,"aria-label":\`Param CHArcD\`,"data-param-code":\`CHArcD\`,"data-bound-source":\`EngView EVF11790\`,step:1,min:ah.minCrown,max:ah.maxCrown,value:e.archCrownAuto===!1?(e.archCrown??ah.CHArcD):ah.CHArcD,onChange:ev=>{let v=parseFloat(ev.target.value);Number.isFinite(v)&&n(p=>({...p,archCrownAuto:!1,archCrown:Math.max(ah.minCrown,Math.min(ah.maxCrown,v))}))},className:\`w-full rounded border border-slate-300 bg-white px-1.5 py-0.5 text-xs font-mono text-slate-800\`})]}),(0,Z.jsxs)(\`label\`,{"data-param-code":\`CHBW\`,className:\`block text-[10px] font-medium text-slate-600\`,title:\`CHBW · Provenance: active · Bounds: \${ah.minCHBW??20}–\${ah.maxCHBW??240} mm (EngView EVF11790)\`,children:[(0,Z.jsxs)(\`span\`,{className:\`flex items-center justify-between mb-0.5\`,children:[(0,Z.jsxs)(\`span\`,{children:[\`Band H (\`,(0,Z.jsx)(\`span\`,{className:\`font-mono\`,children:\`CHBW\`}),\`)\`]}),(0,Z.jsx)(\`input\`,{type:\`checkbox\`,title:\`Auto CHBW\`,checked:e.archBandHAuto!==!1,onChange:ev=>n(p=>({...p,archBandHAuto:ev.target.checked,archBandH:ah.autoCHBW??ah.CHBW,CHBW:ah.autoCHBW??ah.CHBW})),className:\`rounded border-slate-300 text-emerald-600\`})]}),(0,Z.jsx)(\`input\`,{type:\`number\`,"aria-label":\`Param CHBW\`,"data-param-code":\`CHBW\`,"data-bound-source":\`EngView EVF11790\`,step:.5,min:ah.minCHBW??20,max:ah.maxCHBW??240,value:e.archBandHAuto===!1?(e.archBandH??e.CHBW??ah.CHBW):ah.CHBW,onChange:ev=>{let v=parseFloat(ev.target.value);if(Number.isFinite(v)){let c=Math.max(ah.minCHBW??20,Math.min(ah.maxCHBW??240,v));n(p=>({...p,archBandHAuto:!1,archBandH:c,CHBW:c}))}},className:\`w-full rounded border border-slate-300 bg-white px-1.5 py-0.5 text-xs font-mono text-slate-800\`})]}),(0,Z.jsxs)(\`label\`,{"data-param-code":\`CHH\`,className:\`block text-[10px] font-medium text-slate-600\`,title:\`CHH · Provenance: active · Bounds: 18–85 mm (EngView EVF11790)\`,children:[(0,Z.jsxs)(\`span\`,{className:\`flex items-center justify-between mb-0.5\`,children:[(0,Z.jsxs)(\`span\`,{children:[\`Handle H (\`,(0,Z.jsx)(\`span\`,{className:\`font-mono\`,children:\`CHH\`}),\`)\`]}),(0,Z.jsx)(\`input\`,{type:\`checkbox\`,title:\`Auto CHH\`,checked:e.archHandleHAuto!==!1,onChange:ev=>n(p=>({...p,archHandleHAuto:ev.target.checked,archHandleH:ah.CHH})),className:\`rounded border-slate-300 text-emerald-600\`})]}),(0,Z.jsx)(\`input\`,{type:\`number\`,"aria-label":\`Param CHH\`,"data-param-code":\`CHH\`,"data-bound-source":\`EngView EVF11790\`,step:1,min:18,max:85,value:e.archHandleHAuto===!1?(e.archHandleH??ah.CHH):ah.CHH,onChange:ev=>{let v=parseFloat(ev.target.value);Number.isFinite(v)&&n(p=>({...p,archHandleHAuto:!1,archHandleH:Math.max(18,Math.min(85,v))}))},className:\`w-full rounded border border-slate-300 bg-white px-1.5 py-0.5 text-xs font-mono text-slate-800\`})]}),(0,Z.jsxs)(\`label\`,{"data-param-code":\`HL\`,className:\`block text-[10px] font-medium text-slate-600\`,title:\`HL · Provenance: active · Bounds: 16–\${Math.max(24,e.A-24)} mm (EngView EVF11790)\`,children:[(0,Z.jsxs)(\`span\`,{className:\`flex items-center justify-between mb-0.5\`,children:[(0,Z.jsxs)(\`span\`,{children:[\`Finger W (\`,(0,Z.jsx)(\`span\`,{className:\`font-mono\`,children:\`HL\`}),\`)\`]}),(0,Z.jsx)(\`input\`,{type:\`checkbox\`,title:\`Auto HL\`,checked:e.archFingerLenAuto!==!1,onChange:ev=>n(p=>({...p,archFingerLenAuto:ev.target.checked,archFingerLen:ah.HL,HL:ah.HL})),className:\`rounded border-slate-300 text-emerald-600\`})]}),(0,Z.jsx)(\`input\`,{type:\`number\`,"aria-label":\`Param HL\`,"data-param-code":\`HL\`,"data-bound-source":\`EngView EVF11790\`,step:1,min:16,max:Math.max(24,e.A-24),value:e.archFingerLenAuto===!1?(e.archFingerLen??e.HL??ah.HL):ah.HL,onChange:ev=>{let v=parseFloat(ev.target.value);if(Number.isFinite(v)){let c=Math.max(16,Math.min(Math.max(24,e.A-24),v));n(p=>({...p,archFingerLenAuto:!1,archFingerLen:c,HL:c}))}},className:\`w-full rounded border border-slate-300 bg-white px-1.5 py-0.5 text-xs font-mono text-slate-800\`})]}),(0,Z.jsxs)(\`label\`,{"data-param-code":\`HW\`,className:\`block text-[10px] font-medium text-slate-600 col-span-2\`,title:\`HW · Provenance: active · Bounds: 10–\${Math.max(14,ah.CHH-7)} mm (EngView EVF11790)\`,children:[(0,Z.jsxs)(\`span\`,{className:\`flex items-center justify-between mb-0.5\`,children:[(0,Z.jsxs)(\`span\`,{children:[\`Finger H (\`,(0,Z.jsx)(\`span\`,{className:\`font-mono\`,children:\`HW\`}),\`)\`]}),(0,Z.jsx)(\`input\`,{type:\`checkbox\`,title:\`Auto HW\`,checked:e.archFingerHAuto!==!1,onChange:ev=>n(p=>({...p,archFingerHAuto:ev.target.checked,archFingerH:ah.HW,HW:ah.HW})),className:\`rounded border-slate-300 text-emerald-600\`})]}),(0,Z.jsx)(\`input\`,{type:\`number\`,"aria-label":\`Param HW\`,"data-param-code":\`HW\`,"data-bound-source":\`EngView EVF11790\`,step:1,min:10,max:Math.max(14,ah.CHH-7),value:e.archFingerHAuto===!1?(e.archFingerH??e.HW??ah.HW):ah.HW,onChange:ev=>{let v=parseFloat(ev.target.value);if(Number.isFinite(v)){let c=Math.max(10,Math.min(Math.max(14,ah.CHH-7),v));n(p=>({...p,archFingerHAuto:!1,archFingerH:c,HW:c}))}},className:\`w-full rounded border border-slate-300 bg-white px-1.5 py-0.5 text-xs font-mono text-slate-800\`})]})]}),(0,Z.jsxs)(\`div\`,{className:\`grid grid-cols-3 gap-1 pt-1 border-t border-emerald-200/60 text-[10px] font-mono text-slate-600\`,children:[(0,Z.jsxs)(\`span\`,{children:[\`CHBW \`,ah.CHBW.toFixed(2)]}),(0,Z.jsxs)(\`span\`,{children:[\`Slot \`,ah.TL.toFixed(0),\`×\`,ah.TW.toFixed(1)]}),(0,Z.jsxs)(\`span\`,{children:[\`Ridge \`,ah.ridgeHeight.toFixed(1)]})]})]})]})})(),e.boxType===\`dispenser-tapered-top\`&&(()=>{let dp=(t.resolved&&t.resolved.dispenser)||{H1:Math.round(e.H*.75),DrH:Math.round(e.H*.375),LH:Math.hypot(e.B,e.H*.25)-e.d,alphaDeg:61.7,cheekW:Math.round(e.H*.375*.7),hopperTiltDeg:e.dispenserTiltDeg||50};return(0,Z.jsxs)(\`div\`,{className:\`mt-1.5 border border-indigo-200 bg-indigo-50/40 rounded-lg overflow-hidden\`,children:[(0,Z.jsxs)(\`div\`,{className:\`px-2 py-1 bg-indigo-50 border-b border-indigo-200/80 flex items-center justify-between\`,children:[(0,Z.jsx)(\`span\`,{className:\`text-[11px] font-semibold text-slate-800\`,children:\`Tapered Dispenser (EVF12080)\`}),(0,Z.jsxs)(\`span\`,{className:\`text-[10px] font-mono text-indigo-700\`,children:[\`α \`,Number(dp.alphaDeg).toFixed(1),\`°\`]})]}),(0,Z.jsxs)(\`div\`,{className:\`px-2 py-1.5 space-y-1.5\`,children:[(0,Z.jsxs)(\`div\`,{className:\`grid grid-cols-3 gap-1.5\`,children:[(0,Z.jsxs)(\`label\`,{className:\`block text-[10px] font-medium text-slate-600\`,children:[(0,Z.jsxs)(\`span\`,{className:\`flex items-center justify-between mb-0.5\`,children:[(0,Z.jsx)(\`span\`,{children:\`Front H1\`}),(0,Z.jsx)(\`input\`,{type:\`checkbox\`,title:\`Auto H1 = 0.75*H\`,checked:e.dispenserFrontHAuto!==!1,onChange:ev=>n(p=>({...p,dispenserFrontHAuto:ev.target.checked,dispenserFrontH:dp.H1})),className:\`rounded border-slate-300 text-indigo-600\`})]}),(0,Z.jsx)(\`input\`,{type:\`number\`,step:2,min:Math.round(e.H*.45),max:Math.round(e.H-15),value:e.dispenserFrontHAuto===!1?(e.dispenserFrontH??dp.H1):dp.H1,onChange:ev=>{let v=parseFloat(ev.target.value);Number.isFinite(v)&&n(p=>({...p,dispenserFrontHAuto:!1,dispenserFrontH:Math.max(Math.round(p.H*.45),Math.min(Math.round(p.H-15),v))}))},className:\`w-full rounded border border-slate-300 bg-white px-1.5 py-0.5 text-xs font-mono text-slate-800\`})]}),(0,Z.jsxs)(\`label\`,{className:\`block text-[10px] font-medium text-slate-600\`,children:[(0,Z.jsxs)(\`span\`,{className:\`flex items-center justify-between mb-0.5\`,children:[(0,Z.jsx)(\`span\`,{children:\`Bin DrH\`}),(0,Z.jsx)(\`input\`,{type:\`checkbox\`,title:\`Auto DrH = H1/2\`,checked:e.dispenserHopperHAuto!==!1,onChange:ev=>n(p=>({...p,dispenserHopperHAuto:ev.target.checked,dispenserHopperH:dp.DrH})),className:\`rounded border-slate-300 text-indigo-600\`})]}),(0,Z.jsx)(\`input\`,{type:\`number\`,step:2,min:30,max:Math.round(dp.H1*.65),value:e.dispenserHopperHAuto===!1?(e.dispenserHopperH??dp.DrH):dp.DrH,onChange:ev=>{let v=parseFloat(ev.target.value);Number.isFinite(v)&&n(p=>({...p,dispenserHopperHAuto:!1,dispenserHopperH:Math.max(30,Math.min(Math.round(dp.H1*.65),v))}))},className:\`w-full rounded border border-slate-300 bg-white px-1.5 py-0.5 text-xs font-mono text-slate-800\`})]}),(0,Z.jsxs)(\`label\`,{className:\`block text-[10px] font-medium text-slate-600\`,children:[(0,Z.jsx)(\`span\`,{className:\`block mb-0.5\`,children:\`3D Tilt (°)\`}),(0,Z.jsx)(\`input\`,{type:\`number\`,step:5,min:20,max:88,value:e.dispenserTiltDeg??50,onChange:ev=>{let v=parseFloat(ev.target.value);Number.isFinite(v)&&n(p=>({...p,dispenserTiltDeg:Math.max(20,Math.min(88,v))}))},className:\`w-full rounded border border-slate-300 bg-white px-1.5 py-0.5 text-xs font-mono text-slate-800\`})]})]}),(0,Z.jsxs)(\`div\`,{className:\`grid grid-cols-3 gap-1 pt-1 border-t border-indigo-200/60 text-[10px] font-mono text-slate-600\`,children:[(0,Z.jsxs)(\`span\`,{children:[\`LH \`,Number(dp.LH).toFixed(1)]}),(0,Z.jsxs)(\`span\`,{children:[\`Cheek \`,Number(dp.cheekW).toFixed(1)]}),(0,Z.jsxs)(\`span\`,{children:[\`H1 \`,Number(dp.H1).toFixed(0)]})]})]})]})})()]}),(0,Z.jsxs)(\`div\`,{className:\`pt-3 border-t`
 );
 
 // ============================================================================
@@ -1677,9 +1678,9 @@ patchExact(
   `preservedConstraints:[\`Glue marks ≥ 3 mm clear of cut knives\`,`
 );
 patchExact(
-  'Section 26.6b (resolveImposeGapsES3): standardize stripping gaps strictly to 3.0 mm duplex / 5.0 mm corrugated (0 / 3 / 5 everywhere)',
-  `if (c.imposeGutterMode === "auto-stripping") baseGutter = isCorr ? Math.max(8.0, roundHalf(3.0 * dVal)) : (isBurger ? 5.0 : 4.0);`,
-  `if (c.imposeGutterMode === "auto-stripping") baseGutter = isCorr ? 5.0 : 3.0;`
+  'Section 26.6b (resolveImposeGapsES3): derive gaps strictly from board thickness and mode (0 / 3 / 5 / exact custom, zero boxType coupling)',
+  `function resolveImposeGapsES3(c, isBurger) {\n        var isCorr = !!c.isCorrugated, dVal = isCorr ? Math.max(1.5, c.corrugatedThickness || 1.5) : 0.5;\n        var baseGutter = 0.0;\n        if (c.imposeGutterMode === "auto-stripping") baseGutter = isCorr ? Math.max(8.0, roundHalf(3.0 * dVal)) : (isBurger ? 5.0 : 4.0);\n        else if (c.imposeGutterMode === "custom") baseGutter = Math.max(0.0, c.imposeCustomGutter || 0.0);\n        else if (isBurger) baseGutter = INDUSTRY_CONSTANTS.BURGER_MIN_GUTTER_MM;`,
+  `function resolveImposeGapsES3(c) {\n        var dVal = Number(c.d || (c.isCorrugated ? (c.corrugatedThickness || 1.5) : 0.5)) || 0.5;\n        var isCorr = !!c.isCorrugated || dVal >= 1.5;\n        var baseGutter = 0.0;\n        if (c.imposeGutterMode === "auto-stripping") baseGutter = isCorr ? 5.0 : 3.0;\n        else if (c.imposeGutterMode === "custom") baseGutter = Math.max(0.0, Number(c.imposeCustomGutter) || 0.0);`
 );
 
 // ============================================================================
@@ -1709,9 +1710,9 @@ patchExact(
   `}),or&&(0,Z.jsxs)(\`div\`,{"data-dock-group":\`flaps\`,className:\`border border-slate-200 rounded-lg overflow-hidden \${wt(\`flaps\`)?\`\`:\`hidden\`}\`,children:[(0,Z.jsxs)(\`div\`,{className:\`px-2.5 py-1.5 bg-slate-50/80 border-b border-slate-2`
 );
 patchExact(
-  'Section 27.2d (DS): scope Carry Handle (Gable Top) card strictly to Add-ons owner panel',
+  'Section 27.2d (DS): scope Carry Handle (Gable Top) card strictly to Main (package) owner panel so every carry-handle code has ONE owner',
   `}),mr&&(0,Z.jsxs)(\`div\`,{className:\`border border-slate-200 rounded-lg overflow-hidden\`,children:[(0,Z.jsxs)(\`div\`,{className:\`px-2.5 py-1.5 bg-slate-50/80 border-b border-slate-2`,
-  `}),mr&&(0,Z.jsxs)(\`div\`,{"data-dock-group":\`addons\`,className:\`border border-slate-200 rounded-lg overflow-hidden \${wt(\`addons\`)?\`\`:\`hidden\`}\`,children:[(0,Z.jsxs)(\`div\`,{className:\`px-2.5 py-1.5 bg-slate-50/80 border-b border-slate-2`
+  `}),mr&&(0,Z.jsxs)(\`div\`,{"data-dock-group":\`package\`,className:\`border border-slate-200 rounded-lg overflow-hidden \${wt(\`package\`)?\`\`:\`hidden\`}\`,children:[(0,Z.jsxs)(\`div\`,{className:\`px-2.5 py-1.5 bg-slate-50/80 border-b border-slate-2`
 );
 patchExact(
   'Section 27.2e (DS): scope Buffer Wall Lip Height (top-b140200) card strictly to Dust flap (flaps) owner panel',
@@ -1765,9 +1766,9 @@ patchExact(
   `GLUE_FLAP_DEFAULT_WIDTH_MM:10,`
 );
 patchExact(
-  'Section 28.1b (At): flat glue flap 10 mm duplex / 15 mm corrugated (never ratio-based)',
+  'Section 28.1b (At): flat glue flap 10 mm duplex / 15 mm corrugated cartons; per-flute shipping ladder strictly for RSC corrugated shippers when flute is named',
   `function At(e,t,n){return t&&e>=1.5?Ct(n&&yt.includes(n)?n:Tt(e).flute):Dt.GLUE_FLAP_DEFAULT_WIDTH_MM}`,
-  `function At(e,t,n){return t||e>=1.5?Dt.GLUE_FLAP_CORRUGATED_CARTON_MM:Dt.GLUE_FLAP_DUPLEX_MM}`
+  `function At(e,t,n,r){return r&&(t||e>=1.5)&&n&&yt.includes(n)?Ct(n):(t||e>=1.5?Dt.GLUE_FLAP_CORRUGATED_CARTON_MM:Dt.GLUE_FLAP_DUPLEX_MM)}`
 );
 patchExact(
   'Section 28.1c (dn): set flat GL:10 default on tuck-end, snap-lock, basic, seal-end',
@@ -1821,31 +1822,104 @@ patchExact(
   `computeWithRefusal:function(p){try{return Lo(p)}catch(err){return globalThis.__MSCAD_FIXES__&&typeof globalThis.__MSCAD_FIXES__.makeRefusedDieLine===\`function\`?globalThis.__MSCAD_FIXES__.makeRefusedDieLine(p&&p.boxType,err instanceof Error?err.message:String(err)):{refused:!0,refusal:String(err&&err.message||err),paths:[],dimensions:[],angles:[],panels:[],paramDims:[],lockPairs:[],verification:null,bounds:{minX:0,maxX:0,minY:0,maxY:0,width:0,height:0}}}},extended:globalThis.__MSCAD_EXTENDED__,buildA:globalThis.__MSCAD_BUILD_A__,fixes:globalThis.__MSCAD_FIXES__,evd:globalThis.__MSCAD_EVD__});`
 );
 
-// 26.7 (Versioning): Stamp ONE matching version-timestamp-commitHash into unpacked/app.js and unpacked/build-meta.json
+// ============================================================================
+// SECTION 29: DEVELOPMENT PROMPT 2027-01-01 (SECTIONS 3, 4, 9)
+// ============================================================================
+
+// 29.1 (App - Section 3): Never keep a stale drawing when compute throws/refuses
+patchExact(
+  'Section 29.1 (App): wipe mt to structured refused empty geometry on compute throw instead of keeping stale ft.current drawing',
+  `let pt=dt.refusal,mt=(n=dt.computed)==null?ft.current:n,`,
+  `let pt=dt.refusal,mt=dt.computed!=null?dt.computed:{...(ft.current?{resolved:ft.current.resolved}:{resolved:{}}),refused:!0,refusal:pt||\`Compute error\`,boxType:ut.boxType,paths:[],dimensions:[],angles:[],panels:[],paramDims:[],lockPairs:[],warnings:[],verification:null,bounds:{minX:0,maxX:0,minY:0,maxY:0,width:0,height:0}},`
+);
+
+// 29.2 (Yf - Section 3): Short-circuit validation to blocked/fail when geometry is refused
+patchExact(
+  'Section 29.2 (Yf): block validation and report compute-error when computed geometry is refused',
+  `function Yf(e,t,n={}){var r,i,a,o,s;`,
+  `function Yf(e,t,n={}){var r,i,a,o,s;if(t&&t.refused)return{blocked:!0,boundViolations:[],skipped:[],geometryFailures:[{code:\`compute-error\`,severity:\`fail\`,detail:String(t.refusal||\`Compute error\`)}],reasons:[String(t.refusal||\`Compute error\`)],advisories:[]};`
+);
+
+// 29.3 (DS - Section 3): Surface compute error directly inside the parameter panel
+patchExact(
+  'Section 29.3 (DS): render visible panel-compute-error banner inside parameter panel when compute throws',
+  `max-h-[calc(100vh-84px)] overflow-y-auto overflow-x-hidden\`,children:[fn&&(0,Z.jsxs)(\`div\`,{"data-testid":\`type-help-popup\`,`,
+  `max-h-[calc(100vh-84px)] overflow-y-auto overflow-x-hidden\`,children:[c&&(0,Z.jsxs)(\`div\`,{"data-testid":\`panel-compute-error\`,role:\`alert\`,className:\`mx-2.5 mt-2 rounded-lg border border-rose-300 bg-rose-50 px-2.5 py-2 text-[11px] text-rose-900 space-y-0.5\`,children:[(0,Z.jsx)(\`div\`,{className:\`font-bold uppercase tracking-wider text-[10px] text-rose-700\`,children:\`Compute Error — No Geometry\`}),(0,Z.jsx)(\`div\`,{className:\`leading-snug\`,children:String(c)})]}),fn&&(0,Z.jsxs)(\`div\`,{"data-testid":\`type-help-popup\`,`
+);
+
+// 29.4 (Or - Section 4): Restrict per-flute shipping ladder strictly to RSC corrugated shippers when flute is named
+patchExact(
+  'Section 29.4 (Or): flat 10/15 mm glue flap for cartons; per-flute shipping ladder strictly for RSC corrugated shippers with named flute',
+  `let Rn=rn?Dt.GLUE_FLAP_CORRUGATED_CARTON_MM:Dt.GLUE_FLAP_DUPLEX_MM,zn=e.GL===void 0||Number.isFinite(Number(e.GL))&&(Math.abs(Number(e.GL)-Dt.GLUE_FLAP_DEFAULT_WIDTH_MM)<1e-9||Math.abs(Number(e.GL)-Dt.GLUE_FLAP_DUPLEX_MM)<1e-9),Bn=e.glAuto===void 0?zn:e.glAuto!==!1,Vn=Math.max(4,Bn?Rn:Number((u=e.GL)==null?Rn:u)),Wn=rn&&Math.abs(Vn-Dt.GLUE_FLAP_CORRUGATED_WIDTH_MM)<1e-9&&Ln!==Vn;`,
+  `let msIsRscNamedFlute=e.boxType===\`simple-carton\`&&rn&&yt.includes(Nn),Rn=msIsRscNamedFlute?Ln:(rn?Dt.GLUE_FLAP_CORRUGATED_CARTON_MM:Dt.GLUE_FLAP_DUPLEX_MM),zn=e.GL===void 0||Number.isFinite(Number(e.GL))&&(Math.abs(Number(e.GL)-Dt.GLUE_FLAP_DEFAULT_WIDTH_MM)<1e-9||Math.abs(Number(e.GL)-Dt.GLUE_FLAP_DUPLEX_MM)<1e-9),Bn=e.glAuto===void 0?zn:e.glAuto!==!1,Vn=Math.max(4,Bn?Rn:Number((u=e.GL)==null?Rn:u)),Wn=msIsRscNamedFlute&&Math.abs(Vn-Dt.GLUE_FLAP_CORRUGATED_WIDTH_MM)<1e-9&&Ln!==Vn;`
+);
+
+// 29.5 (DS - Section 4): Switching Duplex <-> Corrugated material updates GL cleanly to 10/15 mm and re-enables glAuto; typing overrides afterwards
+patchExact(
+  'Section 29.5a (DS): Duplex button sets GL=10 and glAuto=true on cartons',
+  `isCorrugated:!1,d:.5,...e.boxType===\`simple-carton\`?{}:{GL:Dt.GLUE_FLAP_DEFAULT_WIDTH_MM},`,
+  `isCorrugated:!1,d:.5,...e.boxType===\`simple-carton\`?{}:{GL:Dt.GLUE_FLAP_DUPLEX_MM,glAuto:!0},`
+);
+patchExact(
+  'Section 29.5b (DS): Corrugated button sets GL=15 and glAuto=true on cartons',
+  `isCorrugated:!0,corrugatedThickness:n,d:n,...e.boxType===\`simple-carton\`?{}:{GL:At(n,!0,e.fluteType)},`,
+  `isCorrugated:!0,corrugatedThickness:n,d:n,...e.boxType===\`simple-carton\`?{}:{GL:At(n,!0,e.fluteType,!1),glAuto:!0},`
+);
+patchExact(
+  'Section 29.5c (DS): Custom thickness input updates GL to 10/15 and glAuto=true when crossing material threshold',
+  `...t?{corrugatedThickness:r}:{},...e.boxType===\`simple-carton\`?{}:{GL:At(r,t,e.fluteType)},`,
+  `...t?{corrugatedThickness:r}:{},...e.boxType===\`simple-carton\`?{}:{GL:At(r,t,e.fluteType,!1),glAuto:!0},`
+);
+patchExact(
+  'Section 29.5d (DS): Always render Board Material switcher (Duplex/Corrugated/Custom) when Board panel is active',
+  `Zt(\`board\`)&&(0,Z.jsxs)(Z.Fragment,{children:[cr(e.boxType)&&!sr(e.boxType,e.trayMailerLidStyle)&&!kn?`,
+  `(o===\`board\`||Zt(\`board\`))&&(0,Z.jsxs)(Z.Fragment,{children:[cr(e.boxType)&&!sr(e.boxType,e.trayMailerLidStyle)&&!kn?`
+);
+
+// 26.7 (Versioning - Section 9): Stamp ONE matching version-timestamp-commitHash into unpacked/app.js, window.__MSCAD_ENGINE__, and unpacked/build-meta.json
 const pkgMeta = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
 const baseVersion = String(pkgMeta.version || '1.1.98');
 const now = new Date();
 const pad2 = (n) => String(n).padStart(2, '0');
 const timestamp = `${String(now.getFullYear()).slice(-2)}${pad2(now.getMonth() + 1)}${pad2(now.getDate())}-${pad2(now.getHours())}${pad2(now.getMinutes())}`;
-const buildAFamSrc = fs.existsSync(path.join(ROOT, 'unpacked', 'buildAFamilies.js'))
-  ? fs.readFileSync(path.join(ROOT, 'unpacked', 'buildAFamilies.js'), 'utf8')
-  : '';
-const tray2505Src = fs.existsSync(path.join(ROOT, 'unpacked', 'tray25050835.js'))
-  ? fs.readFileSync(path.join(ROOT, 'unpacked', 'tray25050835.js'), 'utf8')
-  : '';
-const commitHash = crypto
-  .createHash('sha256')
-  .update(code)
-  .update(buildAFamSrc)
-  .update(tray2505Src)
-  .digest('hex')
-  .slice(0, 8);
+
+let commitHash = '';
+try {
+  const gitHead = execSync('git rev-parse --short=8 HEAD', { cwd: ROOT, stdio: ['ignore', 'pipe', 'ignore'] })
+    .toString('utf8')
+    .trim();
+  if (/^[0-9a-f]{7,12}$/i.test(gitHead)) {
+    commitHash = gitHead.toLowerCase();
+  }
+} catch {
+  // Not inside a git checkout — fall back to deterministic hash of all runtime sources
+}
+if (!commitHash) {
+  const hash = crypto.createHash('sha256').update(code);
+  for (const rel of [
+    'unpacked/engineFixes.js',
+    'unpacked/studioUI.js',
+    'unpacked/extendedBoxLibrary.js',
+    'unpacked/buildAFamilies.js',
+    'unpacked/tray25050835.js',
+    'unpacked/evdEngine.js',
+  ]) {
+    const abs = path.join(ROOT, rel);
+    if (fs.existsSync(abs)) hash.update(fs.readFileSync(abs, 'utf8'));
+  }
+  commitHash = hash.digest('hex').slice(0, 8);
+}
 const unifiedBuildVersion = `${baseVersion}-${timestamp}-${commitHash}`;
 
 patchExact(
-  `Section 26.7 (Versioning): stamp unified version-timestamp-commitHash (${unifiedBuildVersion}) into dC`,
+  `Section 26.7a (Versioning): stamp unified version-timestamp-commitHash (${unifiedBuildVersion}) into dC`,
   `\`__MSCAD_EMBEDDED_VERSION__\``,
   `\`${unifiedBuildVersion}\``
+);
+patchExact(
+  `Section 26.7b (Versioning): expose buildVersion and commitHash on window.__MSCAD_ENGINE__`,
+  `extended:globalThis.__MSCAD_EXTENDED__,buildA:globalThis.__MSCAD_BUILD_A__,fixes:globalThis.__MSCAD_FIXES__,evd:globalThis.__MSCAD_EVD__});`,
+  `buildVersion:dC,commitHash:\`${commitHash}\`,extended:globalThis.__MSCAD_EXTENDED__,buildA:globalThis.__MSCAD_BUILD_A__,fixes:globalThis.__MSCAD_FIXES__,evd:globalThis.__MSCAD_EVD__});`
 );
 
 fs.writeFileSync(
