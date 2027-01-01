@@ -902,10 +902,8 @@
     const H = Math.max(30, Number(params.H) || 120);
     const d = clamp(Number(params.d) || 0.5, 0.25, 6.0);
     const isCorr = !!params.isCorrugated || d >= 1.5;
-    const defaultGL = isCorr
-      ? Math.max(20, Math.round(d * 8 + 14))
-      : clamp(Math.round(Math.min(18, Math.max(10, B * 0.28))), 10, 20);
-    const GL = Number.isFinite(Number(params.GL)) && Number(params.GL) >= 6 ? Number(params.GL) : defaultGL;
+    const defaultGL = isCorr ? 15 : 10;
+    const GL = Number.isFinite(Number(params.GL)) && Number(params.GL) >= 4 ? Number(params.GL) : defaultGL;
     const B2 = Math.max(12, r4(B - d));
     const x0 = 0;
     const x1 = GL;
@@ -936,7 +934,7 @@
         ? params.ngonClosure
         : 'tuck-end';
     const tuckStyle = params.tuckStyle === 'straight' ? 'straight' : 'reverse';
-    const GL = Number.isFinite(Number(params.GL)) && Number(params.GL) >= 6 ? Number(params.GL) : isCorr ? 25 : 14;
+    const GL = Number.isFinite(Number(params.GL)) && Number(params.GL) >= 4 ? Number(params.GL) : isCorr ? 15 : 10;
     const GLA = clamp(Number(params.GLA ?? 70), 30, 88);
     const GLA1 = clamp(Number(params.GLA1 ?? 70), 30, 88);
     const topFlap = closure === 'open' ? Math.max(0, Number(params.ngonEndFlap ?? 0)) : 0;
@@ -1212,7 +1210,7 @@
     const H = Math.max(40, Number(params.H) || 150);
     const d = clamp(Number(params.d) || 0.5, 0.25, 4.5);
     const topRatio = clamp(Number(params.pyrTopRatio ?? 0.69), 0.45, 0.88);
-    const GL = Number.isFinite(Number(params.GL)) && Number(params.GL) >= 8 ? Number(params.GL) : clamp(r4(A2 * 0.12), 12, 20);
+    const GL = Number.isFinite(Number(params.GL)) && Number(params.GL) >= 4 ? Number(params.GL) : (params.isCorrugated || d >= 1.5 ? 15 : 10);
     const tuckStyle = params.tuckStyle === 'straight' ? 'straight' : 'reverse';
 
     // Exact 3D frustum parameters & fan sector angles (EngView C20.20.20.20 equations!)
@@ -1462,7 +1460,7 @@
     const B = Math.max(36, Number(params.B) || 60);
     const H = Math.max(50, Number(params.H) || 150);
     const d = clamp(Number(params.d) || 0.5, 0.25, 4.0);
-    const GL = Number.isFinite(Number(params.GL)) && Number(params.GL) >= 8 ? Number(params.GL) : clamp(r4(A * 0.14), 11, 18);
+    const GL = Number.isFinite(Number(params.GL)) && Number(params.GL) >= 4 ? Number(params.GL) : (params.isCorrugated || d >= 1.5 ? 15 : 10);
 
     const panelAngles = [];
     const baseWidths = [];
@@ -1932,7 +1930,7 @@
     const A = Math.max(60, Number(params.A) || 140); // Pillow length (body height along Y)
     const B = Math.max(40, Number(params.B) || 90);  // Flat panel width
     const H = Math.max(16, Number(params.H) || 32);  // Folded pillow cushion thickness
-    const GL = Number.isFinite(Number(params.GL)) && Number(params.GL) >= 8 ? Number(params.GL) : clamp(r4(B * 0.16), 12, 20);
+    const GL = Number.isFinite(Number(params.GL)) && Number(params.GL) >= 4 ? Number(params.GL) : (params.isCorrugated || Number(params.d) >= 1.5 ? 15 : 10);
     const gBevel = clamp(r4(GL * 0.45), 4, 10);
 
     // Crescent arc sagitta & exact circular radius R
@@ -2060,10 +2058,9 @@
     const B = Math.max(50, Number(p.B) || 130);
     const H = Math.max(90, Number(p.H) || 280);
     const d = Math.max(0.2, Number(p.d) || 0.5);
-    const GL = clamp(
-      Number.isFinite(Number(p.GL)) && Number(p.GL) >= 8 ? Number(p.GL) : 12,
-      8,
-      Math.min(28, B * 0.25)
+    const GL = Math.max(
+      4,
+      Number.isFinite(Number(p.GL)) && Number(p.GL) >= 4 ? Number(p.GL) : (p.isCorrugated || d >= 1.5 ? 15 : 10)
     );
     const GLC = d;
     const GLA = clamp(Number(p.GLA) || 75, 45, 85);
@@ -2408,10 +2405,9 @@
     const B = Math.max(60, Number(p.B) || 110);
     const H = Math.max(55, Number(p.H) || 95);
     const d = clamp(Number(p.d) || 0.5, 0.3, 4.0);
-    const GL = clamp(
-      Number.isFinite(Number(p.GL)) && Number(p.GL) >= 10 ? Number(p.GL) : 16,
-      10,
-      Math.min(28, B * 0.3)
+    const GL = Math.max(
+      4,
+      Number.isFinite(Number(p.GL)) && Number(p.GL) >= 4 ? Number(p.GL) : (p.isCorrugated || d >= 1.5 ? 15 : 10)
     );
     const glBevel = r4(clamp(GL * 0.35, 3, Math.min(10, H * 0.2)));
     const gSplit = r4(Math.max(1.8, 2 * d + 0.8));
@@ -2877,7 +2873,7 @@
         H: 280,
         d: 0.5,
         isCorrugated: false,
-        GL: 12,
+        GL: 10,
         GLA: 75,
         TEH: 20,
         TER: 10,
@@ -2905,7 +2901,7 @@
         H: 95,
         d: 0.5,
         isCorrugated: false,
-        GL: 16,
+        GL: 10,
         showGlueMarks: true,
       },
     },
@@ -2964,7 +2960,7 @@
         H: 32,
         d: 0.5,
         isCorrugated: false,
-        GL: 14,
+        GL: 10,
         showGlueMarks: true,
         showThumbNotch: true,
       },

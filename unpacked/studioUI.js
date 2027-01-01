@@ -296,6 +296,10 @@
       st.updateParams((prev) => {
         const next = { ...prev, d: value, isCorrugated: nextCorr };
         if (forceMaterialApply !== 'keep') {
+          if (prev.boxType !== 'simple-carton') {
+            next.GL = nextCorr ? 15 : 10;
+            next.glAuto = true;
+          }
           next.DFC = Number((1.5 * value).toFixed(2));
           next.GLC = nextCorr ? 0 : value;
           next.GLCAuto = true;
@@ -397,35 +401,54 @@
     const seen = new Set();
 
     function classifyProvenance(code, m, isActiveOnFamily, isFormulaLocked) {
+      const nameSource =
+        m && (m.nameSource === 'dictionary' || m.nameSource === 'dictionary-undefined' || m.nameSource === 'ours')
+          ? m.nameSource
+          : !m || !m.name
+            ? 'dictionary-undefined'
+            : 'ours';
+      const isUndefinedInHelp = nameSource === 'dictionary-undefined' || !m || !m.name;
       const isCustom =
-        !m ||
-        m.nameSource === 'ours' ||
-        m.boundSource === 'chosen' ||
-        /^(bufferWallBW|lidWallH|lidWallAngle|lidWallCurveR|bagShowHoles|displayFrontH|headerH|redEdgeTrim|seatD|cornerNotch|pourSpout)/i.test(code);
+        !isUndefinedInHelp &&
+        (nameSource === 'ours' ||
+          m.boundSource === 'chosen' ||
+          /^(bufferWallBW|lidWallH|lidWallAngle|lidWallCurveR|bagShowHoles|displayFrontH|headerH|redEdgeTrim|seatD|cornerNotch|pourSpout)/i.test(code));
       if (!isActiveOnFamily) {
         return {
           provenance: 'inactive',
-          provenanceLabel: `Inactive on ${boxType}`,
+          provenanceLabel: 'inactive',
+          nameSource,
           isCustom,
+        };
+      }
+      if (isUndefinedInHelp) {
+        return {
+          provenance: 'undefined_in_help',
+          provenanceLabel: 'undefined_in_help',
+          nameSource,
+          isCustom: true,
         };
       }
       if (isCustom) {
         return {
           provenance: 'custom',
-          provenanceLabel: 'Custom / undefined_in_help',
+          provenanceLabel: 'custom',
+          nameSource,
           isCustom: true,
         };
       }
       if (isFormulaLocked) {
         return {
           provenance: 'formula',
-          provenanceLabel: 'Formula-Driven',
+          provenanceLabel: 'formula',
+          nameSource,
           isCustom: false,
         };
       }
       return {
         provenance: 'active',
-        provenanceLabel: 'Active',
+        provenanceLabel: 'active',
+        nameSource,
         isCustom: false,
       };
     }
@@ -438,14 +461,26 @@
       const paramKey = locked || !activeOnFamily ? null : resolveEditableParamKey(code, p);
       const prov = classifyProvenance(code, m, activeOnFamily, locked || !paramKey);
       const rel = PARAM_PROVENANCE_META[code] || { dependsOn: [], affects: [], tier: locked ? 'formula' : paramKey ? 'measured' : 'unbound' };
+      const unit = m.unit || (/ang|deg|clpa|clfa|gla/i.test(code) ? '°' : /^(UL|STEPs|show|bagShow)/i.test(code) ? 'bool' : 'mm');
+      const boundSource = m.boundSource || (bounds.min !== null || bounds.max !== null ? 'workshop-clamp' : 'unbounded');
+      const why =
+        help ||
+        m.why ||
+        (prov.nameSource === 'dictionary-undefined'
+          ? `${code}: meaning is not defined in the help dictionary (undefined_in_help).`
+          : `${code} (${m.name || 'parameter'}) — ${activeOnFamily ? `active on ${boxType}` : `inactive on ${boxType}`}.`);
       rows.push({
         code,
-        name: m.name || code,
+        name: m.name || (prov.nameSource === 'dictionary-undefined' ? `${code} (undefined in help)` : code),
+        nameSource: prov.nameSource,
+        unit,
         group: group || m.group || (activeOnFamily ? 'Main' : 'Other Families'),
+        defaultExpr: expr || m.defaultExpr || code,
         expr: expr || m.defaultExpr || code,
         value: val,
         min: bounds.min,
         max: bounds.max,
+        boundSource,
         paramKey,
         locked: locked || !paramKey || !activeOnFamily,
         activeOnFamily,
@@ -456,10 +491,8 @@
         dependsOn: rel.dependsOn,
         affects: rel.affects,
         bindingTier: rel.tier,
-        help:
-          help ||
-          m.why ||
-          `${code} (${m.name || 'parameter'}) — ${activeOnFamily ? `active on ${boxType}` : `inactive on ${boxType}`}.`,
+        why,
+        help: `${why} [source: ${prov.nameSource} · unit: ${unit} · bounds: ${boundSource}]`,
       });
     }
 
@@ -1153,14 +1186,16 @@
         active: allRows.filter((r) => r.provenance === 'active').length,
         formula: allRows.filter((r) => r.provenance === 'formula').length,
         custom: allRows.filter((r) => r.provenance === 'custom').length,
+        undefined_in_help: allRows.filter((r) => r.provenance === 'undefined_in_help').length,
         inactive: allRows.filter((r) => r.provenance === 'inactive').length,
       };
       const pItems = [
         { id: 'all', label: `All (${counts.all})` },
-        { id: 'active', label: `Active (${counts.active})` },
-        { id: 'formula', label: `Formula-Driven (${counts.formula})` },
-        { id: 'custom', label: `Custom / Studio (${counts.custom})` },
-        { id: 'inactive', label: `Inactive on ${st && st.params ? st.params.boxType : 'family'} (${counts.inactive})` },
+        { id: 'active', label: `active (${counts.active})` },
+        { id: 'formula', label: `formula (${counts.formula})` },
+        { id: 'custom', label: `custom (${counts.custom})` },
+        { id: 'undefined_in_help', label: `undefined_in_help (${counts.undefined_in_help})` },
+        { id: 'inactive', label: `inactive (${counts.inactive})` },
       ];
       provBar.innerHTML = '';
       for (const pi of pItems) {
@@ -1215,6 +1250,9 @@
       const tr = document.createElement('tr');
       tr.dataset.paramCode = r.code;
       tr.dataset.provenance = r.provenance;
+      tr.dataset.nameSource = r.nameSource || 'ours';
+      tr.dataset.boundSource = r.boundSource || 'unbounded';
+      tr.title = `${r.code} (${r.name}) · source: ${r.nameSource} · unit: ${r.unit} · bounds: ${r.boundSource} · ${r.why}`;
       if (!r.activeOnFamily) tr.classList.add('mscad-ev-inactive-row');
       if (selectedHelpCode === r.code) tr.classList.add('selected');
 
@@ -1231,11 +1269,12 @@
       const provBadge = document.createElement('span');
       provBadge.className = `mscad-prov-badge prov-${r.provenance}`;
       provBadge.textContent = r.provenanceLabel;
+      provBadge.title = `Provenance: ${r.provenance} · nameSource: ${r.nameSource} · boundSource: ${r.boundSource}`;
       tdGrp.appendChild(provBadge);
       const grpEl = document.createElement('span');
       grpEl.className = 'mscad-ev-grp';
       grpEl.style.marginLeft = '4px';
-      grpEl.textContent = r.group;
+      grpEl.textContent = `${r.group} · ${r.nameSource}`;
       tdGrp.appendChild(grpEl);
 
       const tdExpr = document.createElement('td');

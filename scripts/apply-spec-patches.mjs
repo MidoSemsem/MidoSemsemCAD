@@ -207,11 +207,12 @@ patchExact(
   'dC=(typeof window<`u`&&window.__MSCAD_BUILD_VERSION__&&window.__MSCAD_BUILD_VERSION__!==`__BUILD_VERSION__`)?window.__MSCAD_BUILD_VERSION__:`__MSCAD_EMBEDDED_VERSION__`;'
 );
 
-// Sections 1.2, 1.4 & Merge 1.4: Clean Inspector badge — "Geometry OK" (green), yellow "Not verified" on unverified/warn, red strictly for proven sourced defects
+// Sections 1.2, 1.4, 2.3, 3.3 & Merge: Clean Inspector badge — explicit refusal/stale guards + 3 states:
+// "Geometry OK" (green), amber "Not verified (n findings)" when unverified, red naming proven defect (NEVER Geometry OK on refusal or stale!)
 patchExact(
-  'Sections 1.2/1.4: Verify badge ("Geometry OK" green / yellow "Not verified" / red proven defects only)',
+  'Sections 1.2/1.4/2.3/3.3: Verify badge with refusal/stale guards + Geometry OK / Not verified (n findings) / red proven defect',
   'e.verification&&(()=>{let t=e.verification,n=t.checks.filter(e=>e.status===`pass`).length,r=t.checks.filter(e=>e.status===`n/a`).length,i=t.checks.length,a=$e.length+cm(e).length,o=a>0?`fail`:t.overallStatus;return(0,Z.jsxs)(`button`,{type:`button`,onClick:()=>{V(e=>!e),U(null)},title:`Post-computation die-line geometry verification (outer loop closure, crease anchoring, zero overlapping rules). This is the geometry only - a box that carries a press fault or an unresolved closure is refused at export and is not production-approved here.`,className:`inline-flex items-center gap-1 px-2 py-1 text-xs font-medium rounded-md border transition-colors whitespace-nowrap ${B?o===`pass`?`bg-emerald-600 text-white border-emerald-600`:o===`warn`?`bg-amber-500 text-white border-amber-500`:`bg-rose-600 text-white border-rose-600`:o===`pass`?`bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100`:o===`warn`?`bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100`:`bg-rose-50 text-rose-800 border-rose-200 hover:bg-rose-100`}`,children:[o===`pass`?(0,Z.jsx)(Pe,{className:`w-3.5 h-3.5`}):(0,Z.jsx)(ze,{className:`w-3.5 h-3.5`}),(0,Z.jsx)(`span`,{children:o===`pass`?`Geometry ${n}/${i} checks${r>0?` · ${r} n/a`:``}`:a>0?`Not verified (${a} finding${a===1?``:`s`})`:(()=>{let e=t.checks.filter(e=>e.status===`fail`).length,n=t.issues.length;return`Verify (${e} of ${i} checks, ${n} finding${n===1?``:`s`})`})()})]})})()',
-  'e.verification&&(()=>{let t=e.verification,msSourcedFail=t.issues.filter(x=>x.basis===`sourced`&&(x.severity===`fail`||x.severity===`error`)).length,msErrs=$e.filter(x=>x.severity===`error`||x.severity===`critical`).length,msCount=msSourcedFail+msErrs+cm(e).length,msUnverified=t.checks.filter(c=>c.basis===`sourced`&&c.status===`not-evaluated`).length,msProvenFail=msCount>0||t.checks.some(c=>c.basis===`sourced`&&c.status===`fail`),o=msProvenFail?`fail`:msUnverified>0?`warn`:`pass`;return(0,Z.jsxs)(`button`,{type:`button`,"data-testid":`verify-badge`,"data-sourced-findings":msCount,onClick:()=>{V(e=>!e),U(null)},title:`Geometry verification: "Geometry OK" on clean pass, yellow "Not verified" for unverified checks, red strictly for proven sourced defects.`,className:`inline-flex items-center gap-1 px-2 py-1 text-xs font-medium rounded-md border transition-colors whitespace-nowrap ${B?o===`pass`?`bg-emerald-600 text-white border-emerald-600`:o===`warn`?`bg-amber-500 text-white border-amber-500`:`bg-rose-600 text-white border-rose-600`:o===`pass`?`bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100`:o===`warn`?`bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100`:`bg-rose-50 text-rose-800 border-rose-200 hover:bg-rose-100`}`,children:[o===`pass`?(0,Z.jsx)(Pe,{className:`w-3.5 h-3.5`}):(0,Z.jsx)(ze,{className:`w-3.5 h-3.5`}),(0,Z.jsx)(`span`,{children:o===`pass`?`Geometry OK`:o===`warn`?`Not verified (${msUnverified})`:`Verify (${msCount||1} finding${(msCount||1)===1?``:`s`})`})]})})()'
+  '(e.refused?(0,Z.jsxs)(`button`,{type:`button`,disabled:!0,"data-testid":`verify-badge`,"data-badge-state":`refused`,title:String(e.refusal||`No geometry was computed for this family.`),className:`inline-flex items-center gap-1 px-2 py-1 text-xs font-medium rounded-md border whitespace-nowrap bg-rose-50 text-rose-800 border-rose-300 cursor-default`,children:[(0,Z.jsx)(ze,{className:`w-3.5 h-3.5`}),(0,Z.jsx)(`span`,{children:`Refused — no geometry`})]}):staleD?(0,Z.jsxs)(`button`,{type:`button`,disabled:!0,"data-testid":`verify-badge`,"data-badge-state":`stale`,title:`Parameters changed since this drawing was computed; this badge cannot vouch for the current screen.`,className:`inline-flex items-center gap-1 px-2 py-1 text-xs font-medium rounded-md border whitespace-nowrap bg-amber-50 text-amber-800 border-amber-300 cursor-default`,children:[(0,Z.jsx)(ze,{className:`w-3.5 h-3.5`}),(0,Z.jsx)(`span`,{children:`Not verified - drawing is stale`})]}):e.verification&&(()=>{let t=e.verification,msSourcedIssues=t.issues.filter(x=>x.basis===`sourced`&&(x.severity===`fail`||x.severity===`error`)),msErrs=$e.filter(x=>x.severity===`error`||x.severity===`critical`),msCm=cm(e),msCount=msSourcedIssues.length+msErrs.length+msCm.length,msUnverified=t.checks.filter(c=>c.basis===`sourced`&&c.status===`not-evaluated`).length,msFailedChecks=t.checks.filter(c=>c.basis===`sourced`&&c.status===`fail`),msProvenFail=msCount>0||msFailedChecks.length>0,msDefectName=msFailedChecks[0]?msFailedChecks[0].title:msSourcedIssues[0]?String(msSourcedIssues[0].kind||msSourcedIssues[0].checkId):msErrs[0]?String(msErrs[0].code||`defect`):msCm[0]?String(msCm[0].kind||`defect`):`geometry defect`,o=msProvenFail?`fail`:msUnverified>0?`warn`:`pass`;return(0,Z.jsxs)(`button`,{type:`button`,"data-testid":`verify-badge`,"data-badge-state":o,"data-sourced-findings":msCount,onClick:()=>{V(e=>!e),U(null)},title:o===`pass`?`Geometry OK — every applicable sourced manufacturing check passed.`:o===`warn`?`Not verified (${msUnverified} finding${msUnverified===1?``:`s`}) — one or more checks could not measure and cannot read as a pass.`:`Proven defect: ${msDefectName} (${msCount||msFailedChecks.length} finding${(msCount||msFailedChecks.length)===1?``:`s`}).`,className:`inline-flex items-center gap-1 px-2 py-1 text-xs font-medium rounded-md border transition-colors whitespace-nowrap ${B?o===`pass`?`bg-emerald-600 text-white border-emerald-600`:o===`warn`?`bg-amber-500 text-white border-amber-500`:`bg-rose-600 text-white border-rose-600`:o===`pass`?`bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100`:o===`warn`?`bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100`:`bg-rose-50 text-rose-800 border-rose-200 hover:bg-rose-100`}`,children:[o===`pass`?(0,Z.jsx)(Pe,{className:`w-3.5 h-3.5`}):(0,Z.jsx)(ze,{className:`w-3.5 h-3.5`}),(0,Z.jsx)(`span`,{children:o===`pass`?`Geometry OK`:o===`warn`?`Not verified (${msUnverified} finding${msUnverified===1?``:`s`})`:`Defect: ${msDefectName}`})]})})())'
 );
 
 // Sections 1.3 & 4.5: Verification Suite Drawer separates Sourced Manufacturing Rules (excluding N/A from denominator)
@@ -960,29 +961,8 @@ patchExact(
 );
 
 // ============================================================================
-// SECTION 14: Montage Dieboard Spec Stamp & Corner Registration Crosshairs
+// SECTION 14: Removed per 2.2 (Zero factory die stamp & zero corner registration crosshairs on Montage)
 // ============================================================================
-
-// 14.1 (q5): Dieboard spec stamp defaults OFF by default (Merge 1.4: remove default PRINTING SIDE · WOOD 18mm · 2PT from PDF/Montage)
-patchExact(
-  'Section 14.1 (q5): add optional dieboard spec stamp defaults (disabled by default: showDieStamp: false)',
-  `imposeLidOrient:\`auto\`,spoilagePct:3}`,
-  `imposeLidOrient:\`auto\`,spoilagePct:3,showDieStamp:!1,dieStampSide:\`PRINTING SIDE\`,dieStampWood:\`WOOD 18mm\`,dieStampRule:\`2PT\`}`
-);
-
-// 14.2 (Montage toolbar UI): Add compact Die Stamp toggle & side/wood/rule selectors (OFF by default)
-patchExact(
-  'Section 14.2 (Montage UI): add Dieboard Spec Stamp toggle (opt-in) and side/wood/rule selectors to Montage toolbar',
-  `children:\`180° rotation\`})]}),(0,Z.jsxs)(\`label\`,{className:\`inline-flex items-center gap-1 cursor-pointer`,
-  `children:\`180° rotation\`})]}),(0,Z.jsxs)(\`div\`,{className:\`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-slate-50 border border-slate-200 text-[11px]\`,title:\`Optional factory dieboard stamp (PRINTING SIDE · WOOD 18mm · 2PT) and corner registration crosshairs (off by default).\`,children:[(0,Z.jsxs)(\`label\`,{className:\`inline-flex items-center gap-1 font-medium text-slate-700 cursor-pointer select-none\`,children:[(0,Z.jsx)(\`input\`,{type:\`checkbox\`,checked:!!n.showDieStamp,onChange:ev=>r(t=>({...t,showDieStamp:ev.target.checked})),className:\`rounded border-slate-300 text-sky-600 focus:ring-sky-500\`}),(0,Z.jsx)(\`span\`,{children:\`Die Stamp\`})]}),!!n.showDieStamp&&(0,Z.jsxs)(Z.Fragment,{children:[(0,Z.jsxs)(\`select\`,{value:n.dieStampSide||\`PRINTING SIDE\`,onChange:ev=>r(t=>({...t,dieStampSide:ev.target.value})),className:\`rounded border border-slate-300 bg-white px-1 py-0.5 text-[10px] font-mono text-slate-700\`,children:[(0,Z.jsx)(\`option\`,{value:\`PRINTING SIDE\`,children:\`PRINTING SIDE\`}),(0,Z.jsx)(\`option\`,{value:\`CUTTING SIDE\`,children:\`CUTTING SIDE\`})]}),(0,Z.jsxs)(\`select\`,{value:n.dieStampWood||\`WOOD 18mm\`,onChange:ev=>r(t=>({...t,dieStampWood:ev.target.value})),className:\`rounded border border-slate-300 bg-white px-1 py-0.5 text-[10px] font-mono text-slate-700\`,children:[(0,Z.jsx)(\`option\`,{value:\`WOOD 18mm\`,children:\`WOOD 18mm\`}),(0,Z.jsx)(\`option\`,{value:\`WOOD 15mm\`,children:\`WOOD 15mm\`})]}),(0,Z.jsxs)(\`select\`,{value:n.dieStampRule||\`2PT\`,onChange:ev=>r(t=>({...t,dieStampRule:ev.target.value})),className:\`rounded border border-slate-300 bg-white px-1 py-0.5 text-[10px] font-mono text-slate-700\`,children:[(0,Z.jsx)(\`option\`,{value:\`2PT\`,children:\`2PT\`}),(0,Z.jsx)(\`option\`,{value:\`3PT\`,children:\`3PT\`})]})]})]}),(0,Z.jsxs)(\`label\`,{className:\`inline-flex items-center gap-1 cursor-pointer`
-);
-
-// 14.3 (Montage SVG): Render production dieboard spec stamp ONLY when explicitly enabled
-patchExact(
-  'Section 14.3 (Montage SVG): render dieboard spec stamp only when showDieStamp is explicitly enabled',
-  `children:[\`Montage Forma: \`,rr(D).replace(/ cm$/,\`\`),\` × \`,rr(O),\` · \`,N.totalUp,\`-Up (\`,N.cols,\`×\`,N.rows,\`)\`]}),((r=n.regOffsetSides)`,
-  `children:[\`Montage Forma: \`,rr(D).replace(/ cm$/,\`\`),\` × \`,rr(O),\` · \`,N.totalUp,\`-Up (\`,N.cols,\`×\`,N.rows,\`)\`]}),!!n.showDieStamp&&(0,Z.jsxs)(\`g\`,{className:\`pointer-events-none\`,children:[(0,Z.jsx)(\`text\`,{x:(k+A)*.5,y:M+41*v,textAnchor:\`middle\`,fontSize:11*v,fontFamily:\`monospace\`,fontWeight:\`700\`,fill:\`#0f172a\`,letterSpacing:.6*v,children:\`\${n.dieStampSide||\`PRINTING SIDE\`} · \${n.dieStampWood||\`WOOD 18mm\`} · \${n.dieStampRule||\`2PT\`}\`}),[[k-6*v,j-6*v],[A+6*v,j-6*v],[k-6*v,M+6*v],[A+6*v,M+6*v]].map(([cx,cy],idx)=>(0,Z.jsxs)(\`g\`,{stroke:\`#334155\`,strokeWidth:.75*v,children:[(0,Z.jsx)(\`line\`,{x1:cx-4*v,y1:cy,x2:cx+4*v,y2:cy}),(0,Z.jsx)(\`line\`,{x1:cx,y1:cy-4*v,x2:cx,y2:cy+4*v}),(0,Z.jsx)(\`circle\`,{cx,cy,r:2*v,fill:\`none\`})]},\`die-reg-\${idx}\`))]}),((r=n.regOffsetSides)`
-);
 
 // ============================================================================
 // SECTION 17: 4-Corner & 6-Corner Glued Corner Relief (3 mm / 4 mm / 3 mm 45° Pocket)
@@ -1586,22 +1566,7 @@ patchExact(
   `if(s>=18&&globalThis.__MSCAD_FIXES__&&typeof globalThis.__MSCAD_FIXES__.build1UpPdfProductionCommands===\`function\`){let msPdfCmds=globalThis.__MSCAD_FIXES__.build1UpPdfProductionCommands({computed:e,params:t,bounds:i,marginMM:s,pageWpt:c,pageHpt:l,toX:u,toY:d,showBleedGuides:!!(t&&t.pdfShowBleedGuides||(n&&n.showBleedGuides))});for(let cmd of msPdfCmds)f.push(cmd)}let h=s===0?[0,0,c,l]:[u(i.minX),d(i.minY),u(i.maxX),d(i.maxY)],g=s===0?[0,0,c,l]:[u(i.minX-3),d(i.minY-3),u(i.maxX+3),d(i.maxY+3)];`
 );
 
-// 25.5b (l9 Montage PDF Exporter): Reserve bottom margin for summary strip, always allocate Helvetica /F1, and emit Production_Summary OCG with sheet stats, grain arrow, and rule length
-patchExact(
-  'Section 25.5b1 (l9): reserve bottom margin for Montage PDF production summary footer',
-  `let f=Math.max(1,l-c),p=Math.max(1,d-u),m=a?15:56,h=a?15:28,g=a?15:28,_=a?15:56,`,
-  `let f=Math.max(1,l-c),p=Math.max(1,d-u),m=a?15:56,h=a?15:28,g=a?24:30,_=a?15:56,`
-);
-patchExact(
-  'Section 25.5b2 (l9): always allocate Helvetica /F1 font resource so Montage production summary renders in both clean and dimensioned PDFs',
-  `k=E(),A=E(),j=E(),M=o?T(\`<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\`):0,N=T(c9(\`Forma_Imposition\`)),P=o?T(c9(\`Dimensions\`)):0,`,
-  `k=E(),A=E(),j=E(),M=T(\`<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\`),N=T(c9(\`Forma_Imposition\`)),P=o?T(c9(\`Dimensions\`)):0,`
-);
-patchExact(
-  'Section 25.5b3 (l9): emit Production_Summary OCG layer with sheet summary, grain direction arrow, and total rule meters',
-  `B.push(\`/OC /OC1 BDC\`,\`q /GrpForma Do Q\`,\`EMC\`),o&&z&&P&&(B.push(\`/OC /OC2 BDC\`,\`q /GrpDimensions Do Q\`,\`EMC\`),V.push(\`/GrpDimensions \${z} 0 R\`),H.push(\`/OC2 \${P} 0 R\`),U.push(P));`,
-  `B.push(\`/OC /OC1 BDC\`,\`q /GrpForma Do Q\`,\`EMC\`),o&&z&&P&&(B.push(\`/OC /OC2 BDC\`,\`q /GrpDimensions Do Q\`,\`EMC\`),V.push(\`/GrpDimensions \${z} 0 R\`),H.push(\`/OC2 \${P} 0 R\`),U.push(P));if(globalThis.__MSCAD_FIXES__&&typeof globalThis.__MSCAD_FIXES__.buildMontagePdfSummaryCommands===\`function\`){let msSumCmds=globalThis.__MSCAD_FIXES__.buildMontagePdfSummaryCommands({computed:e,analysis:t,params:n,opts:r,pageWpt:v,pageHpt:y,blockWmm:f,blockHmm:p});if(msSumCmds&&msSumCmds.length){let msSumOcg=T(c9(\`Production_Summary\`)),msSumX=O(msSumCmds,F);B.push(\`/OC /OC3 BDC\`,\`q /GrpSummary Do Q\`,\`EMC\`),V.push(\`/GrpSummary \${msSumX} 0 R\`),H.push(\`/OC3 \${msSumOcg} 0 R\`),U.push(msSumOcg)}}`
-);
+// 25.5b (l9 Montage PDF Exporter): Kept strictly clean per 2.2 & Build 307 SC() — drawing (/OC1 Forma_Imposition) + dimensions (/OC2 Dimensions) ONLY (no die stamp, no crosshairs, no extra summary footer)
 
 // ============================================================================
 // SECTION 26: BUILD A + BUILD B UNIFIED PRODUCTION MERGE (ENGVIEW 21.00 AUTHORITY)
@@ -1685,11 +1650,12 @@ patchExact(
   `extended:globalThis.__MSCAD_EXTENDED__,buildA:globalThis.__MSCAD_BUILD_A__,fixes:globalThis.__MSCAD_FIXES__,evd:globalThis.__MSCAD_EVD__});`
 );
 
-// 26.4 (Lo): In-engine duplicate cut/crease collinear deduplication (keptAsCut / keptAsCrease)
+// 26.4 (Lo): Universal in-engine geometry pipeline (2.1 + 3.1 + Build 307 _closeDrawerNicks):
+// runs zero-length segment drop (<0.05 mm), orange-line rule, collinear cut/crease dedup, cut-stop-at-crease, and drawer nick closure inside Lo() for EVERY family
 patchExact(
-  'Section 26.4 (Lo): run in-engine collinear cut/crease dedup (keptAsCut / keptAsCrease) inside generateDieLine',
+  'Section 26.4 (Lo): run universal in-engine finalization (0.05mm drop, orange-line, dedup, cut-stop, drawer nicks) for EVERY family',
   `globalThis.__MSCAD_FIXES__&&typeof globalThis.__MSCAD_FIXES__.splitParametricCutJunctions===\`function\`&&globalThis.__MSCAD_FIXES__.splitParametricCutJunctions(n.paths,.05),n.bounds=wr(n.paths),`,
-  `globalThis.__MSCAD_FIXES__&&typeof globalThis.__MSCAD_FIXES__.splitParametricCutJunctions===\`function\`&&globalThis.__MSCAD_FIXES__.splitParametricCutJunctions(n.paths,.05),(()=>{if(globalThis.__MSCAD_BUILD_A__&&typeof globalThis.__MSCAD_BUILD_A__.dedupOverlappingCutCrease===\`function\`){let msDedup=globalThis.__MSCAD_BUILD_A__.dedupOverlappingCutCrease(n);n.paths=msDedup.computed.paths;n.dedupReport=msDedup.report}})(),n.bounds=wr(n.paths),`
+  `globalThis.__MSCAD_FIXES__&&typeof globalThis.__MSCAD_FIXES__.finalizeDieLineInEngine===\`function\`?globalThis.__MSCAD_FIXES__.finalizeDieLineInEngine(n,e):(globalThis.__MSCAD_FIXES__&&typeof globalThis.__MSCAD_FIXES__.splitParametricCutJunctions===\`function\`&&globalThis.__MSCAD_FIXES__.splitParametricCutJunctions(n.paths,.05)),n.bounds=wr(n.paths),`
 );
 
 // 26.5 (Or): Reconcile glAuto 10/12 sentinel, explicit cornerFlapReliefMM (3 on 6C / 4 on 4C), and tray-6-glued trayLW = B + d
@@ -1786,6 +1752,73 @@ patchExact(
   'Section 27.2l (DS): tag Hanger Hole card with data-dock-group:"addons"',
   `}),nr&&(0,Z.jsxs)(\`div\`,{className:\`border border-slate-200 rounded-lg overflow-hidden \${wt(\`locks\`)?\`\`:\`hidden\`}\`,children:[(0,Z.jsxs)(\`div\`,{className:\`px-2.5 py-1.5 bg-slate-50`,
   `}),nr&&(0,Z.jsxs)(\`div\`,{"data-dock-group":\`addons\`,className:\`border border-slate-200 rounded-lg overflow-hidden \${wt(\`locks\`)?\`\`:\`hidden\`}\`,children:[(0,Z.jsxs)(\`div\`,{className:\`px-2.5 py-1.5 bg-slate-50`
+);
+
+// ============================================================================
+// SECTION 28: Settled Spec (1.5, 2.1-2.4, 3.1-3.4, 4.4) + Build 307 Merge
+// ============================================================================
+
+// 28.1 (2.4 / 4.4): Flat glue flap width — 10 mm duplex / 15 mm corrugated (never ratio-based, editable afterwards)
+patchExact(
+  'Section 28.1a (Dt): set GLUE_FLAP_DEFAULT_WIDTH_MM to flat 10 mm (duplex)',
+  `GLUE_FLAP_DEFAULT_WIDTH_MM:12,`,
+  `GLUE_FLAP_DEFAULT_WIDTH_MM:10,`
+);
+patchExact(
+  'Section 28.1b (At): flat glue flap 10 mm duplex / 15 mm corrugated (never ratio-based)',
+  `function At(e,t,n){return t&&e>=1.5?Ct(n&&yt.includes(n)?n:Tt(e).flute):Dt.GLUE_FLAP_DEFAULT_WIDTH_MM}`,
+  `function At(e,t,n){return t||e>=1.5?Dt.GLUE_FLAP_CORRUGATED_CARTON_MM:Dt.GLUE_FLAP_DUPLEX_MM}`
+);
+patchExact(
+  'Section 28.1c (dn): set flat GL:10 default on tuck-end, snap-lock, basic, seal-end',
+  `boxType:\`tuck-end\`,tuckStyle:\`reverse\`,A:100,B:70,H:150,d:.5,isCorrugated:!1,GLC:.5,LSC:.5,TEC:.5,DFC:1,GL:12,`,
+  `boxType:\`tuck-end\`,tuckStyle:\`reverse\`,A:100,B:70,H:150,d:.5,isCorrugated:!1,GLC:.5,LSC:.5,TEC:.5,DFC:1,GL:10,`
+);
+patchExact(
+  'Section 28.1d (dn): set flat GL:10 default on snap-lock',
+  `boxType:\`snap-lock\`,snapLockStyle:\`standard\`,A:100,B:70,H:150,d:.5,isCorrugated:!1,GLC:.5,LSC:.5,TEC:.5,DFC:1,GL:12,`,
+  `boxType:\`snap-lock\`,snapLockStyle:\`standard\`,A:100,B:70,H:150,d:.5,isCorrugated:!1,GLC:.5,LSC:.5,TEC:.5,DFC:1,GL:10,`
+);
+patchExact(
+  'Section 28.1e (dn): set flat GL:10 default on basic',
+  `basicTopClosure:\`open\`,basicBottomClosure:\`open\`,A:100,B:70,H:150,d:.5,isCorrugated:!1,GLC:.5,LSC:.5,TEC:.5,DFC:1,GL:12,`,
+  `basicTopClosure:\`open\`,basicBottomClosure:\`open\`,A:100,B:70,H:150,d:.5,isCorrugated:!1,GLC:.5,LSC:.5,TEC:.5,DFC:1,GL:10,`
+);
+patchExact(
+  'Section 28.1f (dn): set flat GL:10 default on seal-end',
+  `boxType:\`seal-end\`,A:120,B:55,H:180,d:.5,isCorrugated:!1,GLC:.5,LSC:.5,TEC:.5,DFC:1,GL:12,`,
+  `boxType:\`seal-end\`,A:120,B:55,H:180,d:.5,isCorrugated:!1,GLC:.5,LSC:.5,TEC:.5,DFC:1,GL:10,`
+);
+
+// 28.2 (2.1 / 3.1): Run universal finalizeDieLineInEngine also on custom-imported branch inside Lo()
+patchExact(
+  'Section 28.2 (Lo): run finalizeDieLineInEngine on custom-imported drawings as well',
+  `if(e.boxType===\`custom-imported\`&&e.customImported&&e.customImported.basePaths.length>0)n=ma.dispatch(\`custom-imported\`,null,e);`,
+  `if(e.boxType===\`custom-imported\`&&e.customImported&&e.customImported.basePaths.length>0){n=ma.dispatch(\`custom-imported\`,null,e);globalThis.__MSCAD_FIXES__&&typeof globalThis.__MSCAD_FIXES__.finalizeDieLineInEngine===\`function\`&&globalThis.__MSCAD_FIXES__.finalizeDieLineInEngine(n,e);n.bounds=wr(n.paths)}`
+);
+
+// 28.3 (3.2 / 3.3 / 3.4 + Build 307): Refusal wipe & explicit refusal banner in Gg (2D Canvas) + App refusal/stale props
+patchExact(
+  'Section 28.3a (Gg): accept refusal & staleDrawing props and wipe orphan paths/glueMarks/labels/dims/verification on refusal',
+  `var Gg=({computed:e,params:t,onToggleDimensions:n,onToggleParamDims:r,onUpdateParams:i,lockedBounds:a=null,animatingInfo:o=null,overlayPaths:s=null,showOverlay:c=!1,onToggleOverlay:l,overlayFileName:u=null,sourceImage:d=null,staleNotice:f=null,reservedLeft:p=0,overlayPanel:m=null,overlayWidth:h=266})=>{var g,_,v,y;`,
+  `var Gg=({computed:e,params:t,refusal:rf=null,staleDrawing:staleD=!1,onToggleDimensions:n,onToggleParamDims:r,onUpdateParams:i,lockedBounds:a=null,animatingInfo:o=null,overlayPaths:s=null,showOverlay:c=!1,onToggleOverlay:l,overlayFileName:u=null,sourceImage:d=null,staleNotice:f=null,reservedLeft:p=0,overlayPanel:m=null,overlayWidth:h=266})=>{var g,_,v,y;if(rf!=null||(e&&e.refused)){let _msg=String(rf!=null?rf:e.refusal);let _rf=Gg._rf;(_rf==null||_rf.msg!==_msg||_rf.src!==e)&&(Gg._rf={msg:_msg,src:e,view:{...(e||{}),refused:!0,refusal:_msg,paths:[],dimensions:[],angles:[],panels:[],paramDims:[],lockPairs:[],verification:null,bounds:{minX:0,maxX:0,minY:0,maxY:0,width:0,height:0}}}),e=Gg._rf.view}`
+);
+patchExact(
+  'Section 28.3b (App -> Gg): pass refusal and staleDrawing props cleanly into Gg',
+  `computed:mt,params:bt,staleNotice:(c=xt==null?dt.notice:xt)==null?void 0:c,`,
+  `computed:mt,params:bt,refusal:pt,staleDrawing:pt==null&&gt.current!==null&&gt.current!==ht,staleNotice:(c=xt==null?dt.notice:xt)==null?void 0:c,`
+);
+patchExact(
+  'Section 28.3c (Gg): render explicit refusal banner naming the family when geometry is refused (zero orphan canvas geometry)',
+  `T&&(0,Z.jsx)(xh,{img:T,ctl:D,setCtl:A,bounds:rt,onClose:()=>{URL.revokeObjectURL(T.url),E(null)}}),(0,Z.jsxs)(\`svg\`,{ref:msSvgRef,width:\`100%\`,height:\`100%\`,viewBox:`,
+  `T&&(0,Z.jsx)(xh,{img:T,ctl:D,setCtl:A,bounds:rt,onClose:()=>{URL.revokeObjectURL(T.url),E(null)}}),e.refused&&(0,Z.jsx)(\`div\`,{"data-testid":\`refusal-banner\`,className:\`absolute inset-0 z-20 flex items-center justify-center bg-slate-50/95 p-6 pointer-events-auto\`,children:(0,Z.jsxs)(\`div\`,{className:\`max-w-lg rounded-xl border border-rose-200 bg-white px-5 py-4 shadow-sm text-center space-y-2\`,children:[(0,Z.jsx)(\`div\`,{className:\`text-xs font-bold uppercase tracking-wider text-rose-700\`,children:\`No Geometry Computed\`}),(0,Z.jsx)(\`div\`,{className:\`text-sm font-semibold text-slate-900\`,children:\`Family: \${String((t&&t.boxType)||e.boxType||\`unknown\`)}\`}),(0,Z.jsx)(\`p\`,{className:\`text-xs text-slate-600 leading-relaxed\`,children:String(e.refusal||\`No geometry was computed for this family.\`)})]})}),(0,Z.jsxs)(\`svg\`,{ref:msSvgRef,width:\`100%\`,height:\`100%\`,viewBox:`
+);
+
+// 28.4 (window.__MSCAD_ENGINE__): expose computeWithRefusal for deterministic engine testing & refusal verification
+patchExact(
+  'Section 28.4 (window.__MSCAD_ENGINE__): expose computeWithRefusal returning structured refusal with empty geometry on missing builder',
+  `extended:globalThis.__MSCAD_EXTENDED__,buildA:globalThis.__MSCAD_BUILD_A__,fixes:globalThis.__MSCAD_FIXES__,evd:globalThis.__MSCAD_EVD__});`,
+  `computeWithRefusal:function(p){try{return Lo(p)}catch(err){return globalThis.__MSCAD_FIXES__&&typeof globalThis.__MSCAD_FIXES__.makeRefusedDieLine===\`function\`?globalThis.__MSCAD_FIXES__.makeRefusedDieLine(p&&p.boxType,err instanceof Error?err.message:String(err)):{refused:!0,refusal:String(err&&err.message||err),paths:[],dimensions:[],angles:[],panels:[],paramDims:[],lockPairs:[],verification:null,bounds:{minX:0,maxX:0,minY:0,maxY:0,width:0,height:0}}}},extended:globalThis.__MSCAD_EXTENDED__,buildA:globalThis.__MSCAD_BUILD_A__,fixes:globalThis.__MSCAD_FIXES__,evd:globalThis.__MSCAD_EVD__});`
 );
 
 // 26.7 (Versioning): Stamp ONE matching version-timestamp-commitHash into unpacked/app.js and unpacked/build-meta.json

@@ -30,11 +30,8 @@ export const CAD_STANDARDS = {
    */
   GLUE_CORRECTION_AT_THIN_MM: 0.5,
   GLUE_CORRECTION_AT_THICK_MM: 0.0,
-  // THE LEGACY DEFAULT, NOW ONLY A SENTINEL (2026-12-22). 12 was our number: Mido states the glue flap is FIXED by
-  // board type - 10 mm duplex/kraft, 15 mm corrugated (2026-12-01 08:21). The note saying so was written here and the
-  // value was never wired: the default stayed 12 at every board, measured on tuck-end (12.000 at d=0.5 and at d=1.5).
-  // A stored 12 is treated as "not chosen" and replaced by the material default below; any other number is his.
-  GLUE_FLAP_DEFAULT_WIDTH_MM: 12,
+  // Mido's settled flat glue flap rule: 10 mm on duplex/kraft, 15 mm on corrugated, switched automatically with material and editable afterwards (never a ratio of the box).
+  GLUE_FLAP_DEFAULT_WIDTH_MM: 10,
   /** Mido, 2026-12-01 08:21: 1 cm duplex/kraft. Switches with the material, and he can still type his own. */
   GLUE_FLAP_DUPLEX_MM: 10,
   /** Mido, 2026-12-01 08:21: 1.5 cm corrugated. */
@@ -190,16 +187,24 @@ export function glueCorrectionFor(d: number): number {
 }
 
 /**
- * GLWidth(d): the glue flap width the published templates use - 12 mm on carton board, and on corrugated the row of THEIR
- * flute ladder for the flute that board is (C-139, wired 2026-12-17).
- *
- * The corrugated branch used to be one constant, 25 mm, which is flE's row and also flF's and flB1's - so it was right on
- * those three flutes and wrong on the other eight, drawing 25 where a 3.0 mm board (flB) takes 30. The board is the only
- * thing an old project carries, so the flute comes from the board thickness where the caller does not name one, and a board
- * that matches no flute height falls back to flE with the fallback STATED on the drawing (fluteAssumptionNote).
+ * Flat glue flap width by material (2.4 / 4.4):
+ * 10 mm on duplex/kraft (d < 1.5 mm) and 15 mm on corrugated cartons (d >= 1.5 mm).
+ * Never derived as a ratio/percentage of the box; user-editable afterwards.
+ * Pass explicit `flute` with `useShippingLadder = true` only for RSC corrugated shippers.
  */
-export function glueFlapWidthFor(d: number, isCorrugated: boolean, flute?: string): number {
-  if (!(isCorrugated && d >= 1.5)) return CAD_STANDARDS.GLUE_FLAP_DEFAULT_WIDTH_MM;
-  const chosen = flute && (FLUTE_TYPES as readonly string[]).includes(flute) ? (flute as FluteType) : fluteForBoard(d).flute;
-  return glueFlapWidthForFlute(chosen);
+export function glueFlapWidthFor(
+  d: number,
+  isCorrugated: boolean,
+  flute?: string,
+  useShippingLadder = false
+): number {
+  if (!(isCorrugated || d >= 1.5)) return CAD_STANDARDS.GLUE_FLAP_DUPLEX_MM;
+  if (useShippingLadder) {
+    const chosen =
+      flute && (FLUTE_TYPES as readonly string[]).includes(flute)
+        ? (flute as FluteType)
+        : fluteForBoard(d).flute;
+    return glueFlapWidthForFlute(chosen);
+  }
+  return CAD_STANDARDS.GLUE_FLAP_CORRUGATED_CARTON_MM;
 }

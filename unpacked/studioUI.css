@@ -1315,6 +1315,7 @@ header > nav > button[title^="Montage"].border-sky-600 {
 .mscad-prov-badge.prov-active { background: #dcfce7; color: #166534; }
 .mscad-prov-badge.prov-formula { background: #e0e7ff; color: #3730a3; }
 .mscad-prov-badge.prov-custom { background: #fef3c7; color: #92400e; }
+.mscad-prov-badge.prov-undefined_in_help { background: #ffedd5; color: #9a3412; border: 1px solid #fdba74; }
 .mscad-prov-badge.prov-inactive { background: #f1f5f9; color: #64748b; }
 tr.mscad-ev-inactive-row { opacity: 0.72; }
 

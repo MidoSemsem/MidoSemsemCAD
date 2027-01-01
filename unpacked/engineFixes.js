@@ -2509,26 +2509,23 @@
   }
 
   /**
-   * Enforces Work Order #2 strictly from board thickness & gutter mode (never boxType):
-   *   - common-knife -> 0 mm (unless registration offset forces >= minSep)
-   *   - auto-stripping -> 3.0 mm (paper/carton, d < 1.5) or 5.0 mm (corrugated, d >= 1.5)
-   *   - custom -> 0 mm if <= 0.05 mm, else >= minSep (never inside the forbidden (0, minSep) band)
+   * Enforces Imposition Gap Rules (1.5) strictly from board thickness & gutter mode:
+   *   - common-knife   -> 0 mm
+   *   - auto-stripping -> 3.0 mm on paper/carton (d < 1.5 mm) or 5.0 mm on corrugated (d >= 1.5 mm)
+   *   - custom         -> the exact non-negative number typed by the user
+   * Never derives stripping gap from anything except board thickness and mode.
    */
   function enforceKnifeGapRule(boardThickness, gutterMode, customGutter, regOffsetMM = 0) {
     const minSep = minStrippingGapMM(boardThickness);
     const reg = Math.max(0, Number(regOffsetMM) || 0);
-    let base = 0;
     if (gutterMode === 'common-knife') {
-      base = 0;
-    } else if (gutterMode === 'custom') {
-      const c = Math.max(0, Number(customGutter) || 0);
-      base = c <= 0.05 ? 0 : Math.max(minSep, c);
-    } else {
-      base = minSep;
+      return reg > 0.05 ? reg : 0;
     }
-    const total = base + reg;
-    if (total <= 0.05) return 0;
-    return total < minSep ? minSep : total;
+    if (gutterMode === 'custom') {
+      const c = Math.max(0, Number(customGutter) || 0);
+      return c + reg;
+    }
+    return minSep + reg;
   }
 
   /**
@@ -5252,8 +5249,333 @@
     },
   };
 
+  // ===========================================================================
+  // UNIVERSAL IN-ENGINE GEOMETRY FINALIZATION (2.1, 3.1, 3.2, 3.4 + Build 307)
+  // Runs inside the geometry builder (Lo) for EVERY family — not an external patch!
+  // ===========================================================================
+
+  /**
+   * 3.1: Never emit a zero-length segment (< 0.05 mm).
+   * Drops every line segment shorter than minLenMM (default 0.05 mm) and any degenerate
+   * zero-radius/zero-sweep arc before the drawing is handed out. Removes empty paths.
+   */
+  function dropZeroLengthSegments(paths, minLenMM = 0.05) {
+    if (!Array.isArray(paths)) return { paths: [], droppedCount: 0 };
+    const thr = Number.isFinite(Number(minLenMM)) && Number(minLenMM) > 0 ? Number(minLenMM) : 0.05;
+    let droppedCount = 0;
+    const out = [];
+    for (let pi = 0; pi < paths.length; pi++) {
+      const p = paths[pi];
+      if (!p || !Array.isArray(p.segments) || p.segments.length === 0) continue;
+      const kept = [];
+      for (let si = 0; si < p.segments.length; si++) {
+        const s = p.segments[si];
+        if (!s) {
+          droppedCount++;
+          continue;
+        }
+        if (s.kind === 'line') {
+          if (!s.p1 || !s.p2 || !Number.isFinite(s.p1.x) || !Number.isFinite(s.p1.y) || !Number.isFinite(s.p2.x) || !Number.isFinite(s.p2.y)) {
+            droppedCount++;
+            continue;
+          }
+          const len = Math.hypot(s.p2.x - s.p1.x, s.p2.y - s.p1.y);
+          if (!Number.isFinite(len) || len < thr) {
+            droppedCount++;
+            continue;
+          }
+          kept.push(s);
+        } else if (s.kind === 'arc') {
+          const r = Number(s.r);
+          if (!Number.isFinite(r) || r <= 1e-6) {
+            droppedCount++;
+            continue;
+          }
+          let sweep = s.ccw ? Number(s.endAngleDeg) - Number(s.startAngleDeg) : Number(s.startAngleDeg) - Number(s.endAngleDeg);
+          if (Math.abs(Number(s.endAngleDeg) - Number(s.startAngleDeg)) >= 359.5) {
+            sweep = 360;
+          } else {
+            while (sweep <= 0) sweep += 360;
+            if (sweep > 360) sweep %= 360;
+          }
+          const arcLen = r * (sweep * Math.PI / 180);
+          if (!Number.isFinite(arcLen) || arcLen < thr) {
+            droppedCount++;
+            continue;
+          }
+          kept.push(s);
+        } else {
+          kept.push(s);
+        }
+      }
+      if (kept.length > 0) {
+        out.push(kept.length === p.segments.length ? p : { ...p, segments: kept });
+      }
+    }
+    return { paths: out, droppedCount };
+  }
+
+  /**
+   * 2.1: In-engine Orange-Line Rule.
+   * A score line that the die executes (e.g. a glueMark collinear with or anchored directly on
+   * cut/crease structural die rules, or explicitly flagged as score/cut-executed) is a green
+   * `crease`, NOT an orange `glueMark`. Diagonal glue-zone hatch marks inside glue flaps remain
+   * `glueMark`.
+   */
+  function applyOrangeLineRuleInEngine(paths) {
+    if (!Array.isArray(paths) || paths.length === 0) return { paths: [], convertedCount: 0 };
+    const structSegs = [];
+    for (let i = 0; i < paths.length; i++) {
+      const p = paths[i];
+      if (!p || !Array.isArray(p.segments)) continue;
+      if (p.type !== 'cut' && p.type !== 'crease' && p.type !== 'cutCrease') continue;
+      for (let j = 0; j < p.segments.length; j++) {
+        const s = p.segments[j];
+        if (s && s.kind === 'line' && s.p1 && s.p2) structSegs.push(s);
+      }
+    }
+    const touchesStruct = (pt, tol = 0.08) => {
+      for (let i = 0; i < structSegs.length; i++) {
+        const st = structSegs[i];
+        if (pointToSegDist2D(pt.x, pt.y, st.p1.x, st.p1.y, st.p2.x, st.p2.y) <= tol) return true;
+      }
+      return false;
+    };
+    const isCollinearWithStruct = (s) => {
+      for (let i = 0; i < structSegs.length; i++) {
+        const st = structSegs[i];
+        const ov = strictSegmentsCollinearOverlap(s, st, 0.06, 0.008);
+        if (ov && ov.overlapLen >= 0.25) return true;
+      }
+      return false;
+    };
+
+    let convertedCount = 0;
+    const out = [];
+    for (let pi = 0; pi < paths.length; pi++) {
+      const p = paths[pi];
+      if (!p || !Array.isArray(p.segments) || p.type !== 'glueMark') {
+        out.push(p);
+        continue;
+      }
+      const keepGlue = [];
+      const promoteCrease = [];
+      for (let si = 0; si < p.segments.length; si++) {
+        const s = p.segments[si];
+        if (!s || s.kind !== 'line' || !s.p1 || !s.p2) {
+          keepGlue.push(s);
+          continue;
+        }
+        const explicitScore = p.isScoreLine || s.isScoreLine || p.feature === 'score' || p.role === 'score' || s.role === 'score';
+        // Die-executed score line: collinear with a die rule OR both endpoints anchored directly on cut/crease boundaries
+        const anchoredBoth = touchesStruct(s.p1, 0.08) && touchesStruct(s.p2, 0.08);
+        if (explicitScore || isCollinearWithStruct(s) || anchoredBoth) {
+          promoteCrease.push({ ...s, type: 'crease' });
+          convertedCount++;
+        } else {
+          keepGlue.push(s);
+        }
+      }
+      if (keepGlue.length > 0) {
+        out.push(keepGlue.length === p.segments.length ? p : { ...p, segments: keepGlue });
+      }
+      if (promoteCrease.length > 0) {
+        out.push({ ...p, type: 'crease', segments: promoteCrease });
+      }
+    }
+    return { paths: out, convertedCount };
+  }
+
+  /**
+   * Ported from Build 307: closes small wall-to-heel cut nicks (up to 3 mm) on drawer-box
+   * along each cut's own direction so the outer die perimeter closes cleanly.
+   */
+  function closeDrawerNicks(computed) {
+    if (!computed || !Array.isArray(computed.paths)) return computed;
+    const P = computed.paths;
+    const all = [];
+    for (let i = 0; i < P.length; i++) {
+      const sg = (P[i] && P[i].segments) || [];
+      for (let j = 0; j < sg.length; j++) {
+        if (sg[j] && sg[j].kind === 'line') all.push({ s: sg[j], type: P[i].type });
+      }
+    }
+    let closedCount = 0;
+    for (let i = 0; i < all.length; i++) {
+      if (all[i].type !== 'cut') continue;
+      const seg = all[i].s;
+      for (let side = 0; side < 2; side++) {
+        const pt = side ? seg.p2 : seg.p1;
+        const other = side ? seg.p1 : seg.p2;
+        let met = false;
+        let best = null;
+        let bd = 1e9;
+        for (let j = 0; j < all.length; j++) {
+          if (all[j] === all[i] || all[j].type !== 'cut') continue;
+          const d = pointToSegDist2D(pt.x, pt.y, all[j].s.p1.x, all[j].s.p1.y, all[j].s.p2.x, all[j].s.p2.y);
+          if (d < 1e-6) {
+            met = true;
+            break;
+          }
+          if (d < bd) {
+            bd = d;
+            best = all[j].s;
+          }
+        }
+        if (met || !best || bd > 3) continue;
+        const vx = pt.x - other.x;
+        const vy = pt.y - other.y;
+        const wx = best.p2.x - best.p1.x;
+        const wy = best.p2.y - best.p1.y;
+        const den = vx * wy - vy * wx;
+        if (Math.abs(den) < 1e-12) continue;
+        const tt = ((best.p1.x - other.x) * wy - (best.p1.y - other.y) * wx) / den;
+        const uu = ((best.p1.x - other.x) * vy - (best.p1.y - other.y) * vx) / den;
+        if (tt >= 1 && uu >= -0.02 && uu <= 1.02) {
+          const ix = other.x + tt * vx;
+          const iy = other.y + tt * vy;
+          if (Math.hypot(ix - pt.x, iy - pt.y) <= 3.05) {
+            pt.x = ix;
+            pt.y = iy;
+            closedCount++;
+          }
+        }
+      }
+    }
+    computed.drawerNicksClosed = closedCount;
+    return computed;
+  }
+
+  /**
+   * 2.1: In-engine Cut-Stop-at-Crease Rule.
+   * For every family inside the geometry builder:
+   *  - Whenever a cut endpoint overshoots a perpendicular/intersecting crease by a micro-sliver
+   *    (0.001 < overshoot <= 0.6 mm) without connecting to another cut rule, snap the cut end
+   *    cleanly back to the crease intersection so no micro-stub protrudes across the fold.
+   *  - Splits cut T-junctions so every cut rule terminates at a shared vertex.
+   */
+  function applyCutStopAtCreaseInEngine(paths) {
+    if (!Array.isArray(paths) || paths.length === 0) return { paths: [], trimmedCount: 0 };
+    const cuts = [];
+    const creases = [];
+    for (let i = 0; i < paths.length; i++) {
+      const p = paths[i];
+      if (!p || !Array.isArray(p.segments)) continue;
+      for (let j = 0; j < p.segments.length; j++) {
+        const s = p.segments[j];
+        if (!s || s.kind !== 'line' || !s.p1 || !s.p2) continue;
+        const st = s.type || p.type;
+        if (st === 'cut') cuts.push(s);
+        else if (st === 'crease') creases.push(s);
+      }
+    }
+    let trimmedCount = 0;
+    const isConnectedToOtherCut = (seg, pt) => {
+      for (let i = 0; i < cuts.length; i++) {
+        const o = cuts[i];
+        if (o === seg) continue;
+        if (pointToSegDist2D(pt.x, pt.y, o.p1.x, o.p1.y, o.p2.x, o.p2.y) <= 0.08) return true;
+      }
+      return false;
+    };
+    for (let i = 0; i < cuts.length; i++) {
+      const c = cuts[i];
+      const len = Math.hypot(c.p2.x - c.p1.x, c.p2.y - c.p1.y);
+      if (len < 1.0) continue;
+      for (let j = 0; j < creases.length; j++) {
+        const cr = creases[j];
+        const hit = segsProperlyCross2D(c.p1, c.p2, cr.p1, cr.p2, 1e-5);
+        if (!hit) continue;
+        const d1 = Math.hypot(hit.x - c.p1.x, hit.y - c.p1.y);
+        const d2 = Math.hypot(hit.x - c.p2.x, hit.y - c.p2.y);
+        if (d1 > 0.001 && d1 <= 0.6 && !isConnectedToOtherCut(c, c.p1)) {
+          c.p1 = { x: hit.x, y: hit.y };
+          trimmedCount++;
+        } else if (d2 > 0.001 && d2 <= 0.6 && !isConnectedToOtherCut(c, c.p2)) {
+          c.p2 = { x: hit.x, y: hit.y };
+          trimmedCount++;
+        }
+      }
+    }
+    splitParametricCutJunctions(paths, 0.05);
+    return { paths, trimmedCount };
+  }
+
+  /**
+   * Universal in-engine geometry finalization pipeline executed inside Lo() for EVERY family:
+   *   1. Drawer nick closure (for drawer-box, ported from Build 307)
+   *   2. Zero-length segment drop (< 0.05 mm) [3.1]
+   *   3. Orange-line rule (die-executed score glueMarks -> crease) [2.1]
+   *   4. Collinear cut/crease deduplication (keptAsCut / keptAsCrease) [2.1]
+   *   5. Cut-stop-at-crease & T-junction vertex sharing [2.1]
+   *   6. Final zero-length segment pass (< 0.05 mm) so no post-split stub survives [3.1]
+   */
+  function finalizeDieLineInEngine(computed, params, options) {
+    if (!computed || !Array.isArray(computed.paths)) return computed;
+    const p = params || {};
+    const opt = options || {};
+    if (String(p.boxType || '') === 'drawer-box') {
+      closeDrawerNicks(computed);
+    }
+    const z1 = dropZeroLengthSegments(computed.paths, 0.05);
+    computed.paths = z1.paths;
+
+    const orange = applyOrangeLineRuleInEngine(computed.paths);
+    computed.paths = orange.paths;
+
+    if (
+      typeof globalThis !== 'undefined' &&
+      globalThis.__MSCAD_BUILD_A__ &&
+      typeof globalThis.__MSCAD_BUILD_A__.dedupOverlappingCutCrease === 'function'
+    ) {
+      const dedup = globalThis.__MSCAD_BUILD_A__.dedupOverlappingCutCrease(computed, opt.dedupOptions);
+      if (dedup && dedup.computed && Array.isArray(dedup.computed.paths)) {
+        computed.paths = dedup.computed.paths;
+        computed.dedupReport = dedup.report;
+      }
+    }
+
+    const cutStop = applyCutStopAtCreaseInEngine(computed.paths);
+    computed.paths = cutStop.paths;
+
+    const z2 = dropZeroLengthSegments(computed.paths, 0.05);
+    computed.paths = z2.paths;
+
+    computed.inEngineHygiene = {
+      droppedZeroLenSegments: z1.droppedCount + z2.droppedCount,
+      orangeLinesConvertedToCrease: orange.convertedCount,
+      cutStopTrims: cutStop.trimmedCount,
+      dedupReport: computed.dedupReport || null,
+    };
+    return computed;
+  }
+
+  /**
+   * 3.2 & 3.4: Canonical clean refusal object — empties paths, dimensions, angles, panels,
+   * paramDims, lockPairs, and verification so zero orphan geometry or stale badge survives.
+   */
+  function makeRefusedDieLine(boxType, reason) {
+    const fam = String(boxType || 'unknown');
+    const msg =
+      String(reason || '').trim() ||
+      `No geometry computed: family "${fam}" has no geometry builder.`;
+    return {
+      refused: true,
+      refusal: msg,
+      boxType: fam,
+      paths: [],
+      dimensions: [],
+      angles: [],
+      panels: [],
+      paramDims: [],
+      lockPairs: [],
+      verification: null,
+      bounds: { minX: 0, maxX: 0, minY: 0, maxY: 0, width: 0, height: 0 },
+    };
+  }
+
   const api = {
-    version: '2026.12.31-engine-spec-v9',
+    version: '2027.01.01-engine-spec-v10',
     classifyOpeningType,
     classifyHoleKind,
     extractEvdContourRecord,
@@ -5312,6 +5634,12 @@
     computePathRuleLengthsMM,
     build1UpPdfProductionCommands,
     buildMontagePdfSummaryCommands,
+    dropZeroLengthSegments,
+    applyOrangeLineRuleInEngine,
+    closeDrawerNicks,
+    applyCutStopAtCreaseInEngine,
+    finalizeDieLineInEngine,
+    makeRefusedDieLine,
     OWNER_DOCK_LABELS,
     LEGACY_STUDIO_CODE_MAP,
     PARAM_PRIMARY_OWNER,

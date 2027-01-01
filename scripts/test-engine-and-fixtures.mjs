@@ -669,14 +669,16 @@ test('Review #1: Distance-based T-junction split treats a 2 mm step identically 
   }
 });
 
-test('Work Order #2: Knife gap enforces 0 mm OR >= 3 mm (carton) / >= 5 mm (corrugated), never in between', () => {
+test('Work Order #2 / Spec 1.5: Imposition gaps are explicit and numeric (common-knife=0, stripping=3.0/5.0, custom=exact typed)', () => {
   assert.equal(fixes.enforceKnifeGapRule(0.5, 'common-knife', 0, 0), 0);
   assert.equal(fixes.enforceKnifeGapRule(1.5, 'common-knife', 0, 0), 0);
   assert.equal(fixes.enforceKnifeGapRule(0.5, 'auto-stripping', 0, 0), 3);
+  assert.equal(fixes.enforceKnifeGapRule(1.49, 'auto-stripping', 0, 0), 3);
   assert.equal(fixes.enforceKnifeGapRule(1.5, 'auto-stripping', 0, 0), 5);
-  // Forbidden-band custom inputs (e.g., 1.5 mm on carton or 3 mm on corrugated) clamp up to legal minimum
-  assert.equal(fixes.enforceKnifeGapRule(0.5, 'custom', 1.5, 0), 3);
-  assert.equal(fixes.enforceKnifeGapRule(1.5, 'custom', 3.0, 0), 5);
+  assert.equal(fixes.enforceKnifeGapRule(3.0, 'auto-stripping', 0, 0), 5);
+  // Spec 1.5: custom = exact number typed (never overridden by board thickness)
+  assert.equal(fixes.enforceKnifeGapRule(0.5, 'custom', 1.5, 0), 1.5);
+  assert.equal(fixes.enforceKnifeGapRule(1.5, 'custom', 3.0, 0), 3.0);
   assert.equal(fixes.enforceKnifeGapRule(0.5, 'custom', 0, 0), 0);
   assert.equal(fixes.enforceKnifeGapRule(1.5, 'custom', 7.5, 0), 7.5);
 });
@@ -1603,8 +1605,10 @@ test('§16 Unified Top/Bottom Closures, 4 ECMA/FEFCO Library Styles, and Product
   // --- E. Verify Section 25 Hooks in unpacked/app.js ---
   const appCode = fs.readFileSync(path.join(ROOT, 'unpacked', 'app.js'), 'utf8');
   assert.ok(appCode.includes('resolveUnifiedTopClosure') && appCode.includes('resolveUnifiedBottomClosure'), 'Section 25.3b unified Top/Bottom dispatch wired in app.js');
-  assert.ok(appCode.includes('build1UpPdfProductionCommands') && appCode.includes('buildMontagePdfSummaryCommands'), 'Section 25.5 PDF production builders wired in app.js');
-  assert.ok(appCode.includes('Production_Summary'), 'Section 25.5b3 Montage Production_Summary OCG wired in app.js');
+  assert.ok(appCode.includes('build1UpPdfProductionCommands'), 'Section 25.5 1-Up PDF production builder wired in app.js');
+  // Spec 2.2: Montage PDF carries drawing (/OC1 Forma_Imposition) and dimensions (/OC2 Dimensions) ONLY — no die stamp, crosshairs, or summary footer
+  assert.ok(appCode.includes('/OC1') && appCode.includes('Forma_Imposition') && appCode.includes('Dimensions'), 'Montage PDF carries Forma_Imposition and Dimensions layers');
+  assert.ok(!appCode.includes('Production_Summary'), 'Spec 2.2: Montage PDF omits extra Production_Summary footer');
 });
 
 test('§17 Unified Merge (Build A + Build B + EngView 21.00): 16 Build A families, Orange Line Fix, in-engine dedup, 0/3/5 gaps, rel6 parity, clean badge & single version', () => {
@@ -1691,10 +1695,10 @@ test('§17 Unified Merge (Build A + Build B + EngView 21.00): 16 Build A familie
 
   assert.ok(appCode.includes('Double Wall Tray with Foot-Lock'), 'raised-back-tray renamed to Double Wall Tray with Foot-Lock');
   assert.ok(appCode.includes('Geometry OK'), 'Clean pass badge uses Geometry OK');
-  assert.ok(appCode.includes('showDieStamp:!1'), 'showDieStamp defaults to false');
+  assert.ok(!appCode.includes('showDieStamp') && !appCode.includes('PRINTING SIDE') && !appCode.includes('WOOD 18mm'), 'Spec 2.2: factory die stamp (PRINTING SIDE / WOOD 18mm / 2PT) completely removed');
   assert.ok(!appCode.includes('Glue marks >= 5 mm') && !appCode.includes('Glue marks ≥ 5 mm'), 'No stray >= 5 mm glue-mark wording');
   assert.ok(!appCode.includes('EVD · EVR · EVB · EVC · EDX'), 'No false EVD/EVR/EVB/EVC/EDX export claim');
-  assert.ok(appCode.includes('dedupOverlappingCutCrease'), 'In-engine dedup wired directly inside Lo()');
+  assert.ok(appCode.includes('finalizeDieLineInEngine'), 'In-engine finalizeDieLineInEngine (including dedupOverlappingCutCrease) wired directly inside Lo()');
   assert.ok(appCode.includes('(i>=10&&o>=10)?Math.min(g,Math.max(3,Math.min(i*.3,o*.3))):Math.min(g,i*.24,o*.24)'), 'Unified 3.0 mm rel6 floor present in unpacked/app.js');
   assert.ok(traySrc.includes('Math.min(cornerFlapReliefMM, Math.max(3, Math.min(wallH * 0.3, H * 0.3)))'), 'Unified 3.0 mm rel6 floor present in src/engine/geometry/handlers/trayHandlers.ts');
   assert.ok(regSrc.includes('Cutting segment width') && regSrc.includes('Clearance, side flap, 0 / 3 / 5') && regSrc.includes('"code": "ZZ"') && regSrc.includes('"code": "carryHandleTopH"'), 'Registry preserves CSW, GMC (0/3/5), ZZ, carryHandleTopH');
@@ -1812,6 +1816,115 @@ test('§21 Full Catalog & UI Registration Parity (src/config/templateCatalog.ts 
   assert.ok(appCode.includes('id:`tray-6-double-lid`,label:`Roll-Over Mailer Box`,shortLabel:`Mailer / Pizza`,standardCode:`FEFCO 0427`,category:`trays-mailers`,disabled:!0,disabledReason:'), 'tray-6-double-lid explicitly gated with disabled:true and 1.94° sharp-tip disabledReason');
   assert.ok(appCode.includes('fn=dn.filter(e=>!e.disabled)'), 'Active catalog fn filters out explicitly disabled families');
   assert.ok(appCode.includes('getCatalog:()=>fn,getAllCatalog:()=>dn'), 'Engine exposes active getCatalog() and full getAllCatalog()');
+});
+
+test('§22 Settled Spec (1.2, 1.5, 2.1–2.4, 3.1–3.4, 4.4) + Build 307 Merge', () => {
+  const appCode = fs.readFileSync(path.join(ROOT, 'unpacked', 'app.js'), 'utf8');
+  const studioUiSrc = fs.readFileSync(path.join(ROOT, 'unpacked', 'studioUI.js'), 'utf8');
+  const cadStdSrc = fs.readFileSync(path.join(ROOT, 'src', 'config', 'cadStandards.ts'), 'utf8');
+
+  // 3.1: Zero-length segment filter (< 0.05 mm)
+  assert.equal(typeof fixes.dropZeroLengthSegments, 'function', 'dropZeroLengthSegments exported');
+  const zeroSample = [
+    { type: 'cut', segments: [
+      { kind: 'line', type: 'cut', p1: { x: 0, y: 0 }, p2: { x: 0.0029, y: 0 } },
+      { kind: 'line', type: 'cut', p1: { x: 0, y: 0 }, p2: { x: 50, y: 0 } },
+      { kind: 'line', type: 'cut', p1: { x: 50, y: 0 }, p2: { x: 50, y: 0.049 } },
+    ] },
+  ];
+  const zeroRes = fixes.dropZeroLengthSegments(zeroSample, 0.05);
+  assert.equal(zeroRes.droppedCount, 2, 'Spec 3.1: drops both < 0.05 mm segments');
+  assert.equal(zeroRes.paths[0].segments.length, 1, 'Spec 3.1: keeps valid 50 mm cut segment');
+
+  // 3.1 live check on ice-cream-box (measured emitting two 0.0029 mm cut segments in reference build)
+  const makeIceCtx = (p) => {
+    const paths = [];
+    const pt = (x, y) => ({ x, y });
+    const ln = (type, p1, p2) => ({ kind: 'line', type, p1, p2 });
+    const poly = (type, pts) => {
+      const segs = [];
+      for (let i = 0; i < pts.length - 1; i++) segs.push(ln(type, pts[i], pts[i + 1]));
+      return segs;
+    };
+    const resObj = { A: p.A, B: p.B, H: p.H, d: p.d, GL: 10, GLC: 0.5, GLA1: 75, DFC: 0.75, TEH: 15, TER: 10, TEW: 0, LSC: 0.5, TEC: 0.5 };
+    return {
+      params: p, resolved: resObj, paths, dimensions: [], panels: [], warnings: [], runtimeMeta: {},
+      A: p.A, B: p.B, H: p.H, d: p.d, GL: 10, GLC: 0.5, GLA1: 75, DFC: 0.75, TEH: 15, TER: 10, TEW: 0, LSC: 0.5, TEC: 0.5,
+      showGlueMarks: true, gmCfg: { show: true, gmClear: 3, gmSpacing: 10 },
+      m: (po) => paths.push(po), addPath: (po) => paths.push(po), p: pt, g: ln, h: poly,
+      finalizeResult: (panels, dims) => ({ paths, panels: panels || [], dimensions: dims || [], resolved: resObj }),
+    };
+  };
+  const iceRaw = buildALib.handlers['ice-cream-box'](makeIceCtx({ boxType: 'ice-cream-box', A: 120, B: 80, H: 60, d: 0.5 }), { boxType: 'ice-cream-box', A: 120, B: 80, H: 60, d: 0.5 });
+  const iceFinal = fixes.finalizeDieLineInEngine(iceRaw, { boxType: 'ice-cream-box', A: 120, B: 80, H: 60, d: 0.5 });
+  let tinySegs = 0;
+  for (const pathObj of iceFinal.paths) {
+    for (const seg of (pathObj.segments || [])) {
+      if (seg.kind === 'line' && seg.p1 && seg.p2 && Math.hypot(seg.p2.x - seg.p1.x, seg.p2.y - seg.p1.y) < 0.05) tinySegs++;
+    }
+  }
+  assert.equal(tinySegs, 0, 'Spec 3.1: ice-cream-box emits 0 segments shorter than 0.05 mm after in-engine finalizer');
+
+  // 2.1: Orange-line rule, drawer nick closer (Build 307), cut-stop-at-crease, and in-engine Lo() hook
+  const orangeRes = fixes.applyOrangeLineRuleInEngine([
+    { type: 'cut', segments: [
+      { kind: 'line', type: 'cut', p1: { x: 0, y: 0 }, p2: { x: 0, y: 50 } },
+      { kind: 'line', type: 'cut', p1: { x: 100, y: 0 }, p2: { x: 100, y: 50 } },
+    ] },
+    { type: 'glueMark', segments: [{ kind: 'line', type: 'glueMark', p1: { x: 0, y: 25 }, p2: { x: 100, y: 25 } }] },
+    { type: 'glueMark', segments: [{ kind: 'line', type: 'glueMark', p1: { x: 10, y: 5 }, p2: { x: 18, y: 13 } }] },
+  ]);
+  assert.equal(orangeRes.convertedCount, 1, 'Spec 2.1: die-executed score glueMark anchored on walls converted to crease');
+  assert.equal(orangeRes.paths.filter((p) => p.type === 'crease').length, 1, 'Spec 2.1: converted path type is crease');
+  assert.equal(orangeRes.paths.filter((p) => p.type === 'glueMark').length, 1, 'Spec 2.1: free diagonal glue-flap hatch preserved as glueMark');
+
+  const drawerNickComp = {
+    paths: [
+      { type: 'cut', segments: [
+        { kind: 'line', type: 'cut', p1: { x: 0, y: 0 }, p2: { x: 47.78, y: 0 } },
+        { kind: 'line', type: 'cut', p1: { x: 50, y: -10 }, p2: { x: 50, y: 10 } },
+      ] },
+    ],
+  };
+  const nickFixed = fixes.closeDrawerNicks(drawerNickComp);
+  assert.equal(nickFixed.drawerNicksClosed, 1, 'Build 307 merge: closeDrawerNicks closes 2.22 mm wall-to-heel perimeter nick');
+  assert.ok(Math.abs(nickFixed.paths[0].segments[0].p2.x - 50) < 1e-6, 'Build 307 merge: wall cut extends cleanly to x=50 heel cut');
+
+  const overshootRes = fixes.applyCutStopAtCreaseInEngine([
+    { type: 'crease', segments: [{ kind: 'line', type: 'crease', p1: { x: 0, y: 50 }, p2: { x: 100, y: 50 } }] },
+    { type: 'cut', segments: [{ kind: 'line', type: 'cut', p1: { x: 40, y: 0 }, p2: { x: 40, y: 50.4 } }] },
+  ]);
+  assert.equal(overshootRes.trimmedCount, 1, 'Spec 2.1: cut micro-overshoot trimmed cleanly to crease line');
+  assert.ok(Math.abs(overshootRes.paths[1].segments[0].p2.y - 50) < 1e-6, 'Spec 2.1: trimmed endpoint lands on y=50 crease');
+  assert.ok(appCode.includes('finalizeDieLineInEngine'), 'Spec 2.1: finalizeDieLineInEngine runs inside Lo() for every family');
+
+  // 2.2: Clean Montage PDF & zero factory die stamp
+  assert.ok(!appCode.includes('showDieStamp') && !appCode.includes('PRINTING SIDE') && !appCode.includes('WOOD 18mm') && !appCode.includes('Production_Summary'), 'Spec 2.2: no die stamp, crosshairs, or summary footer in Montage PDF');
+
+  // 2.3 / 3.2 / 3.3 / 3.4: Refusal wipe, explicit message, and 3-state + refusal/stale badge
+  const refused = fixes.makeRefusedDieLine('unknown-family-xyz', 'No geometry builder registered for unknown-family-xyz');
+  assert.equal(refused.refused, true, 'Spec 3.2: makeRefusedDieLine marks refused: true');
+  assert.equal(refused.paths.length, 0, 'Spec 3.4: refused drawing has 0 paths (zero orphan geometry)');
+  assert.equal(refused.dimensions.length, 0, 'Spec 3.4: refused drawing has 0 dimensions');
+  assert.equal(refused.panels.length, 0, 'Spec 3.4: refused drawing has 0 panels');
+  assert.equal(refused.verification, null, 'Spec 3.3: refused drawing has null verification (never Geometry OK)');
+  assert.ok(appCode.includes('refusal-banner'), 'Spec 3.2: refusal-banner UI rendered in app.js');
+  assert.ok(appCode.includes('Refused — no geometry'), 'Spec 3.3: badge renders Refused — no geometry on refusal');
+  assert.ok(appCode.includes('Not verified - drawing is stale'), 'Spec 3.3: badge renders stale state when drawing is stale');
+  assert.ok(appCode.includes('Not verified ('), 'Spec 2.3: amber Not verified (n findings) state present');
+  assert.ok(appCode.includes('computeWithRefusal'), 'Spec 3.2: computeWithRefusal exposed on __MSCAD_ENGINE__');
+
+  // 2.4 / 4.4: Flat glue flap 10 mm duplex / 15 mm corrugated (never ratio-based)
+  assert.ok(cadStdSrc.includes('GLUE_FLAP_DEFAULT_WIDTH_MM: 10'), 'Spec 2.4/4.4: cadStandards.ts GLUE_FLAP_DEFAULT_WIDTH_MM: 10');
+  assert.ok(appCode.includes('GLUE_FLAP_DEFAULT_WIDTH_MM:10'), 'Spec 2.4/4.4: app.js GLUE_FLAP_DEFAULT_WIDTH_MM = 10');
+  assert.ok(appCode.includes('function At(e,t,n){return t||e>=1.5?Dt.GLUE_FLAP_CORRUGATED_CARTON_MM:Dt.GLUE_FLAP_DUPLEX_MM}'), 'Spec 2.4/4.4: app.js At() switches flat 10 mm duplex / 15 mm corrugated');
+  const extLibSrc = fs.readFileSync(path.join(ROOT, 'unpacked', 'extendedBoxLibrary.js'), 'utf8');
+  assert.ok(!/\b(?:const|let|var)\s+GL\b[^\n;]*\*\s*0\./.test(extLibSrc), 'Spec 2.4: zero ratio-based GL declarations in extendedBoxLibrary.js');
+  assert.ok(extLibSrc.includes('isCorrugated || d >= 1.5 ? 15 : 10'), 'Spec 2.4: extendedBoxLibrary.js switches flat GL 10 mm duplex / 15 mm corrugated');
+
+  // 1.2: Parameter provenance metadata + all 5 badges (active, inactive, formula, custom, undefined_in_help)
+  assert.ok(studioUiSrc.includes('undefined_in_help') && studioUiSrc.includes('dictionary-undefined'), 'Spec 1.2: studioUI.js supports undefined_in_help badge & dictionary-undefined nameSource');
+  assert.ok(studioUiSrc.includes('boundSource') && studioUiSrc.includes('nameSource'), 'Spec 1.2: studioUI.js surfaces nameSource and boundSource');
 });
 
 console.log(`\nSummary: ${passed} tests passed.`);
