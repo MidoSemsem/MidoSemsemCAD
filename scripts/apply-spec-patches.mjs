@@ -1876,6 +1876,40 @@ patchExact(
   `(o===\`board\`||Zt(\`board\`))&&(0,Z.jsxs)(Z.Fragment,{children:[cr(e.boxType)&&!sr(e.boxType,e.trayMailerLidStyle)&&!kn?`
 );
 
+// ============================================================================
+// SECTION 30: ENGVIEW 21.10 ALIGNMENT (1.1.98.317 PARITY + PRESERVE 10 STRENGTHS)
+// ============================================================================
+
+// 30.1 (Or - Section 4 & 5): Ext = 0.1*B + 1 on AUTO (79 mm bottom band at B=130),
+// unclamp GLA/GLA1 from leaked 30/20..85 bounds, and honor user-typed CB in Or()
+patchExact(
+  'Section 30.1 (Or): Ext = 0.1*B+1 on AUTO, unclamp GLA/GLA1 to 1..89.9, honor user-typed CB',
+  `let Jn=Math.max(30,Math.min(89.9,e.GLA)),Xn=Math.max(20,Math.min(85,e.GLA1)),Zn=Math.max(4,e.SNT),er=e.STEPs===1?0:e.ExtAuto?Zn:Math.max(0,e.Ext),tr=Dr(Zn,typeof e.crashVerticalLegMM==\`number\`&&Number.isFinite(Number(e.crashVerticalLegMM))?Number(e.crashVerticalLegMM):4),`,
+  `let Jn=Math.max(1,Math.min(89.9,e.GLA)),Xn=Math.max(1,Math.min(89.9,e.GLA1)),Zn=Math.max(4,e.SNT),er=e.STEPs===1?0:e.ExtAuto?Math.round((.1*Ut+1)*100)/100:Math.max(0,e.Ext),tr=Dr(Zn,typeof e.crashVerticalLegMM==\`number\`&&Number.isFinite(Number(e.crashVerticalLegMM))?Number(e.crashVerticalLegMM):(Number.isFinite(Number(e.CB))&&Number(e.CB)>0?Number(e.CB):4)),`
+);
+
+// 30.2 (Or - Section 4 & 5): EVF11790 carrying-handle closure uses its own family expression GL = 12 on duplex auto
+// (blank width 611.50 at 170x130x70 instead of 609.50) while preserving 10 mm duplex / 15 mm corrugated / RSC ladder / user-typed GL everywhere else
+patchExact(
+  'Section 30.2 (Or): apply EVF11790 family GL = 12 default on duplex auto without regressing other cartons or user-typed GL',
+  `let msIsRscNamedFlute=e.boxType===\`simple-carton\`&&rn&&yt.includes(Nn),Rn=msIsRscNamedFlute?Ln:(rn?Dt.GLUE_FLAP_CORRUGATED_CARTON_MM:Dt.GLUE_FLAP_DUPLEX_MM),`,
+  `let msIsRscNamedFlute=e.boxType===\`simple-carton\`&&rn&&yt.includes(Nn),msIsArchTop=!!(globalThis.__MSCAD_FIXES__&&typeof globalThis.__MSCAD_FIXES__.isArchHandleTopActive===\`function\`&&globalThis.__MSCAD_FIXES__.isArchHandleTopActive(e)),Rn=msIsRscNamedFlute?Ln:(rn?Dt.GLUE_FLAP_CORRUGATED_CARTON_MM:(msIsArchTop?12:Dt.GLUE_FLAP_DUPLEX_MM)),`
+);
+
+// 30.3 (DS - Section 4): Base panel EXT display matches EngView Ext = 0.1*B + 1 on AUTO
+patchExact(
+  'Section 30.3 (DS): sync Base panel EXT auto display and checkbox with 0.1*B + 1 expression',
+  `value:e.STEPs===1?0:e.ExtAuto?e.SNT:e.Ext,min:0,step:.5,disabled:e.STEPs===1,lockedReason:\`With STEPs there is no EXT: the stepped shelf takes the right side, so the extension is 0 mm. Untick STEPs to type it again.\`,panelNote:e.STEPs===1?\`Real ext = B/2 + 0.0 = \`+(((pe=e.B)==null?0:pe)/2).toFixed(1)+\` mm (STEPs on: no extension)\`:\`Real ext = B/2 + \${(e.ExtAuto?e.SNT:e.Ext).toFixed(1)} = \${(((me=e.B)==null?0:me)/2+(e.ExtAuto?e.SNT:e.Ext)).toFixed(1)} mm\`,isAnimating:i===\`EXT\`,onAnimate:r,onValueChange:e=>n(t=>({...t,ExtAuto:!1,Ext:Math.max(0,e)}))}),(0,Z.jsxs)(\`label\`,{className:\`flex items-center justify-between text-[11px] text-slate-500 cursor-pointer\`,children:[(0,Z.jsx)(\`span\`,{children:\`EXT = SNT Auto\`}),(0,Z.jsx)(\`input\`,{type:\`checkbox\`,checked:e.ExtAuto,onChange:e=>n(t=>({...t,ExtAuto:e.target.checked,Ext:e.target.checked?t.SNT:0})),`,
+  `value:e.STEPs===1?0:e.ExtAuto?Math.round((.1*(Number(e.B)||0)+1)*100)/100:e.Ext,min:0,step:.5,disabled:e.STEPs===1,lockedReason:\`With STEPs there is no EXT: the stepped shelf takes the right side, so the extension is 0 mm. Untick STEPs to type it again.\`,panelNote:e.STEPs===1?\`Real ext = B/2 + 0.0 = \`+(((pe=e.B)==null?0:pe)/2).toFixed(1)+\` mm (STEPs on: no extension)\`:\`Real ext = B/2 + \${(e.ExtAuto?Math.round((.1*(Number(e.B)||0)+1)*100)/100:e.Ext).toFixed(1)} = \${(((me=e.B)==null?0:me)/2+(e.ExtAuto?Math.round((.1*(Number(e.B)||0)+1)*100)/100:e.Ext)).toFixed(1)} mm\`,isAnimating:i===\`EXT\`,onAnimate:r,onValueChange:e=>n(t=>({...t,ExtAuto:!1,Ext:Math.max(0,e)}))}),(0,Z.jsxs)(\`label\`,{className:\`flex items-center justify-between text-[11px] text-slate-500 cursor-pointer\`,children:[(0,Z.jsx)(\`span\`,{children:\`EXT = 0.1*B + 1 Auto\`}),(0,Z.jsx)(\`input\`,{type:\`checkbox\`,checked:e.ExtAuto,onChange:e=>n(t=>({...t,ExtAuto:e.target.checked,Ext:e.target.checked?Math.round((.1*(Number(t.B)||0)+1)*100)/100:0})),`
+);
+
+// 30.4 (Lo - Section 6): Save glueClearanceReport and run collectGeometryWarnings after final bounds are computed
+patchExact(
+  'Section 30.4 (Lo): capture glueClearanceReport and collect Section 6 explicit geometry warnings after wr(n.paths)',
+  `if(globalThis.__MSCAD_FIXES__){typeof globalThis.__MSCAD_FIXES__.enforceTrueCutBoundaryGlueClearance===\`function\`&&globalThis.__MSCAD_FIXES__.enforceTrueCutBoundaryGlueClearance(n.paths,3);if(typeof globalThis.__MSCAD_FIXES__.computeEngViewCaliperModel===\`function\`&&n.resolved){n.resolved.caliperModel=globalThis.__MSCAD_FIXES__.computeEngViewCaliperModel(e)}}n.bounds=wr(n.paths);`,
+  `if(globalThis.__MSCAD_FIXES__){if(typeof globalThis.__MSCAD_FIXES__.enforceTrueCutBoundaryGlueClearance===\`function\`){n.glueClearanceReport=globalThis.__MSCAD_FIXES__.enforceTrueCutBoundaryGlueClearance(n.paths,3)}if(typeof globalThis.__MSCAD_FIXES__.computeEngViewCaliperModel===\`function\`&&n.resolved){n.resolved.caliperModel=globalThis.__MSCAD_FIXES__.computeEngViewCaliperModel(e)}}n.bounds=wr(n.paths);if(globalThis.__MSCAD_FIXES__&&typeof globalThis.__MSCAD_FIXES__.collectGeometryWarnings===\`function\`){globalThis.__MSCAD_FIXES__.collectGeometryWarnings(n,e)}`
+);
+
 // 26.7 (Versioning - Section 9): Stamp ONE matching version-timestamp-commitHash into unpacked/app.js, window.__MSCAD_ENGINE__, and unpacked/build-meta.json
 const pkgMeta = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
 const baseVersion = String(pkgMeta.version || '1.1.98');

@@ -3994,75 +3994,83 @@
     const r2 = (v) => Math.round(v * 100) / 100;
     const r3 = (v) => Math.round(v * 1000) / 1000;
     const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+    const fin = (v) => v !== undefined && v !== null && v !== '' && Number.isFinite(Number(v));
 
-    const A = Math.max(40, Number(p.A) || 170);
-    const B = Math.max(30, Number(p.B) || 130);
+    const A = Math.max(20, Number(p.A) || 170);
+    const B = Math.max(18, Number(p.B) || 130);
     const d = Math.max(0.2, Number(p.d) || 0.5);
 
-    // Arch crown rise CHArcD (exact 40.00 mm at B = 130)
-    const minCrown = r2(Math.max(8, B * 0.14));
-    const maxCrown = r2(Math.max(minCrown + 4, B * 0.48));
-    const autoCrown = r2(clamp(B * (40 / 130), minCrown, maxCrown));
-    const CHArcD =
-      p.archCrownAuto === false && Number.isFinite(Number(p.archCrown))
-        ? r2(clamp(Number(p.archCrown), minCrown, maxCrown))
-        : autoCrown;
+    // EngView EVF11790: CHArcD is the free arc rise input (default literal 40 mm, never scaled from B)
+    const minCrown = r2(Math.max(0.5, B * 0.01));
+    const maxCrown = r2(Math.max(B * 0.5, 40));
+    const rawCrown = fin(p.CHArcD) ? Number(p.CHArcD) : (p.archCrownAuto === false && fin(p.archCrown) ? Number(p.archCrown) : 40);
+    const CHArcD = r2(Math.max(0.5, rawCrown));
 
-    // Exact circular roof arch spanning chord B with sagitta CHArcD
+    // Exact EngView EVF11790 circular arch radius spanning chord B with sagitta CHArcD:
+    //   CHArcR = ((B*B)/4 + CHArcD*CHArcD) / (2*CHArcD)
+    //   At B = 130, CHArcD = 40 -> 72.8125 (72.81); at B = 50, CHArcD = 40 -> 27.8125 (27.81).
     const halfB = B * 0.5;
-    const R_arch = (halfB * halfB + CHArcD * CHArcD) / (2 * CHArcD);
-    const halfPhi = Math.asin(Math.min(0.9999, halfB / R_arch));
+    const R_arch = ((B * B) / 4 + CHArcD * CHArcD) / (2 * CHArcD);
+    const halfPhi = Math.asin(Math.min(0.999999, halfB / R_arch));
     const CHArcL = 2 * R_arch * halfPhi;
-    const autoCHBW = r2(CHArcL * 0.5); // Half arch length = default roof panel band height
-    const minCHBW = r2(Math.max(12, halfB * 0.45));
-    const maxCHBW = r2(Math.max(autoCHBW * 2.2, B * 2.0, 220));
-    const rawCHBW = p.archBandH !== undefined ? p.archBandH : p.CHBW;
-    const CHBW =
-      p.archBandHAuto === false && Number.isFinite(Number(rawCHBW))
-        ? r2(clamp(Number(rawCHBW), minCHBW, maxCHBW))
-        : autoCHBW;
+    const autoCHBW = r2(CHArcL * 0.5); // CHArcL/2 = default handle panel band height (80.34 mm at 170x130x70)
+    const minCHBW = 0;
+    const maxCHBW = null;
 
-    // Carrying handle height CHH (exact 40.00 mm at B = 130)
-    const autoCHH = r2(clamp(B * (40 / 130), 22, 65));
-    const CHH =
-      p.archHandleHAuto === false && Number.isFinite(Number(p.archHandleH))
-        ? r2(clamp(Number(p.archHandleH), 18, 85))
-        : autoCHH;
+    // Honor explicit user-typed CHBW (or archBandH when archBandHAuto === false) directly — never clamp silently
+    const hasExplicitCHBW = fin(p.CHBW) && Number(p.CHBW) > 0 && p.CHBWAuto !== true;
+    const hasLegacyCHBW = p.archBandHAuto === false && fin(p.archBandH) && Number(p.archBandH) > 0;
+    const CHBW = hasExplicitCHBW ? r2(Number(p.CHBW)) : (hasLegacyCHBW ? r2(Number(p.archBandH)) : autoCHBW);
 
-    // Roof panel side taper (BAng1 = 85 deg) & handle locking barb hook (CHHW = 3 mm)
-    const BAng1 = 85;
+    // Carrying handle height CHH (literal 40 mm in EVF11790; follows CHArcD / user input)
+    const rawCHH = fin(p.CHH) && Number(p.CHH) > 0 ? Number(p.CHH)
+      : (p.archHandleHAuto === false && fin(p.archHandleH) && Number(p.archHandleH) > 0 ? Number(p.archHandleH) : CHArcD);
+    const CHH = r2(rawCHH);
+
+    // Roof panel side taper (BAng1 = 85 deg) & peak slot / barb width (CHHW = literal 3 mm in EVF11790)
+    const BAng1 = fin(p.BAng1) ? Number(p.BAng1) : 85;
     const roofInset = r2(clamp(CHBW / Math.tan((BAng1 * Math.PI) / 180), 2.5, Math.min(14, A * 0.12)));
-    const CHHW = r2(clamp(3, 1.8, Math.min(4.5, A * 0.035)));
+    const CHHW = fin(p.CHHW) && Number(p.CHHW) > 0 ? r2(Number(p.CHHW)) : 3;
     const shoulderOut = r2(clamp(2.0, 1.4, Math.min(3.0, roofInset * 0.45)));
-    const handleTopInset = r2(clamp(CHH * 0.18 + CHHW, 5, Math.min(18, A * 0.16)));
+    const handleTopInset = r2(clamp(CHH * 0.18 + Math.min(CHHW, 8), 5, Math.min(18, A * 0.16)));
 
-    // Finger cutout HL (exact 70 at A=170), HW (exact 25 at CHH=40), HFR (5 mm)
+    // Finger cutout HL (literal 70 in EVF11790), HW (literal 25 in EVF11790), HFR (literal 5 in EVF11790)
     const usableHandleW = r2(Math.max(24, A - 2 * (roofInset + handleTopInset + 4)));
-    const autoHL = r2(clamp(A * (70 / 170), Math.min(20, usableHandleW * 0.65), usableHandleW));
-    const rawHL = p.archFingerLen !== undefined ? p.archFingerLen : p.HL;
-    const HL =
-      p.archFingerLenAuto === false && Number.isFinite(Number(rawHL))
-        ? r2(clamp(Number(rawHL), 16, usableHandleW))
-        : autoHL;
+    const rawHL = fin(p.HL) && Number(p.HL) > 0 ? Number(p.HL)
+      : (p.archFingerLenAuto === false && fin(p.archFingerLen) && Number(p.archFingerLen) > 0 ? Number(p.archFingerLen) : 70);
+    const HL = r2(rawHL);
 
-    const maxHW = Math.max(12, CHH - 8);
-    const autoHW = r2(clamp(CHH * (25 / 40), 10, maxHW));
-    const rawHW = p.archFingerH !== undefined ? p.archFingerH : p.HW;
-    const HW =
-      p.archFingerHAuto === false && Number.isFinite(Number(rawHW))
-        ? r2(clamp(Number(rawHW), 10, maxHW))
-        : autoHW;
+    const maxHW = r2(CHArcD);
+    const rawHW = fin(p.HW) && Number(p.HW) > 0 ? Number(p.HW)
+      : (p.archFingerHAuto === false && fin(p.archFingerH) && Number(p.archFingerH) > 0 ? Number(p.archFingerH) : 25);
+    const HW = r2(rawHW);
 
-    const HFR = r2(clamp(5, 1.5, Math.min(HW * 0.42, HL * 0.25)));
+    const rawHFR = fin(p.HFR) && Number(p.HFR) >= 0 ? Number(p.HFR) : 5;
+    const HFR = r2(Math.max(0.01, rawHFR));
 
-    // Gable wall (B panel) peak & vertical locking slot
-    const CHHO = CHArcD; // Slot bottom aligns with arch crown
-    const TL = r2(clamp(CHH * (27 / 40), 12, Math.max(14, CHH - 4)));
-    const TW = r2(clamp(Math.max(3.0, 2 * d + 2.5), 2.4, Math.min(8, B * 0.08)));
-    const TFR = r2(clamp(B * (15 / 130), 6, B * 0.22));
-    const slotTopClear = r2(clamp(TFR * (5.22 / 15), 3.0, 7.5));
-    const CHHH = r2(TL + slotTopClear);
-    const TFH = r2(CHHO + CHHH + 0.95 * TFR);
+    // Gable wall (B panel) peak & vertical locking slot — exact EngView EVF11790 expressions:
+    //   CHHO = CHArcD (40)
+    //   CHHH = TL + TW / cos((90 - alpha) * deg) - TR (32.22 at TL=27, TW=4, alpha=40, TR=1)
+    //   TFH  = CHHH + CHHO + 0.95 * TFR (86.47 at TFR=15)
+    // Ignore leaked global defaults from unrelated templates (CHHH === 16 or TFH < CHHH + CHHO)
+    const CHHO = fin(p.CHHO) && Number(p.CHHO) >= 0 ? r2(Number(p.CHHO)) : CHArcD;
+    const TL = fin(p.TL) && Number(p.TL) > 0 ? r2(Number(p.TL)) : 27;
+    const TW = fin(p.TW) && Number(p.TW) > 0 ? r2(Number(p.TW)) : 4;
+    const alphaDeg = fin(p.alpha) && Number(p.alpha) > 0 && Number(p.alpha) < 89 ? Number(p.alpha) : 40;
+    const TR = fin(p.TR) && Number(p.TR) >= 0 ? Number(p.TR) : 1;
+    const TFR = fin(p.TFR) && Number(p.TFR) > 0 ? r2(Number(p.TFR)) : 15;
+
+    const autoCHHH = r2(TL + TW / Math.cos(((90 - alphaDeg) * Math.PI) / 180) - TR);
+    const rawCHHH = fin(p.CHHH) ? Number(p.CHHH) : NaN;
+    const CHHH = Number.isFinite(rawCHHH) && rawCHHH > 0 && (p.CHHHUserSet === true || Math.abs(rawCHHH - 16) > 1e-9)
+      ? r2(rawCHHH)
+      : autoCHHH;
+
+    const autoTFH = r2(CHHH + CHHO + 0.95 * TFR);
+    const rawTFH = fin(p.TFH) ? Number(p.TFH) : NaN;
+    const TFH = Number.isFinite(rawTFH) && rawTFH >= CHHH + CHHO - 1e-6
+      ? r2(rawTFH)
+      : autoTFH;
 
     // 3D rigid fold angles so both roof panels meet cleanly at centerline & handles stand vertical
     const sinTilt = Math.min(0.995, halfB / Math.max(halfB + 1, CHBW));
@@ -4079,6 +4087,7 @@
       minCrown,
       maxCrown,
       R_arch: r3(R_arch),
+      CHArcR: r2(R_arch),
       CHArcL: r2(CHArcL),
       CHBW,
       autoCHBW,
@@ -4098,9 +4107,13 @@
       CHHO,
       TL,
       TW,
+      alpha: alphaDeg,
+      TR,
       TFR,
       CHHH,
+      autoCHHH,
       TFH,
+      autoTFH,
       roofTiltDeg,
       handleFoldDeg,
       ridgeHeight,
@@ -4269,20 +4282,21 @@
           ],
         });
 
-        // Closed vertical locking slot centered at midX from H + CHHO to H + CHHO + TL
+        // Closed vertical locking slot centered at midX from H + CHHO to H + CHHO + CHHH (width CHHW)
         const yS0 = H + g.CHHO;
-        const yS1 = yS0 + g.TL;
-        const halfTW = g.TW * 0.5;
+        const yS1 = yS0 + g.CHHH;
+        const halfSlotW = Math.max(0.25, g.CHHW * 0.5);
         paths.push({
           type: 'cut',
           closed: true,
           feature: 'slot',
+          slotWidthMM: g.CHHW,
           segments: poly('cut', [
-            Y(midX - halfTW, yS0),
-            Y(midX + halfTW, yS0),
-            Y(midX + halfTW, yS1),
-            Y(midX - halfTW, yS1),
-            Y(midX - halfTW, yS0),
+            Y(midX - halfSlotW, yS0),
+            Y(midX + halfSlotW, yS0),
+            Y(midX + halfSlotW, yS1),
+            Y(midX - halfSlotW, yS1),
+            Y(midX - halfSlotW, yS0),
           ]),
         });
       }
@@ -5535,6 +5549,208 @@
   }
 
   /**
+   * Section 4 / 5: EngView Crash-Lock Ext resolver (0.1 * B + 1 on AUTO; exact typed value on manual)
+   * and the 10 EngView Crash-Lock technical rows (CLPH, CLFH, CLPC, CPL, Ext, SE, R2, R1, Dist, TA).
+   */
+  function resolveCrashLockExt(params) {
+    const p = params || {};
+    const B = Number(p.B) || 0;
+    if (Math.round(Number(p.STEPs) || 0) === 1) return 0;
+    if (p.ExtAuto === false && p.Ext !== undefined && Number.isFinite(Number(p.Ext))) {
+      return Math.max(0, Math.round(Number(p.Ext) * 100) / 100);
+    }
+    return Math.round((0.1 * B + 1) * 100) / 100;
+  }
+
+  function getCrashLockTechnicalRows(params) {
+    const p = params || {};
+    const A = Number(p.A) || 0;
+    const B = Number(p.B) || 0;
+    const r2 = (v) => Math.round(v * 100) / 100;
+    const stepsOn = Math.round(Number(p.STEPs) || 0) === 1;
+    const extVal = resolveCrashLockExt(p);
+    const extExpr = stepsOn ? '0 (STEPs on)' : (p.ExtAuto === false ? 'Ext' : '0.1*B+1');
+    return [
+      {
+        code: 'CLPH', name: 'Crash lock panel height', group: 'Crash Lock', expr: 'B/2',
+        value: r2(B / 2), min: null, max: null, paramKey: null, locked: true, source: 'library', status: 'active',
+        reason: 'EngView formula B/2; read-only (crash-lock panel height follows B/2 directly).',
+        help: 'EngView: defines the height of one crash-lock panel (B/2). Shown with its value; our crash-lock geometry derives panel height from B/2 directly.',
+      },
+      {
+        code: 'CLFH', name: 'Crash lock flap height', group: 'Crash Lock', expr: 'B/2',
+        value: r2(B / 2), min: null, max: null, paramKey: null, locked: true, source: 'library', status: 'active',
+        reason: 'EngView formula B/2; read-only (crash-lock flap height follows B/2 directly).',
+        help: 'EngView: defines the height of the crash-lock flap (B/2). Shown with its value; our crash-lock geometry derives flap height from B/2 directly.',
+      },
+      {
+        code: 'CLPC', name: 'Crash lock panel correction', group: 'Crash Lock', expr: '2',
+        value: 2, min: null, max: null, paramKey: null, locked: true, source: 'library', status: 'active',
+        reason: 'EngView literal 2; read-only (our crash lock does not read CLPC).',
+        help: 'EngView: correction of the crash-lock panel, a literal 2 mm. Shown with its value; our crash lock does not read it.',
+      },
+      {
+        code: 'CPL', name: 'Crash lock panel length', group: 'Crash Lock', expr: '4',
+        value: 4, min: null, max: null, paramKey: null, locked: true, source: 'library', status: 'active',
+        reason: 'EngView literal 4; read-only (our crash lock does not read CPL).',
+        help: 'EngView gives it the literal 4 mm and no description. Shown with its value; our crash lock does not read it.',
+      },
+      {
+        code: 'Ext', name: 'Extension', group: 'Crash Lock', expr: extExpr,
+        value: extVal, min: 0, max: null, paramKey: 'Ext', locked: stepsOn, source: 'library', status: 'active',
+        reason: stepsOn ? 'Read-only while STEPs is enabled (Ext = 0).' : null,
+        help: 'EngView: 0.1*B+1 on AUTO (14 mm at B = 130, giving bottom band B/2 + 14 = 79 mm). Typing a number stores it and moves the crash-lock bottom band.',
+      },
+      {
+        code: 'SE', name: 'Score extension', group: 'Crash Lock', expr: '0.5',
+        value: 0.5, min: null, max: null, paramKey: null, locked: true, source: 'library', status: 'active',
+        reason: 'EngView literal 0.5; read-only (our crash lock does not read SE).',
+        help: 'EngView gives it 0.5 mm and no description. Shown with its value; our crash lock does not read it.',
+      },
+      {
+        code: 'R2', name: 'Lock radius base', group: 'Crash Lock', expr: '1',
+        value: 1, min: null, max: null, paramKey: null, locked: true, source: 'library', status: 'active',
+        reason: 'EngView literal 1; read-only (used in R1; our crash lock does not read R2).',
+        help: 'EngView: used in R1, a literal 1 mm. Shown with its value; our crash lock does not read it.',
+      },
+      {
+        code: 'R1', name: 'Lock radius', group: 'Crash Lock', expr: 'R2',
+        value: 1, min: null, max: null, paramKey: null, locked: true, source: 'library', status: 'active',
+        reason: 'EngView formula R2 (1 mm); read-only (our crash lock does not read R1).',
+        help: 'EngView: equals R2, so the lock radius is 1 mm. Shown with its value; our crash lock does not read it.',
+      },
+      {
+        code: 'Dist', name: 'Lock distance', group: 'Crash Lock', expr: 'A/2',
+        value: r2(A / 2), min: null, max: null, paramKey: null, locked: true, source: 'library', status: 'active',
+        reason: 'EngView formula A/2; read-only (our crash lock centers the tongue from panel width).',
+        help: 'EngView: A/2 along the box length. Shown with its value; our crash lock does not read it.',
+      },
+      {
+        code: 'TA', name: 'Taper angle', group: 'Crash Lock', expr: '45',
+        value: 45, min: null, max: null, paramKey: null, locked: true, source: 'library', status: 'active',
+        reason: 'EngView literal 45 deg; read-only (our crash lock uses a fixed 45 deg diagonal fold).',
+        help: 'EngView: the angle of the taper, a literal 45 degrees. Shown with its value; our crash lock does not read it.',
+      },
+    ];
+  }
+
+  /**
+   * Section 6: Explicit Warnings for Shortened or Refused Geometry.
+   * Emits an explicit sentence naming the family and the offending number whenever:
+   *   1. A glue mark is shortened or refused to maintain 3 mm clearance from a cutting edge.
+   *   2. A blank does not fit on one sheet (checked in both 0 deg and 90 deg orientations).
+   *   3. A slot is narrower than the 1.80 mm rule width the app draws.
+   */
+  function collectGeometryWarnings(computed, params, options) {
+    if (!computed || computed.refused || !Array.isArray(computed.paths)) return [];
+    const p = params || {};
+    const opt = options || {};
+    const fam = String(p.boxType || computed.boxType || 'box');
+    const out = Array.isArray(computed.warnings) ? computed.warnings : [];
+    const hasCode = (code) => out.some((w) => w && w.code === code);
+    const pushWarn = (code, messageEn) => {
+      if (!hasCode(code)) {
+        out.push({ code, severity: 'warn', family: fam, messageEn });
+      }
+    };
+
+    // 1. Glue mark shortened or refused because it would come within 3 mm of a cutting edge
+    const gcr = computed.glueClearanceReport || null;
+    if (gcr && (gcr.trimmed > 0 || gcr.removed > 0)) {
+      const parts = [];
+      if (gcr.trimmed > 0) parts.push(`${gcr.trimmed} shortened`);
+      if (gcr.removed > 0) parts.push(`${gcr.removed} refused`);
+      const glVal = Number(computed.resolved && computed.resolved.GL !== undefined ? computed.resolved.GL : p.GL);
+      const glNote = Number.isFinite(glVal) ? ` on ${glVal.toFixed(1)} mm glue flap` : '';
+      pushWarn(
+        'GLUE_MARK_3MM_ADJUSTED',
+        `${fam}: ${parts.join(' and ')} glue mark(s)${glNote} to stay at least 3.0 mm clear of a cutting edge.`
+      );
+    }
+    // Ensure any existing GLUE_MARK_UNSAFE warning also names the family explicitly
+    for (let i = 0; i < out.length; i++) {
+      const w = out[i];
+      if (w && w.code === 'GLUE_MARK_UNSAFE' && typeof w.messageEn === 'string' && !w.messageEn.includes(fam)) {
+        w.family = fam;
+        w.messageEn = `${fam}: ${w.messageEn}`;
+      }
+    }
+
+    // 2. Blank does not fit on one sheet (default standard offset max 1020 x 720 mm or configured sheet)
+    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+    if (computed.bounds && Number.isFinite(computed.bounds.minX) && Number.isFinite(computed.bounds.maxX)) {
+      minX = computed.bounds.minX;
+      maxX = computed.bounds.maxX;
+      minY = computed.bounds.minY;
+      maxY = computed.bounds.maxY;
+    } else {
+      for (const path of computed.paths) {
+        for (const s of (path && path.segments) || []) {
+          for (const pt of [s && s.p1, s && s.p2]) {
+            if (!pt || !Number.isFinite(pt.x) || !Number.isFinite(pt.y)) continue;
+            if (pt.x < minX) minX = pt.x;
+            if (pt.x > maxX) maxX = pt.x;
+            if (pt.y < minY) minY = pt.y;
+            if (pt.y > maxY) maxY = pt.y;
+          }
+        }
+      }
+    }
+    const blankW = Number.isFinite(maxX - minX) ? maxX - minX : 0;
+    const blankH = Number.isFinite(maxY - minY) ? maxY - minY : 0;
+    const sheetW = Number(opt.sheetW || p.sheetW || (typeof globalThis !== 'undefined' && globalThis.__MSCAD_ACTIVE_SHEET_W__) || 1020);
+    const sheetH = Number(opt.sheetH || p.sheetH || (typeof globalThis !== 'undefined' && globalThis.__MSCAD_ACTIVE_SHEET_H__) || 720);
+    if (blankW > 0 && blankH > 0 && sheetW > 0 && sheetH > 0) {
+      const fitsNormal = blankW <= sheetW + 0.01 && blankH <= sheetH + 0.01;
+      const fitsRotated = blankH <= sheetW + 0.01 && blankW <= sheetH + 0.01;
+      if (!fitsNormal && !fitsRotated) {
+        pushWarn(
+          'BLANK_EXCEEDS_SHEET',
+          `${fam}: blank (${blankW.toFixed(1)} x ${blankH.toFixed(1)} mm) does not fit on one ${sheetW.toFixed(0)} x ${sheetH.toFixed(0)} mm sheet.`
+        );
+      }
+    }
+
+    // 3. Slot narrower than the 1.80 mm rule width the app draws
+    const RULE_WIDTH_MM = 1.8;
+    const narrowSlots = [];
+    for (const path of computed.paths) {
+      if (!path) continue;
+      if (path.feature === 'slot' && Number.isFinite(Number(path.slotWidthMM)) && Number(path.slotWidthMM) < RULE_WIDTH_MM - 1e-6) {
+        narrowSlots.push(Number(path.slotWidthMM));
+      }
+    }
+    if (isArchHandleTopActiveUnified(p) && p.CHHW !== undefined && Number.isFinite(Number(p.CHHW)) && Number(p.CHHW) < RULE_WIDTH_MM - 1e-6) {
+      narrowSlots.push(Number(p.CHHW));
+    }
+    if (fam === 'grid-insert' && Number.isFinite(Number(p.d)) && Number(p.d) > 0 && Number(p.d) < RULE_WIDTH_MM - 1e-6) {
+      narrowSlots.push(Number(p.d));
+    }
+    if ((fam === 'simple-carton' || (fam === 'basic' && (p.basicTopClosure === 'rsc' || p.basicBottomClosure === 'rsc')))
+        && p.rscSlotGapAuto === false && Number.isFinite(Number(p.SW)) && Number(p.SW) > 0 && Number(p.SW) < RULE_WIDTH_MM - 1e-6) {
+      narrowSlots.push(Number(p.SW));
+    }
+    // Normalize any existing GRID_SLOT_BELOW_RULE_WIDTH so it names the family explicitly
+    for (let i = 0; i < out.length; i++) {
+      const w = out[i];
+      if (w && w.code === 'GRID_SLOT_BELOW_RULE_WIDTH' && typeof w.messageEn === 'string' && !w.messageEn.includes(fam)) {
+        w.family = fam;
+        w.messageEn = `${fam}: ${w.messageEn}`;
+      }
+    }
+    if (narrowSlots.length > 0 && !hasCode('GRID_SLOT_BELOW_RULE_WIDTH')) {
+      const minSlot = Math.min(...narrowSlots);
+      pushWarn(
+        'SLOT_NARROWER_THAN_RULE',
+        `${fam}: slot width ${minSlot.toFixed(2)} mm is narrower than the ${RULE_WIDTH_MM.toFixed(2)} mm rule width the app draws.`
+      );
+    }
+
+    computed.warnings = out;
+    return out;
+  }
+
+  /**
    * Universal in-engine geometry finalization pipeline executed inside Lo() for EVERY family:
    *   1. Drawer nick closure (for drawer-box, ported from Build 307)
    *   2. Zero-length segment drop (< 0.05 mm) [3.1]
@@ -5542,6 +5758,7 @@
    *   4. Collinear cut/crease deduplication (keptAsCut / keptAsCrease) [2.1]
    *   5. Cut-stop-at-crease & T-junction vertex sharing [2.1]
    *   6. Final zero-length segment pass (< 0.05 mm) so no post-split stub survives [3.1]
+   *   7. Explicit geometry warnings (3 mm glue-mark clearance, sheet fit, narrow slot < 1.80 mm) [Section 6]
    */
   function finalizeDieLineInEngine(computed, params, options) {
     if (!computed || !Array.isArray(computed.paths)) return computed;
@@ -5573,6 +5790,22 @@
 
     const z2 = dropZeroLengthSegments(computed.paths, 0.05);
     computed.paths = z2.paths;
+
+    if (isArchHandleTopActiveUnified(p) && computed.resolved) {
+      const ah = resolveArchHandleParams(p);
+      computed.resolved.CHArcD = ah.CHArcD;
+      computed.resolved.CHArcR = ah.CHArcR;
+      computed.resolved.CHBW = ah.CHBW;
+      computed.resolved.CHHH = ah.CHHH;
+      computed.resolved.CHHO = ah.CHHO;
+      computed.resolved.CHHW = ah.CHHW;
+      computed.resolved.TFH = ah.TFH;
+      computed.resolved.HL = ah.HL;
+      computed.resolved.HW = ah.HW;
+      computed.resolved.HFR = ah.HFR;
+    }
+
+    collectGeometryWarnings(computed, p, opt);
 
     computed.inEngineHygiene = {
       droppedZeroLenSegments: z1.droppedCount + z2.droppedCount,
@@ -5655,6 +5888,9 @@
     isArchHandleTopActive: isArchHandleTopActiveUnified,
     resolveArchHandleParams,
     emitArchHandleTopClosure,
+    resolveCrashLockExt,
+    getCrashLockTechnicalRows,
+    collectGeometryWarnings,
     resolveUnifiedTopClosure,
     resolveUnifiedBottomClosure,
     isCustomTopClosureActive,

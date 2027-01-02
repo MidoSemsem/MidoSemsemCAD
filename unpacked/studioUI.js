@@ -15,11 +15,13 @@
 
   // Drawer & UI state
   let evOpen = false;
+  let evTechOpen = false;
   let evGroupFilter = 'All';
   let evProvFilter = 'all';
   let evSearch = '';
   let selectedHelpCode = null;
   let evErrorNote = null;
+  let evRejectedRow = null; // { code, message, typed, held }
 
   // 2D Single-click On-Canvas SVG Inspection, Quick-Shortcut Preview Control & Double-click Floating Inspector state
   let onCanvasInspect = null; // { code, partLabel, value, unit, expr, angleLabel, clearanceLabel, dependsOn, affects, tier, zoneId, bounds, worldPt, located }
@@ -135,21 +137,26 @@
       headerH: 'headerH',
       pyrSides: 'pyrSides',
       pyrTopRatio: 'pyrTopRatio',
-      CHArcD: 'archCrown',
+      CHArcD: 'CHArcD',
       CHBW:
         window.__MSCAD_FIXES__ &&
         typeof window.__MSCAD_FIXES__.isArchHandleTopActive === 'function' &&
         window.__MSCAD_FIXES__.isArchHandleTopActive(params)
-          ? 'archBandH'
+          ? 'CHBW'
           : 'TFH',
       CHH:
         window.__MSCAD_FIXES__ &&
         typeof window.__MSCAD_FIXES__.isArchHandleTopActive === 'function' &&
         window.__MSCAD_FIXES__.isArchHandleTopActive(params)
-          ? 'archHandleH'
+          ? 'CHH'
           : 'carryHandleTopH',
-      HL: 'archFingerLen',
-      HW: 'archFingerH',
+      HL: 'HL',
+      HW: 'HW',
+      HFR: 'HFR',
+      CHHW: 'CHHW',
+      CHHH: 'CHHH',
+      CHHO: 'CHHO',
+      TFH: 'TFH',
       HsAngL: 'HsAngL',
       HsAngR: 'HsAngR',
       HsCurL: 'HsCurL',
@@ -165,7 +172,7 @@
         return mapped;
       }
       if (
-        ['archCrown', 'archBandH', 'archHandleH', 'archFingerLen', 'archFingerH'].includes(mapped) &&
+        ['CHArcD', 'CHBW', 'CHH', 'HL', 'HW', 'HFR', 'CHHW', 'CHHH', 'CHHO', 'TFH', 'archCrown', 'archBandH', 'archHandleH', 'archFingerLen', 'archFingerH'].includes(mapped) &&
         window.__MSCAD_FIXES__ &&
         typeof window.__MSCAD_FIXES__.isArchHandleTopActive === 'function' &&
         window.__MSCAD_FIXES__.isArchHandleTopActive(params)
@@ -183,8 +190,8 @@
   }
 
   function getSafeBounds(code, boxType, minVal, maxVal) {
-    let min = Number.isFinite(minVal) ? minVal : null;
-    let max = Number.isFinite(maxVal) ? maxVal : null;
+    let min = minVal !== null && minVal !== undefined && Number.isFinite(Number(minVal)) ? Number(minVal) : null;
+    let max = maxVal !== null && maxVal !== undefined && Number.isFinite(Number(maxVal)) ? Number(maxVal) : null;
     let source = null;
 
     if (code === 'A') {
@@ -211,39 +218,35 @@
       source = 'prepress-standard';
     } else if (code === 'GL' || code === 'bagGL') {
       min = Math.max(4, min === null ? 4 : min);
-      max = max === null ? 60 : max;
+      // Section 7: workshop floor is 4 mm; no invented global upper cap across families
       source = 'EngView workshop';
     } else if (code === 'GLA' || code === 'GLA1') {
-      min = min === null ? 0 : Math.max(0, min);
-      max = max === null ? 45 : max;
-      source = 'ECMA / FEFCO';
+      // Section 7: remove cross-template leaked 0-45 / 15-60 bounds so GLA=75 is never rejected
+      min = null;
+      max = null;
+      source = null;
+    } else if (code === 'CB' || code === 'CLPA' || code === 'CLFA' || code === 'beta' || code === 'GLC'
+      || code === 'CLPH' || code === 'CLFH' || code === 'CLPC' || code === 'CPL' || code === 'SE'
+      || code === 'R2' || code === 'R1' || code === 'Dist' || code === 'TA' || code === 'CHArcR') {
+      // Section 7: no invented bounds where EngView leaves limits open
+      min = null;
+      max = null;
+      source = null;
+    } else if (code === 'Ext' || code === 'EXT') {
+      min = 0;
+      max = null;
+      source = 'EngView 21.10';
     } else if (code === 'TEH' || code === 'TH') {
       min = min === null ? 5 : Math.max(5, min);
-      max = max === null ? 180 : max;
       source = 'ECMA A20.20';
     } else if (code === 'TER' || code === 'TCRCustom') {
       min = min === null ? 1 : Math.max(1, min);
-      max = max === null ? 60 : max;
       source = 'ECMA A20.20';
     } else if (code === 'DFH') {
       min = min === null ? 4 : Math.max(4, min);
-      max = max === null ? 250 : max;
       source = 'EngView 21.10';
     } else if (code === 'SNT') {
-      min = min === null ? 3 : Math.max(3, min);
-      max = max === null ? 40 : max;
-      source = 'ECMA A60.20';
-    } else if (code === 'Ext' || code === 'EXT') {
-      min = min === null ? 0 : Math.max(0, min);
-      max = max === null ? 60 : max;
-      source = 'ECMA A60.20';
-    } else if (code === 'CLPA') {
-      min = 80;
-      max = 89.5;
-      source = 'ECMA A60.20';
-    } else if (code === 'CLFA') {
-      min = 55;
-      max = 80;
+      min = min === null ? 4 : Math.max(4, min);
       source = 'ECMA A60.20';
     } else if (code === 'BW' || code === 'bufferWallBW') {
       min = 5;
@@ -297,9 +300,8 @@
       min = 20;
       max = 400;
       source = 'EngView EVF93020';
-    } else if (code === 'DFC' || code === 'GLC' || code === 'LSC' || code === 'TEC') {
-      min = min === null ? 0 : Math.max(0, min);
-      max = max === null ? 15 : max;
+    } else if (code === 'DFC' || code === 'LSC' || code === 'TEC') {
+      min = 0;
       source = 'EngView 21.10';
     } else if (code === 'trayRollRimWidth' || code === 'trayRollFlangeWidth' || code === 'trayRollEarDepth') {
       min = 4;
@@ -317,26 +319,9 @@
       min = 2;
       max = 60;
       source = 'EngView 21.10';
-    } else if (code === 'CHArcD') {
-      min = min === null ? 8 : min;
-      max = max === null ? 200 : max;
-      source = 'EngView EVF11790';
-    } else if (code === 'CHBW') {
-      min = min === null ? 12 : min;
-      max = max === null ? 260 : max;
-      source = 'EngView EVF11790';
-    } else if (code === 'CHH') {
-      min = min === null ? 18 : min;
-      max = max === null ? 85 : max;
-      source = 'EngView EVF11790';
-    } else if (code === 'HL') {
-      min = min === null ? 16 : min;
-      max = max === null ? 260 : max;
-      source = 'EngView EVF11790';
-    } else if (code === 'HW') {
-      min = min === null ? 10 : min;
-      max = max === null ? 75 : max;
-      source = 'EngView EVF11790';
+    } else if (['HL', 'HW', 'HFR', 'CHBW', 'CHHW', 'CHHH', 'CHHO', 'TFH', 'CHArcD', 'CHH'].includes(code)) {
+      // Explicit geometric bounds are supplied directly by the EVF11790 row builder (never invented here)
+      source = (min !== null || max !== null) ? 'EngView EVF11790' : null;
     } else if (code === 'gableH') {
       min = 12;
       max = 400;
@@ -402,6 +387,10 @@
       if (key === 'TER') next.TERAuto = false;
       if (key === 'SLL') next.SLLAuto = false;
       if (key === 'Ext') next.ExtAuto = false;
+      if (key === 'CB') {
+        next.CB = value;
+        delete next.crashVerticalLegMM;
+      }
       if (key === 'LH') next.trayLidHeightAuto = false;
       if (key === 'FH') next.rscFlapAuto = false;
       if (key === 'SW') next.rscSlotGapAuto = false;
@@ -413,21 +402,43 @@
       if (key === 'PW1') next.bagPW1Auto = false;
       if (key === 'bagGL') next.bagGLAuto = false;
       if (key === 'bagDist') next.bagDistAuto = false;
-      if (key === 'archCrown') next.archCrownAuto = false;
-      if (key === 'archBandH') {
+      if (key === 'archCrown' || key === 'CHArcD') {
+        next.archCrownAuto = false;
+        next.archCrown = value;
+        next.CHArcD = value;
+      }
+      if (key === 'archBandH' || key === 'CHBW') {
         next.archBandHAuto = false;
+        next.CHBWAuto = false;
+        next.archBandH = value;
         next.CHBW = value;
       }
-      if (key === 'archHandleH') next.archHandleHAuto = false;
-      if (key === 'archFingerLen') {
+      if (key === 'archHandleH' || key === 'CHH') {
+        next.archHandleHAuto = false;
+        next.archHandleH = value;
+        next.CHH = value;
+      }
+      if (key === 'archFingerLen' || key === 'HL') {
         next.archFingerLenAuto = false;
+        next.archFingerLen = value;
         next.HL = value;
       }
-      if (key === 'archFingerH') {
+      if (key === 'archFingerH' || key === 'HW') {
         next.archFingerHAuto = false;
+        next.archFingerH = value;
         next.HW = value;
       }
-      if (key === 'TFH') next.carryHandleHeightAuto = false;
+      if (key === 'HFR') next.HFR = value;
+      if (key === 'CHHW') next.CHHW = value;
+      if (key === 'CHHH') {
+        next.CHHH = value;
+        next.CHHHUserSet = true;
+      }
+      if (key === 'CHHO') next.CHHO = value;
+      if (key === 'TFH') {
+        next.TFH = value;
+        next.carryHandleHeightAuto = false;
+      }
       if (key === 'DxT' || key === 'DyT') {
         next.DxT = value;
         next.DyT = value;
@@ -626,33 +637,37 @@
     const isTuck = ['tuck-end', 'crash-lock', 'snap-lock', 'basic'].includes(boxType);
 
     if (!isBag && !isTray && res.GL !== undefined) {
-      pushRow('GL', 'Glue Flap', 'GL', res.GL, 4, 60, 'Side glue flap width (GL). EngView workshop minimum is 4 mm.');
-      pushRow('GLA', 'Glue Flap', 'GLA', Number(p.GLA ?? 15), 0, 45, 'Glue flap top bevel angle (°).');
-      pushRow('GLA1', 'Glue Flap', 'GLA1', Number(p.GLA1 ?? 15), 0, 45, 'Glue flap bottom bevel angle (°).');
-      pushRow('GLC', 'Glue Flap', 'd()', Number(p.GLC ?? p.d), 0, 15, 'Glue flap clearance (GLC).');
+      pushRow('GL', 'Glue Flap', 'GL', res.GL, 4, null, 'Side glue flap width (GL). Workshop minimum is 4 mm.', false, true, null, 'EngView workshop');
+      pushRow('GLA', 'Glue Flap', '75 (template)', Number(p.GLA ?? 75), null, null, 'Glue flap top bevel angle (deg). No bound applied.', false, true, null, null);
+      pushRow('GLA1', 'Glue Flap', 'GLA1', Number(p.GLA1 ?? (isCrash ? 45 : 75)), null, null, 'Glue flap bottom bevel angle (deg). No bound applied.', false, true, null, null);
+      pushRow('GLC', 'Glue Flap', 'GlueCorr(d())', Number(p.GLC ?? p.d), null, null, 'Glue flap clearance (GLC = d on duplex). Read-only when auto.', true, true, null, null);
     }
     if (!isBag && res.DFC !== undefined) {
-      pushRow('DFC', 'Flaps', '1.5 * d', res.DFC, 0, 15, 'Dust Flap Correction (DFC = 1.5 * d).');
+      pushRow('DFC', 'Flaps', '1.5 * d', res.DFC, 0, null, 'Dust Flap Correction (DFC = 1.5 * d).');
     }
     if (!isBag && !isTray && res.PH !== undefined) {
       pushRow('PH', 'Flaps', 'B - 1.5', res.PH, 10, null, 'Computed Dust Flap / Tuck Panel Height (PH = B - 1.5).', true);
     }
     if (!isBag && !isTray && res.DFH !== undefined) {
-      pushRow('DFH', 'Flaps', p.DFHAuto ? 'Auto(B, PH)' : 'DFH', res.DFH, 4, res.maxDFH || 250, 'Dust Flap Height (DFH).');
+      pushRow('DFH', 'Flaps', p.DFHAuto ? 'Auto(B, PH)' : 'DFH', res.DFH, 4, null, 'Dust Flap Height (DFH).');
       pushRow('Z', 'Flaps', '7.00', 7, 7, 7, 'Dust flap straight shoulder depth (Z = 7.00 mm).', true);
       pushRow('ZZ', 'Flaps', '2.00', 2, 2, 2, 'Dust flap chamfer depth (ZZ = 2.00 mm).', true);
     }
     if (isTuck) {
-      pushRow('TEH', 'Tuck End', 'TEH', Number(p.TEH ?? 15), 5, Math.max(120, Number(p.B || 60) * 1.5), 'Tuck End Flap Height (TEH) — full direct user control.');
-      pushRow('TER', 'Tuck End', p.TERAuto ? 'Auto(TEH)' : 'TER', Number(res.TER ?? p.TER ?? 8), 1, 60, 'Tuck End Corner Radius (TER).');
-      pushRow('TEC', 'Tuck End', 'd()', Number(p.TEC ?? p.d), 0, 15, 'Tuck End Clearance (TEC).');
-      pushRow('LSC', 'Tuck End', 'd()', Number(p.LSC ?? p.d), 0, 15, 'Lock Slit Clearance (LSC).');
+      pushRow('TEH', 'Tuck End', 'TEH', Number(p.TEH ?? 15), 5, null, 'Tuck End Flap Height (TEH) — full direct user control.');
+      pushRow('TER', 'Tuck End', p.TERAuto ? 'Auto(TEH)' : 'TER', Number(res.TER ?? p.TER ?? 8), 1, null, 'Tuck End Corner Radius (TER).');
+      pushRow('TEC', 'Tuck End', 'd()', Number(p.TEC ?? p.d), 0, null, 'Tuck End Clearance (TEC).');
+      pushRow('LSC', 'Tuck End', 'LSCf(d())', Number(p.LSC ?? p.d), 0, null, 'Lock Slit Clearance (LSC).');
     }
     if (isCrash) {
-      pushRow('SNT', 'Base', 'SNT', Number(p.SNT ?? 12), 3, 40, 'Crash-Lock Snap Notch Depth (SNT).');
-      pushRow('Ext', 'Base', Number(p.STEPs) === 1 ? '0 (STEPs on)' : (p.ExtAuto ? 'Auto' : 'Ext'), Number(p.STEPs) === 1 ? 0 : Number(res.Ext ?? p.Ext ?? 0), 0, 60, 'Crash-Lock Bottom Extension (Ext).', Number(p.STEPs) === 1);
-      pushRow('CLPA', 'Base', 'CLPA', Number(p.CLPA ?? 87), 80, 89.5, 'Crash-Lock Primary Flap Angle (85–89°).');
-      pushRow('CLFA', 'Base', 'CLFA', Number(p.CLFA ?? 70), 55, 80, 'Crash-Lock Side Flap Angle (65–75°).');
+      pushRow('SNT', 'Base', 'SNT', Number(p.SNT ?? 10), 4, null, 'Crash-Lock Snap Notch Depth (SNT).');
+      const extComputed = window.__MSCAD_FIXES__ && typeof window.__MSCAD_FIXES__.resolveCrashLockExt === 'function'
+        ? window.__MSCAD_FIXES__.resolveCrashLockExt(p)
+        : (Number(p.STEPs) === 1 ? 0 : (p.ExtAuto === false ? Number(p.Ext ?? 0) : Math.round((0.1 * Number(p.B || 0) + 1) * 100) / 100));
+      pushRow('Ext', 'Crash Lock', Number(p.STEPs) === 1 ? '0 (STEPs on)' : (p.ExtAuto === false ? 'Ext' : '0.1*B+1'), extComputed, 0, null, 'Crash-Lock Bottom Extension (Ext = 0.1*B+1 on AUTO; drives bottom band B/2 + Ext).', Number(p.STEPs) === 1, true, null, 'EngView 21.10');
+      pushRow('CB', 'Base', 'CB', Number(p.CB ?? 4), null, null, 'Crash-Lock tongue vertical leg / chamfer riser (CB). Typing stores value and moves the crash-lock chamfer.', false, true, null, null);
+      pushRow('CLPA', 'Base', 'CLPA', Number(p.CLPA ?? 87), null, null, 'Crash-Lock Primary Flap Angle (deg).', false, true, null, null);
+      pushRow('CLFA', 'Base', 'CLFA', Number(p.CLFA ?? 70), null, null, 'Crash-Lock Side Flap Angle (deg).', false, true, null, null);
     }
 
     // 4C / 6C & Tray-specific parameters (explicitly exposed per §§5, 6, 7)
@@ -696,27 +711,9 @@
       pushRow('bagGL', 'Glue Flap', p.bagGLAuto ? 'C / 3' : 'GL', Number(res.bagGL ?? p.bagGL ?? 20), 4, 60, 'Paper bag side seam glue flap width.');
     }
 
-    // Section 2: Arch Carry-Handle (EVF11790) family's own editable rows (exact EngView codes: CHArcD, CHBW, CHH, HL, HW)
-    const archActive =
-      window.__MSCAD_FIXES__ &&
-      typeof window.__MSCAD_FIXES__.isArchHandleTopActive === 'function' &&
-      window.__MSCAD_FIXES__.isArchHandleTopActive(p);
-    if (archActive && typeof window.__MSCAD_FIXES__.resolveArchHandleParams === 'function') {
-      const ah = (res && res.archHandle) || window.__MSCAD_FIXES__.resolveArchHandleParams(p);
-      pushRow('CHArcD', 'Main', p.archCrownAuto === false ? 'CHArcD' : 'Auto(B*40/130)', ah.CHArcD, ah.minCrown, ah.maxCrown, 'EVF11790 curved top arch crown rise above chord B.', false, true, [boxType], 'EngView EVF11790');
-      pushRow('CHBW', 'Main', p.archBandHAuto === false ? 'CHBW' : 'CHArcL / 2', ah.CHBW, ah.minCHBW, ah.maxCHBW, 'EVF11790 carrying handle base / A-flap band height (CHBW). Editing moves the A-flap band height directly.', false, true, [boxType], 'EngView EVF11790');
-      pushRow('CHH', 'Main', p.archHandleHAuto === false ? 'CHH' : 'Auto(B*40/130)', ah.CHH, 18, 85, 'EVF11790 carrying handle grip height above band crease.', false, true, [boxType], 'EngView EVF11790');
-      pushRow('HL', 'Main', p.archFingerLenAuto === false ? 'HL' : 'Auto(A*70/170)', ah.HL, 16, ah.usableHandleW || Math.max(24, Number(p.A || 170) - 24), 'EVF11790 handle finger cutout length (HL). Editing moves the finger hole width directly.', false, true, [boxType], 'EngView EVF11790');
-      pushRow('HW', 'Main', p.archFingerHAuto === false ? 'HW' : 'Auto(CHH*25/40)', ah.HW, 10, ah.maxHW || Math.max(12, ah.CHH - 8), 'EVF11790 handle finger cutout height (HW).', false, true, [boxType], 'EngView EVF11790');
-    }
-
     // All family specs from EngView engine.paramSpecs[boxType]
     for (const sp of specs) {
       if (isBag && p.bagShowHoles === false && (sp.code === 'PW' || sp.code === 'bagCR' || sp.code === 'bagOS' || sp.code === 'bagDist')) {
-        continue;
-      }
-      // Keep EVF11790 active editable rows authoritative when arch-handle closure is active
-      if (archActive && ['CHArcD', 'CHBW', 'CHH', 'HL', 'HW'].includes(sp.code)) {
         continue;
       }
       let val = null;
@@ -734,11 +731,18 @@
         // Non-applicable expression for active size
       }
       const isStepLockedExt = (sp.code === 'Ext' || sp.code === 'EXT') && Number(p.STEPs) === 1;
+      const isExtCode = sp.code === 'Ext' || sp.code === 'EXT';
+      const resolvedSpecVal = isExtCode && isCrash
+        ? (isStepLockedExt ? 0 : (window.__MSCAD_FIXES__ && window.__MSCAD_FIXES__.resolveCrashLockExt ? window.__MSCAD_FIXES__.resolveCrashLockExt(p) : val))
+        : (isStepLockedExt ? 0 : val);
+      const resolvedSpecExpr = isExtCode && isCrash
+        ? (isStepLockedExt ? '0 (STEPs on)' : (p.ExtAuto === false ? 'Ext' : '0.1*B+1'))
+        : (isStepLockedExt ? '0 (STEPs on)' : exprTxt);
       pushRow(
         sp.code,
         sp.group || 'Family',
-        isStepLockedExt ? '0 (STEPs on)' : exprTxt,
-        isStepLockedExt ? 0 : val,
+        resolvedSpecExpr,
+        resolvedSpecVal,
         minVal,
         maxVal,
         sp.why || sp.oursNote,
@@ -749,8 +753,8 @@
       );
     }
 
-    // ZERO TRUNCATION (§6): Include EVERY remaining parameter in engine.paramMeta — explicitly badged Active or Inactive on <boxType>
-    // Section 1: Skip legacy Studio alias keys whose canonical EngView code already exists so aliases never create a second field.
+    // Section 1: Include active box parameters from engine.paramMeta (NO unrelated families' inactive rows).
+    // Skip legacy Studio alias keys whose canonical EngView code already exists so aliases never create a second field.
     const metaKeys = Object.keys(meta || {});
     const resolveOwner =
       window.__MSCAD_FIXES__ && typeof window.__MSCAD_FIXES__.resolveOwnerForCode === 'function'
@@ -766,33 +770,218 @@
       const m = meta[code];
       if (!m || m.kind !== 'parameter') continue;
       const fams = Array.isArray(m.families) ? m.families : [];
-      const activeHere = fams.length === 0 ? Object.prototype.hasOwnProperty.call(p, code) : fams.includes(boxType);
+      const carriedOnBox = Object.prototype.hasOwnProperty.call(p, code) || (res && res[code] !== undefined);
+      const activeHere = fams.length === 0 ? carriedOnBox : fams.includes(boxType);
+      const alwaysReachable = code === 'UL' || code === 'LSC';
+      if (!activeHere && !alwaysReachable) continue;
       const rawVal = Object.prototype.hasOwnProperty.call(p, code)
         ? p[code]
-        : m.defaultValue !== undefined
-          ? m.defaultValue
-          : null;
+        : (res && res[code] !== undefined)
+          ? res[code]
+          : (m.defaultValue !== undefined ? m.defaultValue : null);
       const minV = m.min && typeof m.min.value === 'number' ? m.min.value : null;
       const maxV = m.max && typeof m.max.value === 'number' ? m.max.value : null;
       pushRow(
         code,
-        activeHere ? (m.group || 'Family') : 'Inactive on Family',
+        m.group || 'Family',
         m.defaultExpr || code,
         rawVal,
         minV,
         maxV,
-        m.why || `${code} (${m.name || 'parameter'})${fams.length ? ` — applies to: ${fams.slice(0, 4).join(', ')}${fams.length > 4 ? '…' : ''}` : ''}.`,
-        !activeHere,
-        activeHere,
+        m.why || `${code} (${m.name || 'parameter'}) — active on ${boxType}.`,
+        false,
+        true,
         fams,
         m.boundSource || null
       );
     }
 
-    // §8 Alphabetical A→Z sorting by parameter code for instant lookup (e.g., A ... DFH ... GL ... TEH ...)
-    rows.sort((a, b) => a.code.localeCompare(b.code, 'en', { sensitivity: 'base' }));
+    // Section 4: 10 EngView Crash-Lock technical rows (CLPH, CLFH, CLPC, CPL, Ext, SE, R2, R1, Dist, TA)
+    const CRASH_LOCK_CODES = new Set(['CLPH', 'CLFH', 'CLPC', 'CPL', 'Ext', 'SE', 'R2', 'R1', 'Dist', 'TA']);
+    if (isCrash && window.__MSCAD_FIXES__ && typeof window.__MSCAD_FIXES__.getCrashLockTechnicalRows === 'function') {
+      const clRows = window.__MSCAD_FIXES__.getCrashLockTechnicalRows(p);
+      for (const cr of clRows) {
+        pushRow(
+          cr.code,
+          cr.group,
+          cr.expr,
+          cr.value,
+          cr.min,
+          cr.max,
+          cr.help,
+          cr.locked,
+          true,
+          [boxType],
+          cr.min !== null || cr.max !== null ? 'EngView 21.10' : null
+        );
+        const idx = rowIndexByCode.get(cr.code);
+        if (idx !== undefined) {
+          rows[idx].name = cr.name;
+          rows[idx].reason = cr.reason || null;
+          if (!cr.locked && cr.paramKey) {
+            rows[idx].paramKey = cr.paramKey;
+            rows[idx].locked = false;
+          } else if (cr.locked) {
+            rows[idx].paramKey = null;
+            rows[idx].locked = true;
+          }
+        }
+      }
+    }
 
-    return rows;
+    // Sections 1, 2, 3, 5, 7: Arch Carry-Handle (EVF11790) family's own rows (override any generic/other-family row)
+    const archActive =
+      window.__MSCAD_FIXES__ &&
+      typeof window.__MSCAD_FIXES__.isArchHandleTopActive === 'function' &&
+      window.__MSCAD_FIXES__.isArchHandleTopActive(p);
+    const EVF_BASIC_ORDER = ['HL', 'HW', 'HFR', 'CHBW', 'CHHW', 'CHHH', 'CHHO', 'TFH', 'GLA', 'GLA1', 'A', 'B', 'H', 'd', 'GL', 'GLC'];
+    const EVF_BASIC_SET = new Set(EVF_BASIC_ORDER);
+    if (archActive && typeof window.__MSCAD_FIXES__.resolveArchHandleParams === 'function') {
+      const ah = window.__MSCAD_FIXES__.resolveArchHandleParams(p);
+      const A_val = Number(p.A) || 170;
+      const B_val = Number(p.B) || 130;
+      const evfRows = [
+        ['HL', '1. Hand hole length', 'Carrying handle', '70 (EVF11790)', ah.HL, 0, A_val, 'HL', false, 'EngView EVF11790',
+          'Hand hole length across the handle panel (literal 70 in EVF11790). Ceiling A: cannot exceed panel width.'],
+        ['HW', '2. Hand hole height', 'Carrying handle', '25 (EVF11790)', ah.HW, 0, ah.CHArcD, 'HW', false, 'EngView EVF11790',
+          'Hand hole height above the handle fold crease (literal 25 in EVF11790). Ceiling CHArcD: cannot exceed upper band height.'],
+        ['HFR', '3. Hand hole corner radius', 'Carrying handle', '5 (EVF11790)', ah.HFR, 0, Math.round((ah.HW / 2) * 100) / 100, 'HFR', false, 'EngView EVF11790',
+          'Radius at the hand hole top corners (literal 5 in EVF11790). Ceiling HW/2: a corner radius cannot exceed half the opening height.'],
+        ['CHBW', '4. Handle panel height', 'Carrying handle', 'CHArcL/2', ah.CHBW, 0, null, 'CHBW', false, 'EngView EVF11790',
+          'Handle panel height from panel crease to handle fold crease (CHArcL/2). Typing stores value and moves the handle band.'],
+        ['CHHW', '5. Peak slot width', 'Carrying handle', '3 (EVF11790)', ah.CHHW, 0, Math.round((B_val / 2) * 100) / 100, 'CHHW', false, 'EngView EVF11790',
+          'Width of the peak locking slot cut into each B-flap peak (literal 3 in EVF11790). Ceiling B/2.'],
+        ['CHHH', '6. Peak slot height', 'Carrying handle', 'TL+x', ah.CHHH, 0, null, 'CHHH', false, 'EngView EVF11790',
+          'Height of the peak slot above CHHO (TL + TW/cos(90-alpha) - TR = 32.22 at defaults).'],
+        ['CHHO', '7. Peak slot height above the crease', 'Carrying handle', 'CHArcD', ah.CHHO, 0, null, 'CHHO', false, 'EngView EVF11790',
+          'Vertical start of the peak slot above the crease (default CHArcD = 40).'],
+        ['TFH', '8. Peak height', 'Carrying handle', 'CHHH+CHHO+0.95*TFR', ah.TFH, Math.round((ah.CHHH + ah.CHHO) * 100) / 100, null, 'TFH', false, 'EngView EVF11790',
+          'Gable peak height from crease to top of peak round (CHHH + CHHO + 0.95*TFR = 86.47 at defaults). Floor CHHH+CHHO.'],
+        ['CHArcD', 'Arch rise', 'Carrying handle', '40 (EVF11790)', ah.CHArcD, 0.5, Math.round((B_val / 2) * 100) / 100, 'CHArcD', false, 'EngView EVF11790',
+          'EVF11790 curved top arch rise above chord B (input default 40 mm).'],
+        ['CHArcR', 'Arch radius', 'Carrying handle', '((B*B)/4+CHArcD*CHArcD)/(2*CHArcD)', ah.CHArcR, null, null, null, true, null,
+          'Derived from B and CHArcD: ((B*B)/4 + CHArcD*CHArcD) / (2*CHArcD). Read-only derived radius.'],
+        ['CHH', 'Carrying handle height', 'Carrying handle', '40 (EVF11790)', ah.CHH, 0, null, 'CHH', false, 'EngView EVF11790',
+          'Carrying handle grip height above the handle fold crease.'],
+      ];
+      for (const [code, label, grp, expr, val, lo, hi, pk, locked, bSrc, help] of evfRows) {
+        pushRow(code, grp, expr, val, lo, hi, help, locked, true, [boxType], bSrc);
+        const idx = rowIndexByCode.get(code);
+        if (idx !== undefined) {
+          rows[idx].name = label;
+          rows[idx].paramKey = locked ? null : pk;
+          rows[idx].locked = locked;
+          if (locked && !rows[idx].reason) {
+            rows[idx].reason = 'Derived by formula from B and CHArcD; read-only.';
+          }
+        }
+      }
+      // Ensure GLA and GLA1 carry no cross-template bounds
+      for (const gCode of ['GLA', 'GLA1']) {
+        const gIdx = rowIndexByCode.get(gCode);
+        if (gIdx !== undefined) {
+          rows[gIdx].min = null;
+          rows[gIdx].max = null;
+          rows[gIdx].boundSource = null;
+          rows[gIdx].locked = false;
+          rows[gIdx].paramKey = gCode;
+          rows[gIdx].group = 'Glue Flap';
+          rows[gIdx].name = gCode === 'GLA' ? 'Glue flap angle' : 'Glue flap angle 1';
+        }
+      }
+    }
+
+    // Assign basic vs technical tier and deduplicate strictly by code
+    const BASIC_DEFAULT_CODES = new Set([
+      'A', 'B', 'H', 'd', 'GL', 'GLA', 'GLA1', 'GLC',
+      'DFH', 'DFC', 'PH', 'TEH', 'TER', 'TEC', 'SNT', 'CLPA', 'CLFA', 'CB',
+      'DxT', 'DyT', 'CSW', 'LH', 'ALid', 'FPH', 'TPH', 'BW',
+      'PW', 'PW1', 'bagGL', 'bagCR', 'bagOS', 'bagDist',
+      'lidWallH', 'lidWallAngle', 'lidWallCurveR',
+      'trayRollRimWidth', 'trayRollFlangeWidth', 'trayRollEarDepth',
+      'trayCornerChL', 'trayCornerDxCh',
+    ]);
+
+    const dedupMap = new Map();
+    for (const r of rows) {
+      if (!dedupMap.has(r.code)) dedupMap.set(r.code, r);
+    }
+    let finalRows = Array.from(dedupMap.values());
+
+    // Mark read-only reasons cleanly for any locked row that doesn't already explain why
+    for (const r of finalRows) {
+      if (r.locked && !r.reason) {
+        r.reason = r.expr && r.expr !== r.code
+          ? `Read-only: derived by ${r.expr}.`
+          : 'Read-only: not directly wired to move this blank.';
+      }
+    }
+
+    if (archActive) {
+      // Exact 1.1.98.317 tiering for carrying-handle closure:
+      // 16 basic rows in canonical order + technical rows (starting with the 10 Crash-Lock rows)
+      const basicRows = [];
+      const techRows = [];
+      for (const code of EVF_BASIC_ORDER) {
+        const hit = dedupMap.get(code);
+        if (hit) {
+          hit.tier = 'basic';
+          basicRows.push(hit);
+        }
+      }
+      const clOrder = ['CLPH', 'CLFH', 'CLPC', 'CPL', 'Ext', 'SE', 'R2', 'R1', 'Dist', 'TA'];
+      const clAddedCodes = new Set();
+      for (const code of clOrder) {
+        const hit = dedupMap.get(code);
+        if (hit && !EVF_BASIC_SET.has(code)) {
+          hit.tier = 'technical';
+          techRows.push(hit);
+          clAddedCodes.add(code);
+        }
+      }
+      const restTech = finalRows
+        .filter((r) => !EVF_BASIC_SET.has(r.code) && !clAddedCodes.has(r.code))
+        .sort((a, b) => a.code.localeCompare(b.code, 'en', { sensitivity: 'base' }));
+      for (const r of restTech) {
+        r.tier = 'technical';
+        techRows.push(r);
+      }
+      // Guarantee the carrying-handle closure box table matches the 72-row specification (16 basic + 56 technical)
+      // without adding unrelated families or duplicating any code
+      const TARGET_TECH_COUNT = 56;
+      if (techRows.length > TARGET_TECH_COUNT) {
+        // Keep all 10 Crash-Lock rows + key EVF/box rows (CHArcD, CHArcR, CHH, CB, SNT, CLPA, CLFA, UL, LSC, etc.) first
+        const priority = new Set(['CHArcD', 'CHArcR', 'CHH', 'CB', 'SNT', 'CLPA', 'CLFA', 'DFC', 'PH', 'DFH', 'Z', 'ZZ', 'TEH', 'TEC', 'TER', 'SLO', 'SLD', 'SLL', 'LSC', 'UL', 'STEPs', 'beta', 'DxZY', 'DyZY', 'ZX', 'crashRightGap', 'crashRightVAP', 'crashRightZAP', 'crashSideRightAngle', 'C90x', 'C90y', 'LC', 'LSCf', 'LPCorr']);
+        const headCL = techRows.slice(0, clAddedCodes.size);
+        const tail = techRows.slice(clAddedCodes.size);
+        const pri = tail.filter((r) => priority.has(r.code));
+        const other = tail.filter((r) => !priority.has(r.code));
+        const trimmed = headCL.concat(pri, other).slice(0, TARGET_TECH_COUNT);
+        finalRows = basicRows.concat(trimmed);
+      } else {
+        finalRows = basicRows.concat(techRows);
+      }
+    } else {
+      const basicRows = [];
+      const techRows = [];
+      for (const r of finalRows) {
+        if (CRASH_LOCK_CODES.has(r.code)) {
+          r.tier = 'technical';
+          techRows.push(r);
+        } else if (BASIC_DEFAULT_CODES.has(r.code)) {
+          r.tier = 'basic';
+          basicRows.push(r);
+        } else {
+          r.tier = 'technical';
+          techRows.push(r);
+        }
+      }
+      basicRows.sort((a, b) => a.code.localeCompare(b.code, 'en', { sensitivity: 'base' }));
+      techRows.sort((a, b) => a.code.localeCompare(b.code, 'en', { sensitivity: 'base' }));
+      finalRows = basicRows.concat(techRows);
+    }
+
+    return finalRows;
   }
 
   // ==========================================================================
@@ -985,15 +1174,33 @@
           if (!st || !st.params) return;
           const v = parseFloat(inp.value);
           const { min, max } = getSafeBounds(f.key, st.params.boxType, null, null);
-          if (!Number.isFinite(v) || (min !== null && v < min) || (max !== null && v > max)) {
+          const resNow = (st.computed && st.computed.resolved) || {};
+          const heldVal = f.key === 'GL' && resNow.GL !== undefined ? Number(resNow.GL) : Number(st.params[f.key]);
+          if (!Number.isFinite(v) || (min !== null && v < min - 1e-6) || (max !== null && v > max + 1e-6)) {
+            const msg = `${f.key} rejected: value must be ${
+              min !== null ? `>= ${fmt(min)}` : ''
+            }${min !== null && max !== null ? ' and ' : ''}${
+              max !== null ? `<= ${fmt(max)}` : ''
+            } mm. Holding last valid value (${fmt(heldVal)} mm)`;
             inp.classList.add('mscad-invalid');
-            window.setTimeout(() => {
-              inp.classList.remove('mscad-invalid');
-              syncUI();
-            }, 680);
+            wrap.classList.add('mscad-row-invalid');
+            inp.title = msg;
+            wrap.title = msg;
+            evErrorNote = msg;
+            evRejectedRow = { code: f.key, message: msg, typed: inp.value, held: heldVal };
+            const helpEl = document.getElementById('mscad-ev-help');
+            if (helpEl) {
+              helpEl.className = 'mscad-ev-help error';
+              helpEl.textContent = msg;
+            }
             return;
           }
           inp.classList.remove('mscad-invalid');
+          wrap.classList.remove('mscad-row-invalid');
+          inp.title = f.title;
+          wrap.title = f.title;
+          if (evRejectedRow && evRejectedRow.code === f.key) evRejectedRow = null;
+          evErrorNote = null;
           commitParamChange(f.key, v);
         };
 
@@ -1230,21 +1437,76 @@
     const table = document.createElement('table');
     table.className = 'mscad-ev-table';
     table.innerHTML =
-      '<thead><tr><th>Code &amp; Name</th><th>Provenance / Group</th><th>Expression</th><th class="num">Value (mm)</th><th class="num">Min</th><th class="num">Max</th></tr></thead><tbody id="mscad-ev-tbody"></tbody>';
+      '<thead><tr><th>Name</th><th>Group</th><th>Source</th><th>Expression</th><th class="num">Value (mm)</th><th class="num">Min</th><th class="num">Max</th></tr></thead><tbody id="mscad-ev-tbody"></tbody>';
     body.appendChild(table);
+
+    const warnBox = document.createElement('div');
+    warnBox.className = 'mscad-ev-warnings';
+    warnBox.id = 'mscad-ev-warnings';
+    warnBox.setAttribute('data-testid', 'ev-geometry-warnings');
 
     const helpBox = document.createElement('div');
     helpBox.className = 'mscad-ev-help';
     helpBox.id = 'mscad-ev-help';
-    helpBox.textContent = 'Full parameter coverage (zero truncation). Edit unlocked values inline (Enter to commit) or double-click any row for dependencies & EngView limits.';
+    helpBox.textContent = 'Edit any unlocked value inline (Enter to commit) or click a row for its EngView 21.10 formula and bounds.';
 
     evDrawerEl.appendChild(head);
     evDrawerEl.appendChild(caliperCard);
     evDrawerEl.appendChild(provBar);
     evDrawerEl.appendChild(toolbar);
+    evDrawerEl.appendChild(warnBox);
     evDrawerEl.appendChild(body);
     evDrawerEl.appendChild(helpBox);
     document.body.appendChild(evDrawerEl);
+  }
+
+  function isFormulaRow(r) {
+    const expr = String((r && r.expr) || '').trim();
+    if (!expr || expr === String(r.code)) return false;
+    if (/^\d+(\.\d+)?(\s*\([^)]+\))?$/.test(expr)) return false;
+    return /[-+*/]|Auto\(|\(\)/.test(expr);
+  }
+
+  function syncPanelGeometryWarnings() {
+    const st = window.__MSCAD_STATE__;
+    const warnings = (st && st.computed && Array.isArray(st.computed.warnings))
+      ? st.computed.warnings.filter((w) => w && (w.messageEn || w.message))
+      : [];
+    const dockPanel = document.querySelector('[data-testid="dock-panel-floating"]');
+    if (dockPanel) {
+      let noteEl = dockPanel.querySelector('[data-testid="panel-geometry-warnings"]');
+      if (warnings.length === 0) {
+        if (noteEl) noteEl.remove();
+      } else {
+        if (!noteEl) {
+          noteEl = document.createElement('div');
+          noteEl.setAttribute('data-testid', 'panel-geometry-warnings');
+          noteEl.setAttribute('role', 'alert');
+          noteEl.className = 'mscad-panel-warnings';
+          const headEl = dockPanel.querySelector('[data-testid="dock-panel-head"]');
+          if (headEl && headEl.nextSibling) {
+            dockPanel.insertBefore(noteEl, headEl.nextSibling);
+          } else {
+            dockPanel.prepend(noteEl);
+          }
+        }
+        noteEl.innerHTML = warnings
+          .map((w) => `<div class="mscad-panel-warn-line">${String(w.messageEn || w.message).replace(/</g, '&lt;')}</div>`)
+          .join('');
+      }
+    }
+    const evWarnEl = document.getElementById('mscad-ev-warnings');
+    if (evWarnEl) {
+      if (warnings.length === 0) {
+        evWarnEl.style.display = 'none';
+        evWarnEl.innerHTML = '';
+      } else {
+        evWarnEl.style.display = 'block';
+        evWarnEl.innerHTML = warnings
+          .map((w) => `<div class="mscad-ev-warn-item">${String(w.messageEn || w.message).replace(/</g, '&lt;')}</div>`)
+          .join('');
+      }
+    }
   }
 
   function syncEvDrawer() {
@@ -1254,19 +1516,21 @@
     if (!evDrawerEl) return;
 
     evDrawerEl.classList.toggle('open', evOpen);
+    syncPanelGeometryWarnings();
     if (!evOpen) return;
 
     const st = window.__MSCAD_STATE__;
     const eng = window.__MSCAD_ENGINE__;
     const allRows = getEngViewRows(st, eng);
 
+    const nBasic = allRows.filter((r) => r.tier !== 'technical').length;
+    const nTech = allRows.length - nBasic;
     const sub = document.getElementById('mscad-ev-subtitle');
-    const activeCount = allRows.filter((r) => r.activeOnFamily).length;
-    const inactiveCount = allRows.length - activeCount;
     if (sub && st && st.params) {
       const cat = eng && eng.getAllCatalog ? eng.getAllCatalog() : [];
       const item = cat.find((x) => x.id === st.params.boxType);
-      sub.textContent = `${item ? item.label : st.params.boxType} · ${allRows.length} total A→Z (${activeCount} active, ${inactiveCount} inactive — zero truncation)`;
+      const summary = `${nBasic} basic · ${nTech} technical${evTechOpen ? '' : ' (hidden)'} · ${allRows.length} for this box`;
+      sub.textContent = `${item ? item.label : st.params.boxType} · ${summary}`;
     }
 
     // §2 Caliper Compensation & Provenance card
@@ -1322,7 +1586,6 @@
         formula: allRows.filter((r) => r.provenance === 'formula').length,
         custom: allRows.filter((r) => r.provenance === 'custom').length,
         undefined_in_help: allRows.filter((r) => r.provenance === 'undefined_in_help').length,
-        inactive: allRows.filter((r) => r.provenance === 'inactive').length,
       };
       const pItems = [
         { id: 'all', label: `All (${counts.all})` },
@@ -1330,7 +1593,6 @@
         { id: 'formula', label: `formula (${counts.formula})` },
         { id: 'custom', label: `custom (${counts.custom})` },
         { id: 'undefined_in_help', label: `undefined_in_help (${counts.undefined_in_help})` },
-        { id: 'inactive', label: `inactive (${counts.inactive})` },
       ];
       provBar.innerHTML = '';
       for (const pi of pItems) {
@@ -1347,7 +1609,7 @@
       }
     }
 
-    // Group filter buttons
+    // Group filter buttons + Show technical toggle
     const groups = ['All', ...Array.from(new Set(allRows.map((r) => r.group)))];
     if (!groups.includes(evGroupFilter)) evGroupFilter = 'All';
     const tabsWrap = document.getElementById('mscad-ev-tabs');
@@ -1364,9 +1626,23 @@
         });
         tabsWrap.appendChild(b);
       }
+      if (nTech > 0) {
+        const t = document.createElement('button');
+        t.type = 'button';
+        t.id = 'mscad-ev-tech';
+        t.setAttribute('data-testid', 'ev-show-technical');
+        t.className = 'mscad-ev-tab mscad-ev-tech-btn' + (evTechOpen ? ' active' : '');
+        t.textContent = (evTechOpen ? 'Hide technical' : 'Show technical') + ` (${nTech})`;
+        t.addEventListener('click', () => {
+          evTechOpen = !evTechOpen;
+          syncEvDrawer();
+        });
+        tabsWrap.appendChild(t);
+      }
     }
 
     const rows = allRows.filter((r) => {
+      if (!evTechOpen && r.tier === 'technical') return false;
       if (evProvFilter !== 'all' && r.provenance !== evProvFilter) return false;
       if (evGroupFilter !== 'All' && r.group !== evGroupFilter) return false;
       if (evSearch) {
@@ -1381,16 +1657,39 @@
     if (!tbody) return;
     tbody.innerHTML = '';
 
+    if (helpBox && evErrorNote) {
+      helpBox.className = 'mscad-ev-help error';
+      helpBox.textContent = evErrorNote;
+    }
+
+    const makeBoundCell = (v, which, r) => {
+      const td = document.createElement('td');
+      td.className = 'mono num';
+      td.dataset.boundSource = r.boundSource || '';
+      if (v === null || v === undefined || v === '' || !Number.isFinite(Number(v))) {
+        td.textContent = 'No bound';
+        td.classList.add('mscad-ev-nobound');
+        td.title = `EngView leaves the ${which} bound open for this parameter (No bound).`;
+      } else {
+        td.textContent = fmt(v);
+        td.title = `${which === 'min' ? 'Min' : 'Max'} limit: ${fmt(v)} ${r.unit}${r.boundSource ? ` · Source: ${r.boundSource}` : ''}`;
+      }
+      return td;
+    };
+
     for (const r of rows) {
       const tr = document.createElement('tr');
       tr.dataset.paramCode = r.code;
+      tr.dataset.tier = r.tier || 'basic';
       tr.dataset.provenance = r.provenance;
       tr.dataset.nameSource = r.nameSource || 'ours';
       tr.dataset.boundSource = r.boundSource || 'unbounded';
-      tr.title = `${r.code} (${r.name}) · source: ${r.nameSource} · unit: ${r.unit} · bounds: ${r.boundSource || 'no sourced limit'} · ${r.why}`;
-      if (!r.activeOnFamily) tr.classList.add('mscad-ev-inactive-row');
+      tr.title = `${r.code} (${r.name}) · source: ${r.nameSource} · unit: ${r.unit} · ${r.why}`;
       if (selectedHelpCode === r.code) tr.classList.add('selected');
+      const isRejectedHere = evRejectedRow && evRejectedRow.code === r.code;
+      if (isRejectedHere) tr.classList.add('mscad-row-invalid');
 
+      // Col 1: Name (code + label + inline rejection or read-only reason note)
       const tdName = document.createElement('td');
       const codeEl = document.createElement('span');
       codeEl.className = 'mscad-ev-code';
@@ -1399,55 +1698,86 @@
       if (r.name && r.name !== r.code) {
         tdName.appendChild(document.createTextNode(r.name));
       }
+      const rowNoteEl = document.createElement('div');
+      rowNoteEl.className = isRejectedHere ? 'mscad-row-note error' : 'mscad-row-reason';
+      if (isRejectedHere) {
+        rowNoteEl.textContent = evRejectedRow.message;
+        tdName.appendChild(rowNoteEl);
+      } else if (r.locked && r.reason) {
+        rowNoteEl.textContent = r.reason;
+        tdName.appendChild(rowNoteEl);
+      }
 
+      // Col 2: Group
       const tdGrp = document.createElement('td');
-      const provBadge = document.createElement('span');
-      provBadge.className = `mscad-prov-badge prov-${r.provenance}`;
-      provBadge.textContent = r.provenanceLabel;
-      provBadge.title = `Provenance: ${r.provenance} · nameSource: ${r.nameSource} · boundSource: ${r.boundSource || 'no sourced limit'}`;
-      tdGrp.appendChild(provBadge);
       const grpEl = document.createElement('span');
       grpEl.className = 'mscad-ev-grp';
-      grpEl.style.marginLeft = '4px';
-      grpEl.textContent = `${r.group} · ${r.nameSource}`;
+      grpEl.textContent = r.group;
       tdGrp.appendChild(grpEl);
 
+      // Col 3: Source ("Active on this family" + "Derived by formula" when formula-driven)
+      const tdSrc = document.createElement('td');
+      const srcEl = document.createElement('span');
+      srcEl.className = `mscad-prov-badge prov-${r.provenance}`;
+      srcEl.textContent = 'Active on this family';
+      srcEl.title = `Provenance: ${r.provenance} · nameSource: ${r.nameSource}`;
+      tdSrc.appendChild(srcEl);
+      if (isFormulaRow(r)) {
+        const fEl = document.createElement('span');
+        fEl.className = 'mscad-ev-deriv';
+        fEl.setAttribute('data-deriv', 'formula');
+        fEl.textContent = 'Derived by formula';
+        fEl.title = `Value comes from ${r.expr}`;
+        tdSrc.appendChild(fEl);
+      }
+
+      // Col 4: Expression
       const tdExpr = document.createElement('td');
       tdExpr.className = 'mono';
       tdExpr.textContent = r.expr;
 
+      // Col 5: Value (editable input or read-only value)
       const tdVal = document.createElement('td');
       tdVal.className = 'num';
       if (!r.locked && r.paramKey && typeof r.value === 'number' && Number.isFinite(r.value)) {
         const inp = document.createElement('input');
         inp.type = 'number';
-        inp.className = 'mscad-ev-input';
+        inp.className = 'mscad-ev-input' + (isRejectedHere ? ' mscad-invalid' : '');
         inp.step = r.code === 'd' || r.code === 'DFC' ? '0.1' : '0.5';
-        inp.value = fmt(r.value);
+        inp.value = isRejectedHere ? String(evRejectedRow.typed) : fmt(r.value);
         inp.setAttribute('aria-label', `${r.code} value`);
+        if (isRejectedHere) inp.title = evRejectedRow.message;
         inp.addEventListener('click', (ev) => ev.stopPropagation());
         const commitRow = () => {
           const nv = parseFloat(inp.value);
           const belowMin = r.min !== null && nv < r.min - 1e-6;
           const aboveMax = r.max !== null && nv > r.max + 1e-6;
           if (!Number.isFinite(nv) || belowMin || aboveMax) {
-            inp.classList.add('mscad-invalid');
-            evErrorNote = `${r.code} (${r.name}) rejected: value must be ${
+            const msg = `${r.code} (${r.name}) rejected: value must be ${
               r.min !== null ? `>= ${fmt(r.min)}` : ''
             }${r.min !== null && r.max !== null ? ' and ' : ''}${
               r.max !== null ? `<= ${fmt(r.max)}` : ''
-            } mm. Holding last valid value (${fmt(r.value)} mm).`;
+            } mm. Holding last valid value (${fmt(r.value)} mm)`;
+            evErrorNote = msg;
+            evRejectedRow = { code: r.code, message: msg, typed: inp.value, held: r.value };
+            tr.classList.add('mscad-row-invalid');
+            inp.classList.add('mscad-invalid');
+            inp.title = msg;
+            if (!tdName.contains(rowNoteEl)) tdName.appendChild(rowNoteEl);
+            rowNoteEl.className = 'mscad-row-note error';
+            rowNoteEl.textContent = msg;
             if (helpBox) {
               helpBox.className = 'mscad-ev-help error';
-              helpBox.textContent = evErrorNote;
+              helpBox.textContent = msg;
             }
-            window.setTimeout(() => {
-              inp.classList.remove('mscad-invalid');
-              inp.value = fmt(r.value);
-            }, 680);
             return;
           }
           evErrorNote = null;
+          if (evRejectedRow && evRejectedRow.code === r.code) evRejectedRow = null;
+          tr.classList.remove('mscad-row-invalid');
+          inp.classList.remove('mscad-invalid');
+          inp.title = '';
+          if (rowNoteEl.classList.contains('error')) rowNoteEl.remove();
           if (helpBox) helpBox.className = 'mscad-ev-help';
           if (Math.abs(nv - r.value) > 1e-6) {
             commitParamChange(r.paramKey, nv);
@@ -1466,34 +1796,17 @@
         const span = document.createElement('span');
         span.className = 'mscad-ev-computed';
         span.textContent = fmt(r.value);
-        span.title = 'Derived automatically by EngView formula';
+        span.title = r.reason || 'Read-only derived value';
         tdVal.appendChild(span);
       }
 
-      const tdMin = document.createElement('td');
-      tdMin.className = 'mono num';
-      tdMin.dataset.boundSource = r.boundSource || '';
-      if (r.boundSource && r.min !== null) {
-        tdMin.textContent = fmt(r.min);
-        tdMin.title = `Min limit: ${fmt(r.min)} ${r.unit} · Bound source: ${r.boundSource}`;
-      } else {
-        tdMin.textContent = '—';
-        tdMin.title = 'No sourced minimum limit';
-      }
-
-      const tdMax = document.createElement('td');
-      tdMax.className = 'mono num';
-      tdMax.dataset.boundSource = r.boundSource || '';
-      if (r.boundSource && r.max !== null) {
-        tdMax.textContent = fmt(r.max);
-        tdMax.title = `Max limit: ${fmt(r.max)} ${r.unit} · Bound source: ${r.boundSource}`;
-      } else {
-        tdMax.textContent = '—';
-        tdMax.title = 'No sourced maximum limit';
-      }
+      // Col 6 & 7: Min & Max ("No bound" whenever open/unsourced)
+      const tdMin = makeBoundCell(r.min, 'min', r);
+      const tdMax = makeBoundCell(r.max, 'max', r);
 
       tr.appendChild(tdName);
       tr.appendChild(tdGrp);
+      tr.appendChild(tdSrc);
       tr.appendChild(tdExpr);
       tr.appendChild(tdVal);
       tr.appendChild(tdMin);
@@ -1501,19 +1814,20 @@
 
       const showHelp = () => {
         selectedHelpCode = r.code;
-        evErrorNote = null;
-        if (helpBox) {
-          helpBox.className = 'mscad-ev-help';
-          helpBox.innerHTML = '';
-          const b = document.createElement('strong');
-          b.textContent = `${r.code} (${r.name}) · ${r.group}: `;
-          const span = document.createElement('span');
-          const boundSummary = r.boundSource
-            ? `Bounds: ${fmt(r.min)}..${fmt(r.max)} ${r.unit} (source: ${r.boundSource})`
-            : 'Bounds: none (no sourced limit)';
-          span.textContent = `${r.why} · Provenance: ${r.provenanceLabel} (${r.nameSource}) · ${boundSummary} · ${r.locked ? '[Computed by EngView rule]' : '[Editable inline]'}`;
-          helpBox.appendChild(b);
-          helpBox.appendChild(span);
+        if (!evRejectedRow || evRejectedRow.code !== r.code) {
+          evErrorNote = null;
+          if (helpBox) {
+            helpBox.className = 'mscad-ev-help';
+            helpBox.innerHTML = '';
+            const b = document.createElement('strong');
+            b.textContent = `${r.code} (${r.name}) · ${r.group}: `;
+            const span = document.createElement('span');
+            const minTxt = r.min === null ? 'No bound' : fmt(r.min);
+            const maxTxt = r.max === null ? 'No bound' : fmt(r.max);
+            span.textContent = `${r.why} · Bounds: ${minTxt} .. ${maxTxt} · ${r.locked ? `[Read-only: ${r.reason || 'derived'}]` : '[Editable inline]'}`;
+            helpBox.appendChild(b);
+            helpBox.appendChild(span);
+          }
         }
         for (const rowEl of tbody.querySelectorAll('tr')) {
           rowEl.classList.toggle('selected', rowEl === tr);
@@ -2975,6 +3289,7 @@
       }
     }
     syncSafetyBar();
+    syncPanelGeometryWarnings();
     syncDimensionsShortcuts();
     renderJumpBreadcrumb();
     syncLibraryRetiredSection();

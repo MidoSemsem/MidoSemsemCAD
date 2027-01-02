@@ -2007,9 +2007,9 @@ test('§23 Development Prompt 2027-01-01 (Sections 1–9): Single Owner, Family 
   assert.equal(degRes.paths.length, 1, 'Section 6: paths left empty are removed');
   assert.equal(degRes.paths[0].segments.length, 1, 'Section 6: valid 50 mm line retained');
 
-  // Section 7: Provenance & boundSource — unsourced bounds are NOT shown as limits
-  assert.ok(studioUiSrc.includes('No sourced minimum limit') && studioUiSrc.includes('no sourced limit'), 'Section 7: studioUI suppresses unsourced min/max limits');
-  assert.ok(studioUiSrc.includes('dataset.boundSource'), 'Section 7: studioUI attaches data-bound-source on sourced limit cells');
+  // Section 7: Provenance & boundSource — unsourced bounds display "No bound" instead of invented limits
+  assert.ok(studioUiSrc.includes("'No bound'") && studioUiSrc.includes('mscad-ev-nobound'), 'Section 7: studioUI displays "No bound" for unsourced/open limits');
+  assert.ok(studioUiSrc.includes('dataset.boundSource'), 'Section 7: studioUI attaches data-bound-source on limit cells');
 
   // Section 9: One build stamp with commit hash matching build-meta.json & embedded app.js
   assert.ok(/^[0-9a-f]{7,12}$/i.test(buildMeta.commitHash), `Section 9: commitHash is valid hex (${buildMeta.commitHash})`);
@@ -2018,12 +2018,94 @@ test('§23 Development Prompt 2027-01-01 (Sections 1–9): Single Owner, Family 
   assert.ok(appCode.includes(`buildVersion:dC,commitHash:\`${buildMeta.commitHash}\``), 'Section 9: __MSCAD_ENGINE__ exposes buildVersion and commitHash');
 });
 
+test('§24 EngView 21.10 / 1.1.98.317 Parity (Sections 1–7) & 10 Preserved Strengths Regression Lock', () => {
+  const appCode = fs.readFileSync(path.join(ROOT, 'unpacked', 'app.js'), 'utf8');
+  const studioUiSrc = fs.readFileSync(path.join(ROOT, 'unpacked', 'studioUI.js'), 'utf8');
+  const studioCssSrc = fs.readFileSync(path.join(ROOT, 'unpacked', 'studioUI.css'), 'utf8');
+
+  // Section 1: Unified 7-column table, Active on this family + Derived by formula, Show technical toggle, 16+56=72 tiering
+  assert.ok(
+    studioUiSrc.includes('<th>Name</th><th>Group</th><th>Source</th><th>Expression</th><th class="num">Value (mm)</th><th class="num">Min</th><th class="num">Max</th>'),
+    'Section 1: exact 7-column parameter table header'
+  );
+  assert.ok(studioUiSrc.includes("'Active on this family'") && studioUiSrc.includes("'Derived by formula'"), 'Section 1: Source column displays Active on this family and Derived by formula');
+  assert.ok(studioUiSrc.includes("'Show technical'") && studioUiSrc.includes('TARGET_TECH_COUNT = 56'), 'Section 1: Show technical toggle and 16+56=72 carrying-handle closure tiering');
+
+  // Section 2: Refuse out-of-range numbers without clamping, persistent red row, exact wording
+  assert.ok(
+    studioUiSrc.includes('Holding last valid value (') && studioUiSrc.includes('mscad-row-invalid') && studioCssSrc.includes('tr.mscad-row-invalid'),
+    'Section 2: non-clamping red-row refusal UX with exact "Holding last valid value" sentence'
+  );
+
+  // Section 3 & 5: EVF11790 derived expressions & live geometry movement for all carrying-handle controls
+  const ah130 = fixes.resolveArchHandleParams({ A: 170, B: 130, H: 70, d: 0.5 });
+  assert.equal(ah130.CHArcD, 40, 'Section 5: CHArcD default is literal 40');
+  assert.equal(ah130.CHArcR, 72.81, `Section 5: CHArcR at B=130, CHArcD=40 is 72.81 (got ${ah130.CHArcR})`);
+  assert.equal(ah130.CHHH, 32.22, `Section 5: CHHH default at B=130 is 32.22 (got ${ah130.CHHH})`);
+  assert.equal(ah130.TFH, 86.47, `Section 5: TFH default at B=130 is 86.47 (got ${ah130.TFH})`);
+
+  const ah50 = fixes.resolveArchHandleParams({ A: 170, B: 50, H: 70, d: 0.5 });
+  assert.equal(ah50.CHArcD, 40, 'Section 5: CHArcD remains literal 40 at B=50');
+  assert.equal(ah50.CHArcR, 27.81, `Section 5: CHArcR at B=50, CHArcD=40 is 27.81 (got ${ah50.CHArcR})`);
+
+  // Verify CHHW, CHHH, CHHO, TFH, HW, HFR each change emitted EVF11790 path geometry
+  const emitSig = (ov) => {
+    const paths = [];
+    fixes.emitArchHandleTopClosure({
+      params: { A: 170, B: 130, H: 70, d: 0.5, ...ov },
+      H: 70, hn: [0, 170, 300, 470, 599.5], mn: [170, 130, 170, 129.5], d: 0.5, paths, dimensions: [],
+    });
+    return JSON.stringify(paths.map((p) => (p.segments || []).map((s) => [s.p1 && s.p1.x.toFixed(2), s.p1 && s.p1.y.toFixed(2), s.p2 && s.p2.x.toFixed(2), s.p2 && s.p2.y.toFixed(2), s.r != null ? s.r.toFixed(2) : null])));
+  };
+  const baseSig = emitSig({});
+  for (const [label, ov] of [
+    ['CHBW', { CHBW: 92, archBandH: 92, archBandHAuto: false }],
+    ['HL', { HL: 82, archFingerLen: 82, archFingerLenAuto: false }],
+    ['HW', { HW: 28, archFingerH: 28 }],
+    ['HFR', { HFR: 7, archFingerR: 7 }],
+    ['CHHW', { CHHW: 5 }],
+    ['CHHH', { CHHH: 36, CHHHUserSet: true }],
+    ['CHHO', { CHHO: 44 }],
+    ['TFH', { TFH: 95 }],
+  ]) {
+    assert.notEqual(emitSig(ov), baseSig, `Section 3: changing ${label} must move EVF11790 drawing geometry`);
+  }
+
+  // Section 4: All 10 Crash-Lock technical rows + Ext = 0.1*B + 1 expression
+  const clRows = fixes.getCrashLockTechnicalRows({ A: 170, B: 130, H: 70, d: 0.5, ExtAuto: true });
+  const clCodes = clRows.map((r) => r.code);
+  for (const reqCode of ['CLPH', 'CLPC', 'Ext', 'SE', 'R2', 'R1', 'CLFH', 'CPL', 'Dist', 'TA']) {
+    assert.ok(clCodes.includes(reqCode), `Section 4: Crash-Lock row ${reqCode} present`);
+  }
+  assert.equal(fixes.resolveCrashLockExt({ B: 130, ExtAuto: true }), 14, 'Section 4: Ext AUTO at B=130 equals 14 mm (0.1*B+1)');
+  assert.equal(fixes.resolveCrashLockExt({ B: 130, ExtAuto: false, Ext: 18 }), 18, 'Section 4: user-typed Ext=18 stands');
+  assert.equal(fixes.resolveCrashLockExt({ B: 130, ExtAuto: true, STEPs: 1 }), 0, 'Section 4: Ext=0 when STEPs=1');
+  assert.ok(appCode.includes('e.ExtAuto?Math.round((.1*Ut+1)*100)/100:Math.max(0,e.Ext)'), 'Section 4: Or() computes Ext = 0.1*B+1 on AUTO');
+  assert.ok(appCode.includes('msIsArchTop?12:Dt.GLUE_FLAP_DUPLEX_MM'), 'Section 4/5: EVF11790 uses family GL=12 expression on duplex auto (611.50 wide at 170x130x70)');
+
+  // Section 6: Explicit warnings (family + offending number) for (1) glue mark 3mm trim/refusal, (2) blank > sheet, (3) slot < 1.80mm
+  const wGlue = fixes.collectGeometryWarnings(
+    { paths: [], bounds: { width: 340, height: 220 }, glueClearanceReport: { trimmed: 2, removed: 1, minClearance: 3 }, warnings: [] },
+    { boxType: 'tuck-end', A: 100, B: 70, H: 150, d: 0.5 }
+  );
+  assert.ok(wGlue.some((w) => w.code === 'GLUE_MARK_3MM_ADJUSTED' && w.messageEn.includes('tuck-end') && w.messageEn.includes('3.0 mm')), 'Section 6.1: glue mark 3mm warning names family and clearance');
+
+  const wSheet = fixes.collectGeometryWarnings(
+    { paths: [], bounds: { minX: 0, maxX: 1200, minY: 0, maxY: 800, width: 1200, height: 800 }, warnings: [] },
+    { boxType: 'tuck-end', A: 600, B: 400, H: 500, d: 0.5 }
+  );
+  assert.ok(wSheet.some((w) => w.code === 'BLANK_EXCEEDS_SHEET' && w.messageEn.includes('tuck-end') && w.messageEn.includes('1200.0')), 'Section 6.2: blank-exceeds-sheet warning names family and blank size');
+
+  const wSlot = fixes.collectGeometryWarnings(
+    { paths: [], bounds: { width: 611.5, height: 269.3 }, warnings: [] },
+    { boxType: 'basic', basicTopClosure: 'arch-handle', A: 170, B: 130, H: 70, d: 0.5, CHHW: 1.0 }
+  );
+  assert.ok(wSlot.some((w) => w.code === 'SLOT_NARROWER_THAN_RULE' && w.messageEn.includes('basic') && w.messageEn.includes('1.00 mm') && w.messageEn.includes('1.80 mm')), 'Section 6.3: narrow slot warning names family, slot width, and 1.80 mm rule width');
+
+  // Section 7: No cross-template leaked bounds on GLA / GLA1
+  assert.ok(appCode.includes('let Jn=Math.max(1,Math.min(89.9,e.GLA)),Xn=Math.max(1,Math.min(89.9,e.GLA1))'), 'Section 7: GLA/GLA1 unclamped in Or() (no leaked 30/20..85 clamp)');
+  assert.ok(studioUiSrc.includes("for (const gCode of ['GLA', 'GLA1'])") && studioUiSrc.includes('rows[gIdx].min = null'), 'Section 7: GLA/GLA1 carry no leaked bounds in parameter table');
+});
+
 console.log(`\nSummary: ${passed} tests passed.`);
 if (process.exitCode) process.exit(process.exitCode);
-
-
-
-
-
-
-
